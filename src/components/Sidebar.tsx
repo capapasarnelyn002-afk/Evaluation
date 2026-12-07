@@ -19,7 +19,6 @@ import {
   X,
   UserCheck,
   HelpCircle,
-  Palette,
   FileEdit,
   ClipboardList,
 } from 'lucide-react';
@@ -61,7 +60,6 @@ export const Sidebar: React.FC = () => {
           { id: 'reports', label: 'Results & Reports', icon: <Sparkles className="w-4 h-4" /> },
           { id: 'submissions', label: 'Submissions Feed', icon: <FileSpreadsheet className="w-4 h-4" />, badge: evaluations.length },
           { id: 'users', label: 'User Management', icon: <Users className="w-4 h-4" /> },
-          { id: 'appearance', label: 'Sidebar & Appearance', icon: <Palette className="w-4 h-4" /> },
           { id: 'audit', label: 'Activity Logs', icon: <ShieldCheck className="w-4 h-4" /> },
           { id: 'settings', label: 'System Settings', icon: <Settings className="w-4 h-4" /> },
           { id: 'account', label: 'My Account', icon: <UserCheck className="w-4 h-4" /> }

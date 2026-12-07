@@ -248,13 +248,22 @@ const PublicEvaluationRoute: React.FC<{ formId?: string }> = ({ formId }) => {
   return <PublicEvaluationView formId={formId} theme={theme} />;
 };
 
+function decodeEvaluationId(encodedId: string) {
+  try {
+    return decodeURIComponent(encodedId);
+  } catch {
+    // Let the public API validate malformed IDs and return its normal JSON 400.
+    return encodedId;
+  }
+}
+
 export default function App() {
   const publicEvaluationMatch = window.location.pathname.match(/^\/evaluate(?:\/([^/]+))?\/?$/);
   return (
     <AppProvider>
       <ApplicationConfigurationGate>
         {publicEvaluationMatch
-          ? <PublicEvaluationRoute formId={publicEvaluationMatch[1] ? decodeURIComponent(publicEvaluationMatch[1]) : undefined} />
+          ? <PublicEvaluationRoute formId={publicEvaluationMatch[1] ? decodeEvaluationId(publicEvaluationMatch[1]) : undefined} />
           : <MainLayout />}
       </ApplicationConfigurationGate>
     </AppProvider>

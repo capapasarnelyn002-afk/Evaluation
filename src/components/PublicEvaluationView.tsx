@@ -58,7 +58,7 @@ const RatingChoices: React.FC<{
         const label = labels?.[index] || String(score);
         const selected = String(value ?? '') === String(score);
         return (
-          <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)] text-[var(--brand-accent)]' : 'border-[var(--sidebar-border)] bg-white text-slate-700 hover:bg-slate-50'}`}>
+          <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)] text-[var(--brand-accent)]' : 'border-[var(--sidebar-border)] bg-white text-slate-700 hover:bg-slate-50'}`}>
             <input className="sr-only" type="radio" name={name} value={score} required={question.required} checked={selected} onChange={() => onChange(score)} />
             <span className="font-semibold">{label}</span>
           </label>
@@ -105,7 +105,7 @@ const QuestionField: React.FC<{
       )}
 
       {question.type === 'dropdown' && (
-        <select className="w-full rounded-lg border border-[var(--sidebar-border)] bg-white px-3 py-3 text-sm" required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)}>
+        <select aria-label={question.label} className="w-full rounded-lg border border-[var(--sidebar-border)] bg-white px-3 py-3 text-sm" required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)}>
           <option value="">Select an answer</option>
           {options.map(option => <option key={option} value={option}>{option}</option>)}
         </select>
@@ -127,8 +127,9 @@ const QuestionField: React.FC<{
 
       {['short_text', 'paragraph', 'long_text', 'email', 'date', 'time', 'number'].includes(question.type) && (
         question.type === 'paragraph' || question.type === 'long_text'
-          ? <textarea rows={4} maxLength={10000} required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" />
+          ? <textarea aria-label={question.label} rows={4} maxLength={10000} required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" />
           : <input
+              aria-label={question.label}
               type={question.type === 'short_text' ? 'text' : question.type}
               maxLength={question.type === 'short_text' || question.type === 'email' ? 10000 : undefined}
               required={question.required}
@@ -340,6 +341,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           <button
             type="button"
             onClick={goBack}
+            aria-label={submitted ? 'Back to evaluation' : formId ? 'All evaluations' : 'Back'}
             className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold"
             style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}
           >

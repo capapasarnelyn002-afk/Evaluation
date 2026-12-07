@@ -10,7 +10,6 @@ import {
   Copy, 
   Eye, 
   Save, 
-  ArrowLeft,
   ArrowUp, 
   ArrowDown, 
   CheckCircle2, 
@@ -32,6 +31,8 @@ export const EvaluationFormBuilder: React.FC = () => {
 
   const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || '');
   const [editingForm, setEditingForm] = useState<EvaluationForm | null>(null);
+  const editingFormRef = React.useRef(editingForm);
+  editingFormRef.current = editingForm;
   const [isCreatingNewForm, setIsCreatingNewForm] = useState(false);
   const [isSavingForm, setIsSavingForm] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'failed'>('saved');
@@ -138,7 +139,7 @@ export const EvaluationFormBuilder: React.FC = () => {
   };
 
   const handleSaveForm = async (publish = false) => {
-    if (!editingForm) return;
+    if (!editingForm || isSavingForm) return;
     const formToSave = publish ? { ...editingForm, status: 'published' as const } : editingForm;
     if (!formToSave.title.trim()) {
       setFormSaveError('Enter a form title before saving.');
@@ -177,27 +178,37 @@ export const EvaluationFormBuilder: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!editingForm || !hasUnsavedChanges || editingForm.status !== 'draft' || isSavingForm) return;
+    if (!editingForm || !hasUnsavedChanges || editingForm.status !== 'draft' || isSavingForm || saveStatus === 'failed') return;
     const timer = window.setTimeout(() => {
       void (async () => {
+        const formBeingSaved = editingForm;
         setSaveStatus('saving');
+        setIsSavingForm(true);
         try {
           const savedForm = isCreatingNewForm
-            ? await createForm({ ...editingForm, id: undefined })
-            : await updateForm(editingForm.id, editingForm);
+            ? await createForm({ ...formBeingSaved, id: undefined })
+            : await updateForm(formBeingSaved.id, formBeingSaved);
           setActiveFormId(savedForm.id);
-          setEditingForm({ ...savedForm, sections: savedForm.sections || [] });
           setIsCreatingNewForm(false);
-          setHasUnsavedChanges(false);
-          setSaveStatus('saved');
+          if (editingFormRef.current === formBeingSaved) {
+            setEditingForm({ ...savedForm, sections: savedForm.sections || [] });
+            setHasUnsavedChanges(false);
+            setSaveStatus('saved');
+          } else {
+            setEditingForm(current => current ? { ...current, id: savedForm.id } : current);
+            setHasUnsavedChanges(true);
+            setSaveStatus('saving');
+          }
         } catch (cause) {
           setFormSaveError(cause instanceof Error ? cause.message : 'The form draft could not be auto-saved.');
           setSaveStatus('failed');
+        } finally {
+          setIsSavingForm(false);
         }
       })();
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [editingForm, hasUnsavedChanges, isCreatingNewForm, isSavingForm]);
+  }, [editingForm, hasUnsavedChanges, isCreatingNewForm, isSavingForm, saveStatus]);
 
   const handleCancelEdit = () => {
     setEditingForm(null);
@@ -206,32 +217,6 @@ export const EvaluationFormBuilder: React.FC = () => {
     setSaveStatus('saved');
     setFormSaveError('');
     setActiveFormId(forms[0]?.id || '');
-  };
-
-  const handleBackToBuilder = async () => {
-    const formToSave = editingForm;
-    if (!formToSave) return;
-    if (hasUnsavedChanges) {
-      setIsSavingForm(true);
-      setSaveStatus('saving');
-      try {
-        const savedForm = isCreatingNewForm
-          ? await createForm({ ...formToSave, id: undefined, status: 'draft' })
-          : await updateForm(formToSave.id, formToSave);
-        setActiveFormId(savedForm.id);
-        setIsCreatingNewForm(false);
-      } catch (cause) {
-        setFormSaveError(cause instanceof Error ? cause.message : 'The form could not be saved. Your edits are still open.');
-        setSaveStatus('failed');
-        return;
-      } finally {
-        setIsSavingForm(false);
-      }
-    }
-    setEditingForm(null);
-    setHasUnsavedChanges(false);
-    setSaveStatus('saved');
-    setFormSaveError('');
   };
 
   const handleAddSection = () => {
@@ -472,12 +457,6 @@ export const EvaluationFormBuilder: React.FC = () => {
 
         {editingForm && (
           <div className="flex flex-col gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-700">
-              <button type="button" onClick={() => void handleBackToBuilder()} disabled={isSavingForm} className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-700 disabled:opacity-50"><ArrowLeft className="h-3.5 w-3.5" />Back to Form Builder</button>
-              <button type="button" className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-700">Theme</button>
-              <button type="button" className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-700">Settings</button>
-              <button type="button" onClick={() => setShowPreviewModal(true)} className="px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-700">Preview</button>
-            </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-700">
               <span className="font-semibold">Save status:</span>
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold ${saveStatus === 'saving' ? 'bg-amber-100 text-amber-800' : saveStatus === 'failed' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'}`}>

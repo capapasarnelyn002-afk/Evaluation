@@ -52,6 +52,7 @@ export const EvaluationActivityManager: React.FC = () => {
   // Modal states
   const [showModal, setShowModal] = useState(false);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
+  const [isSavingActivity, setIsSavingActivity] = useState(false);
 
   // Form state
   const [formTitle, setFormTitle] = useState('');
@@ -128,7 +129,7 @@ export const EvaluationActivityManager: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitle.trim()) return;
+    if (!formTitle.trim() || isSavingActivity) return;
 
     const payload: Partial<Activity> = {
       title: formTitle.trim(),
@@ -148,6 +149,7 @@ export const EvaluationActivityManager: React.FC = () => {
       ...(!editingActivity ? { id: createActivityId.current } : {})
     };
 
+    setIsSavingActivity(true);
     try {
       if (editingActivity) {
         await updateActivity(editingActivity.id, payload);
@@ -162,6 +164,8 @@ export const EvaluationActivityManager: React.FC = () => {
         title: 'Activity Not Saved',
         description: error instanceof Error ? error.message : 'Could not save this activity.'
       });
+    } finally {
+      setIsSavingActivity(false);
     }
   };
 
@@ -410,7 +414,7 @@ export const EvaluationActivityManager: React.FC = () => {
           <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 space-y-4 border border-slate-200 my-8">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex min-w-0 flex-wrap items-center gap-3">
-                <button type="button" onClick={() => setShowModal(false)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#D9E4F0] px-2.5 text-xs font-semibold text-[#003366] hover:bg-[#EAF3FC]">
+                <button type="button" onClick={() => setShowModal(false)} disabled={isSavingActivity} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#D9E4F0] px-2.5 text-xs font-semibold text-[#003366] hover:bg-[#EAF3FC] disabled:opacity-50">
                   <ArrowLeft className="h-4 w-4" />Back to activities
                 </button>
                 <h3 className="font-bold text-base text-slate-900">
@@ -418,8 +422,10 @@ export const EvaluationActivityManager: React.FC = () => {
                 </h3>
               </div>
               <button 
+                type="button"
                 onClick={() => setShowModal(false)}
-                className="text-slate-400 hover:text-slate-700"
+                disabled={isSavingActivity}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -595,16 +601,18 @@ export const EvaluationActivityManager: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
+                  disabled={isSavingActivity}
                   className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
+                  disabled={isSavingActivity}
                   className="px-5 py-2 rounded-lg text-white font-bold"
                   style={{ backgroundColor: theme.primaryColor }}
                 >
-                  {editingActivity ? 'Save Changes' : 'Create Activity'}
+                  {isSavingActivity ? 'Saving…' : editingActivity ? 'Save Changes' : 'Create Activity'}
                 </button>
               </div>
             </form>

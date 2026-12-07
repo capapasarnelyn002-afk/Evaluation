@@ -4,6 +4,8 @@ import { GoogleGenAI } from '@google/genai';
 import { createHash, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { checkDatabaseHealth } from './lib/databaseHealth.js';
+import { normalizeActivityInput } from './src/utils/activityInput.js';
+import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -326,13 +328,11 @@ app.get('/api/activities', (_req, res) => {
 
 // 2. Create activity
 app.post('/api/activities', (req, res) => {
-  const surveyMode = req.body?.surveyMode ?? 'online';
-  if (!['online', 'offline'].includes(surveyMode)) {
-    return res.status(400).json({ error: 'Choose online or offline survey mode.' });
-  }
-  if (typeof req.body?.title !== 'string' || !req.body.title.trim() || req.body.title.trim().length > 200) {
-    return res.status(400).json({ error: 'An activity title between 1 and 200 characters is required.' });
-  }
+  const parsed = normalizeActivityInput(req.body, true);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  if (!parsed.value) return res.status(400).json({ error: 'An activity object is required.' });
+  const activityInput = parsed.value;
+  const surveyMode = activityInput.surveyMode ?? 'online';
 
   const requestedId = typeof req.body.id === 'string' && /^act-[\da-f-]{36}$/i.test(req.body.id)
     ? req.body.id
@@ -340,7 +340,7 @@ app.post('/api/activities', (req, res) => {
   const existingActivity = activities.find(activity => activity.id === requestedId);
   if (existingActivity) {
     Object.assign(existingActivity, {
-      ...req.body,
+      ...activityInput,
       id: requestedId,
       assignedFormId: existingActivity.assignedFormId,
       surveyMode
@@ -351,19 +351,21 @@ app.post('/api/activities', (req, res) => {
 
   const newActivity: ServerActivity = {
     id: requestedId,
-    title: req.body.title.trim(),
-    activityType: req.body.activityType || 'training',
-    description: req.body.description || '',
-    instructions: req.body.instructions || '',
-    date: req.body.date || new Date().toISOString().split('T')[0],
-    venue: req.body.venue || 'SLSU-Hinunangan',
-    targetBeneficiaries: req.body.targetBeneficiaries || 'Community members',
-    organizingDepartment: req.body.organizingDepartment || 'Faculty of Computer Studies and Information Technology',
-    leadCoordinator: req.body.leadCoordinator || 'Extension Coordinator',
-    trainerOrSpeaker: req.body.trainerOrSpeaker || 'Faculty Resource Speaker',
-    status: req.body.status || 'active',
+    title: activityInput.title!,
+    activityType: activityInput.activityType ?? 'training',
+    description: activityInput.description ?? '',
+    instructions: activityInput.instructions ?? '',
+    date: activityInput.date ?? new Date().toISOString().split('T')[0],
+    startDate: activityInput.startDate,
+    deadline: activityInput.deadline,
+    venue: activityInput.venue ?? 'SLSU-Hinunangan',
+    targetBeneficiaries: activityInput.targetBeneficiaries ?? 'Community members',
+    organizingDepartment: activityInput.organizingDepartment ?? 'Faculty of Computer Studies and Information Technology',
+    leadCoordinator: activityInput.leadCoordinator ?? 'Extension Coordinator',
+    trainerOrSpeaker: activityInput.trainerOrSpeaker ?? 'Faculty Resource Speaker',
+    status: activityInput.status ?? 'active',
     surveyMode,
-    totalTargetParticipants: req.body.totalTargetParticipants || 30
+    totalTargetParticipants: activityInput.totalTargetParticipants ?? 30
   };
   const form = ensureActivityEvaluationForm(newActivity);
   activities.unshift(newActivity);
@@ -521,10 +523,10 @@ app.post('/api/evaluations', (req, res) => {
     ? Number((allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(2))
     : 0;
 
-  const controlNumber = payload.controlNumber || `SLSU-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const controlNumber = payload.controlNumber || createControlNumber();
 
   const newEval: ServerEvaluation = {
-    id: `eval-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: createEvaluationId('online'),
     activityId: payload.activityId,
     formId: payload.formId,
     formSnapshot: submittedForm,
@@ -608,7 +610,7 @@ app.post('/api/sync', (req, res) => {
       : 0;
 
     const newEval: ServerEvaluation = {
-      id: item.id || `eval-sync-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: item.id || createEvaluationId('offline_synced'),
       activityId: item.activityId!,
       formId: item.formId,
       formSnapshot: item.formSnapshot || evaluationForms.find(form => form.id === item.formId),
@@ -617,7 +619,7 @@ app.post('/api/sync', (req, res) => {
       participantEmail: account.role === 'admin' ? item.participantEmail! : account.email,
       participantPhone: item.participantPhone || '',
       participantCategory: item.participantCategory || 'community_member',
-      controlNumber: item.controlNumber || `SLSU-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+      controlNumber: item.controlNumber || createControlNumber(),
       verificationMethod: item.verificationMethod || 'offline_form',
       coreRatings: item.coreRatings || {},
       specificRatings: item.specificRatings || {},
@@ -905,19 +907,6 @@ app.post('/api/auth/login', async (req, res) => {
         console.error(`Supabase sign-in service returned HTTP ${authResponse.status}.`);
         return res.status(502).json({ error: 'The authentication service is unavailable. Check the Supabase server configuration.' });
       }
-      if (authResponse.status === 400 || authResponse.status === 401) {
-        if (/email not confirmed|email_not_confirmed/i.test(errorBody)) {
-          return res.status(401).json({ error: 'Please confirm your email before signing in.' });
-        }
-
-        const profileResponse = await supabaseStateRequest(
-          `users?select=id&email=eq.${encodeURIComponent(email.trim().toLowerCase())}&limit=1`
-        );
-        const profiles = await profileResponse.json() as Array<{ id: string }>;
-        return res.status(401).json({
-          error: profiles.length ? 'Wrong password.' : 'User does not exist.'
-        });
-      }
       return res.status(401).json({ error: 'Could not sign in. Please check your credentials and try again.' });
     }
 
@@ -976,10 +965,18 @@ app.post('/api/auth/logout', async (req, res) => {
       return res.status(503).json({ error: 'Supabase authentication is not configured on the server.' });
     }
     try {
-      await fetch(`${supabaseUrl}/auth/v1/logout`, {
+      const authResponse = await fetch(`${supabaseUrl}/auth/v1/logout`, {
         method: 'POST',
         headers: { apikey: supabasePublishableKey, Authorization: `Bearer ${token}` }
       });
+      if (!authResponse.ok) {
+        console.error(`Supabase sign-out service returned HTTP ${authResponse.status}.`);
+        return res.status(authResponse.status === 401 ? 401 : 502).json({
+          error: authResponse.status === 401
+            ? 'Your sign-in session has expired.'
+            : 'The authentication service is unavailable.'
+        });
+      }
     } catch (error) {
       console.error('Supabase sign-out failed:', error);
       return res.status(502).json({ error: 'The authentication service is unavailable.' });
@@ -2433,16 +2430,14 @@ app.put('/api/activities/:id', (req, res) => {
     res.status(404).json({ error: 'Activity not found' });
     return;
   }
-  const surveyMode = req.body?.surveyMode ?? activities[idx].surveyMode ?? 'online';
-  if (!['online', 'offline'].includes(surveyMode)) {
-    return res.status(400).json({ error: 'Choose online or offline survey mode.' });
-  }
-  if (req.body?.title !== undefined && (typeof req.body.title !== 'string' || !req.body.title.trim() || req.body.title.trim().length > 200)) {
-    return res.status(400).json({ error: 'An activity title between 1 and 200 characters is required.' });
-  }
+  const parsed = normalizeActivityInput(req.body, false);
+  if (parsed.error) return res.status(400).json({ error: parsed.error });
+  if (!parsed.value) return res.status(400).json({ error: 'An activity object is required.' });
+  const activityInput = parsed.value;
+  const surveyMode = activityInput.surveyMode ?? activities[idx].surveyMode ?? 'online';
   activities[idx] = {
     ...activities[idx],
-    ...req.body,
+    ...activityInput,
     id: activities[idx].id,
     assignedFormId: activities[idx].assignedFormId,
     surveyMode
