@@ -34,7 +34,7 @@ export const RemoveSurveyDialog: React.FC<Props> = ({ survey, onClose, onArchive
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs" onClick={() => !busy && onClose()}>
+    <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-xs" onClick={() => !busy && onClose()}>
       <div
         role="dialog"
         aria-modal="true"

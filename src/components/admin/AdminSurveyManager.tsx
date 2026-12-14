@@ -1,10 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { RemoveSurveyDialog } from './RemoveSurveyDialog';
 import { SurveyShareLink } from './SurveyShareLink';
 import { useApp } from '../../context/AppContext';
 import { Survey, SurveyQuestion, SurveyResponse } from '../../types';
 import { apiFetch } from '../../utils/api';
 import { createSystemTestingSurveyTemplate } from '../../data/systemTestingSurvey';
+import { toPublicSurvey } from '../../utils/publicSurvey';
+
+// The preview renders the real participant page, so it always matches what people see.
+const PublicSurveyView = lazy(() => import('../PublicSurveyView').then(module => ({ default: module.PublicSurveyView })));
 import { 
   ClipboardList, 
   Plus, 
@@ -24,6 +28,7 @@ export const AdminSurveyManager: React.FC = () => {
     createSurvey, 
     updateSurvey, 
     deleteSurvey, 
+    theme,
     addToast 
   } = useApp();
 
@@ -40,6 +45,8 @@ export const AdminSurveyManager: React.FC = () => {
   const [responsesError, setResponsesError] = useState('');
   const responsesRequestId = useRef(0);
   const [previewSurvey, setPreviewSurvey] = useState<Survey | null>(null);
+  // 'draft' previews the unsaved edit form; otherwise previewSurvey (a saved survey) is shown.
+  const [previewDraft, setPreviewDraft] = useState(false);
 
   const loadSurveyResponses = async (survey: Survey) => {
     const requestId = ++responsesRequestId.current;
@@ -217,6 +224,31 @@ export const AdminSurveyManager: React.FC = () => {
   };
 
   const [removeTarget, setRemoveTarget] = useState<Survey | null>(null);
+
+  const closeSurveyWindows = () => {
+    setShowModal(false);
+    setEditingSurvey(null);
+    setPreviewSurvey(null);
+    setPreviewDraft(false);
+  };
+
+  // What the preview shows: the unsaved edit form, or the saved survey that was clicked.
+  const previewData = useMemo(() => {
+    if (previewDraft) {
+      return toPublicSurvey({
+        id: editingSurvey?.id || 'preview-draft',
+        title: formTitle || 'Untitled survey',
+        description: formDescription,
+        instructions: formInstructions,
+        isAnonymous: formIsAnonymous,
+        targetAudience: formAudience,
+        startDate: formStartDate,
+        endDate: formEndDate,
+        questions
+      });
+    }
+    return previewSurvey ? toPublicSurvey(previewSurvey) : null;
+  }, [previewDraft, previewSurvey, editingSurvey, formTitle, formDescription, formInstructions, formIsAnonymous, formAudience, formStartDate, formEndDate, questions]);
 
   const addQuestion = (type: 'rating_scale' | 'single_choice' | 'multiple_choice' | 'text') => {
     const newQ: SurveyQuestion = {
@@ -430,9 +462,10 @@ export const AdminSurveyManager: React.FC = () => {
                     onClick={() => setRemoveTarget(survey)}
                     title="Archive or delete survey"
                     aria-label={`Archive or delete survey ${survey.title}`}
-                    className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                    className="px-2 py-1 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-xs flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
+                    <span>Delete</span>
                   </button>
                 </div>
               </div>
@@ -456,8 +489,8 @@ export const AdminSurveyManager: React.FC = () => {
         <RemoveSurveyDialog
           survey={removeTarget}
           onClose={() => setRemoveTarget(null)}
-          onArchive={survey => deleteSurvey(survey.id)}
-          onDelete={survey => deleteSurvey(survey.id, { permanent: true })}
+          onArchive={async survey => { const done = await deleteSurvey(survey.id); if (done) closeSurveyWindows(); return done; }}
+          onDelete={async survey => { const done = await deleteSurvey(survey.id, { permanent: true }); if (done) closeSurveyWindows(); return done; }}
         />
       )}
 
@@ -652,7 +685,26 @@ export const AdminSurveyManager: React.FC = () => {
               </div>
 
               {/* Modal Footer */}
-              <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t border-slate-100">
+                {editingSurvey && (
+                  <button
+                    type="button"
+                    disabled={isSavingSurvey}
+                    onClick={() => setRemoveTarget(editingSurvey)}
+                    className="mr-auto px-4 py-2 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold flex items-center gap-1.5 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete survey
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewDraft(true)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 font-semibold flex items-center gap-1.5"
+                >
+                  <Eye className="w-4 h-4" />
+                  Preview
+                </button>
                 <button
                   type="button"
                   disabled={isSavingSurvey}
@@ -674,71 +726,35 @@ export const AdminSurveyManager: React.FC = () => {
         </div>
       )}
 
-      {/* Survey Preview Modal */}
-      {previewSurvey && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 space-y-4 border border-slate-200 max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <span className="text-xs uppercase font-bold text-blue-800 tracking-wider">Preview Mode</span>
-                <h3 className="font-bold text-base text-slate-900">{previewSurvey.title}</h3>
+      {/* Survey Preview: the real participant page, never sends or saves anything */}
+      {(previewDraft || previewSurvey) && previewData && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-slate-900/60 p-2 backdrop-blur-xs sm:p-6" role="dialog" aria-modal="true" aria-label="Survey preview">
+          <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <div className="min-w-0">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-800">Preview mode</span>
+                <p className="truncate text-sm font-bold text-slate-900">{previewData.title}</p>
               </div>
-              <button onClick={() => setPreviewSurvey(null)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {!previewDraft && previewSurvey && (
+                  <>
+                    <button type="button" onClick={() => { const target = previewSurvey; setPreviewSurvey(null); openEditModal(target); }} className="flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+                      <Edit3 className="h-3.5 w-3.5" /> Edit
+                    </button>
+                    <button type="button" onClick={() => setRemoveTarget(previewSurvey)} className="flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50">
+                      <Trash2 className="h-3.5 w-3.5" /> Delete survey
+                    </button>
+                  </>
+                )}
+                <button type="button" onClick={() => { setPreviewDraft(false); setPreviewSurvey(null); }} className="rounded-lg bg-blue-900 px-4 py-2 text-xs font-bold text-white hover:bg-blue-950">
+                  {previewDraft ? 'Back to editing' : 'Close preview'}
+                </button>
+              </div>
             </div>
-
-            <p className="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-100">
-              {previewSurvey.description}
-            </p>
-
-            <div className="space-y-4 pt-2">
-              {previewSurvey.questions?.map((q, idx) => (
-                <div key={q.id} className="p-4 rounded-xl border border-slate-200 space-y-2 bg-white">
-                  <span className="font-bold text-xs text-slate-900 block">
-                    {idx + 1}. {q.title} {q.required && <span className="text-rose-500">*</span>}
-                  </span>
-                  
-                  {q.type === 'rating_scale' && (
-                    <div className="flex items-center gap-3 pt-1">
-                      {[1, 2, 3, 4, 5].map(val => (
-                        <div key={val} className="w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center font-bold text-xs text-slate-700 bg-slate-50">
-                          {val}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {q.type === 'single_choice' && (
-                    <div className="space-y-1.5 pt-1">
-                      {q.options?.map((opt, i) => (
-                        <div key={i} className="flex items-center gap-2 text-xs text-slate-700">
-                          <input type="radio" disabled />
-                          <span>{opt}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {q.type === 'text' && (
-                    <textarea
-                      disabled
-                      placeholder="Type your response here..."
-                      className="w-full border border-slate-200 rounded-lg p-2 text-xs bg-slate-50 text-slate-500"
-                      rows={2}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-end pt-3 border-t border-slate-100">
-              <button
-                onClick={() => setPreviewSurvey(null)}
-                className="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 font-semibold text-xs"
-              >
-                Close Preview
-              </button>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-slate-600">Loading preview…</p>}>
+                <PublicSurveyView surveyId={previewData.id} theme={theme} previewSurvey={previewData} />
+              </Suspense>
             </div>
           </div>
         </div>

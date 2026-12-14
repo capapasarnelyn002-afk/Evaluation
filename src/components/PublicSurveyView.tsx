@@ -4,7 +4,7 @@ import type { WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
 import type { PublicSurveyQuestion } from '../utils/publicSurvey';
 
-interface PublicSurvey {
+export interface PublicSurvey {
   id: string;
   title: string;
   description: string;
@@ -39,7 +39,12 @@ const formatDate = (value: string) => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 };
 
-export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme }> = ({ surveyId, theme }) => {
+/**
+ * The page participants see at /survey/{id}. With `previewSurvey` it renders the very same page for an
+ * administrator (any status, unsaved edits allowed) and never contacts the server or stores anything.
+ */
+export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme; previewSurvey?: PublicSurvey }> = ({ surveyId, theme, previewSurvey }) => {
+  const isPreview = Boolean(previewSurvey);
   const [survey, setSurvey] = useState<PublicSurvey | null>(null);
   const [problem, setProblem] = useState<LoadProblem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,10 +57,17 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [previewChecked, setPreviewChecked] = useState(false);
   const idempotencyKey = useRef('');
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
+    if (previewSurvey) {
+      setSurvey(previewSurvey);
+      setProblem(null);
+      setIsLoading(false);
+      return;
+    }
     const controller = new AbortController();
     const storageKey = `slsu_public_survey_${surveyId}`;
     let stored: string | null = null;
@@ -99,7 +111,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
     };
     void load().finally(() => { if (!controller.signal.aborted) setIsLoading(false); });
     return () => controller.abort();
-  }, [surveyId, reloadKey]);
+  }, [surveyId, reloadKey, previewSurvey]);
 
   const answered = useMemo(
     () => (survey ? survey.questions.filter(question => !isEmpty(answers[question.id])).length : 0),
@@ -133,6 +145,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
     event.preventDefault();
     if (!survey || isSubmitting) return;
     setFormError('');
+    setPreviewChecked(false);
     const found = validate(survey);
     setErrors(found);
     const firstKey = [...survey.questions.map(question => question.id), '__name', '__email', '__consent'].find(key => found[key]);
@@ -140,6 +153,11 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
       const target = questionRefs.current[firstKey];
       target?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
       target?.querySelector<HTMLElement>('input,textarea,button')?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (isPreview) {
+      setPreviewChecked(true);
       return;
     }
 
@@ -289,8 +307,13 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
   };
 
   return (
-    <div className="min-h-[100dvh] px-3 py-6 text-slate-800 sm:px-6 sm:py-10" style={{ backgroundColor: theme.pageBgColor }}>
+    <div className={isPreview ? 'min-h-full px-3 py-5 text-slate-800 sm:px-6' : 'min-h-[100dvh] px-3 py-6 text-slate-800 sm:px-6 sm:py-10'} style={{ backgroundColor: theme.pageBgColor }}>
       <div className="mx-auto max-w-3xl">
+        {isPreview && (
+          <p role="note" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900">
+            Preview: this is exactly what participants will see. You can try it, but nothing is sent or saved.
+          </p>
+        )}
         <header
           className="mb-5 flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-4 shadow-sm sm:px-6"
           style={{ backgroundColor: theme.headerBackgroundColor || theme.headerBgColor, color: theme.headerTextColor, borderColor: theme.headerBorderColor }}
@@ -302,9 +325,15 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
               <p className="truncate text-sm font-semibold" style={{ color: theme.headerTextColor }}>{theme.headerSubtitle || theme.siteTagline}</p>
             </div>
           </div>
-          <a href="/evaluate" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold" style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span><span className="sr-only sm:hidden">All forms</span>
-          </a>
+          {isPreview ? (
+            <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold opacity-70" style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span>
+            </span>
+          ) : (
+            <a href="/evaluate" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold" style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span><span className="sr-only sm:hidden">All forms</span>
+            </a>
+          )}
         </header>
 
         {isLoading ? (
@@ -370,6 +399,8 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme 
 
             {formError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{formError}</p>}
             {Object.keys(errors).some(key => errors[key]) && <p role="alert" className="text-sm font-medium text-rose-700">Please fix the highlighted items above, then submit again.</p>}
+
+            {previewChecked && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">Preview only: your answers passed the checks. Nothing was sent or saved.</p>}
 
             <button type="submit" disabled={isSubmitting} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-5 text-base font-bold text-white transition-colors hover:bg-[var(--brand-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
               {isSubmitting ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
