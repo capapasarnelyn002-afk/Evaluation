@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, ExternalLink, LoaderCircle, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, ExternalLink, LoaderCircle, Send } from 'lucide-react';
 import { FormQuestion, WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
 
@@ -42,6 +42,22 @@ const emptyAnswer = (value: unknown) =>
   value === undefined || value === null || value === '' ||
   (Array.isArray(value) && value.length === 0);
 
+const isInfoQuestion = (question: FormQuestion) => ['instructions', 'section_title'].includes(question.type);
+
+const questionError = (question: FormQuestion, value: unknown): string => {
+  if (!question.required || isInfoQuestion(question)) return '';
+  if (emptyAnswer(value)) return 'This question is required.';
+  if (question.type === 'multiple_choice') {
+    const min = question.minSelections || 1;
+    return Array.isArray(value) && value.length >= min ? '' : `Select at least ${min}.`;
+  }
+  if (['rubric_table', 'multiple_choice_grid', 'checkbox_grid'].includes(question.type)) {
+    if (!value || typeof value !== 'object') return 'Answer every row.';
+    return (question.criteria || []).some(row => emptyAnswer((value as Record<string, unknown>)[row])) ? 'Answer every row.' : '';
+  }
+  return '';
+};
+
 const RatingChoices: React.FC<{
   question: FormQuestion;
   value: unknown;
@@ -60,7 +76,7 @@ const RatingChoices: React.FC<{
         return (
           <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)] text-[var(--brand-accent)]' : 'border-[var(--sidebar-border)] bg-white text-slate-700 hover:bg-slate-50'}`}>
             <input className="sr-only" type="radio" name={name} value={score} required={question.required} checked={selected} onChange={() => onChange(score)} />
-            <span className="font-semibold">{label}</span>
+            <span className="inline-flex items-center gap-1.5 font-semibold">{selected && <Check className="h-4 w-4" aria-hidden="true" />}{label}</span>
           </label>
         );
       })}
@@ -72,8 +88,9 @@ const QuestionField: React.FC<{
   question: FormQuestion;
   number: number;
   value: unknown;
+  error?: string;
   onChange: (value: unknown) => void;
-}> = ({ question, number, value, onChange }) => {
+}> = ({ question, number, value, error, onChange }) => {
   const options = question.options || [];
   const rows = question.criteria || [];
   const name = `question-${question.id}`;
@@ -83,10 +100,10 @@ const QuestionField: React.FC<{
 
   const choiceOptions = question.type === 'yes_no' ? ['Yes', 'No'] : options;
   return (
-    <fieldset className="space-y-3">
-      <legend className="font-semibold text-[var(--brand-accent)]">
+    <div id={`q-${question.id}`} role="group" aria-labelledby={`${name}-label`} className={`-m-3 scroll-mt-28 space-y-3 rounded-lg p-3 transition-colors ${error ? 'bg-rose-50 ring-1 ring-rose-300' : ''}`}>
+      <p id={`${name}-label`} className="font-semibold text-[var(--brand-accent)]">
         {number}. {question.label}{question.required && <span className="text-rose-600"> *</span>}
-      </legend>
+      </p>
       {question.description && <p className="text-sm text-slate-600">{question.description}</p>}
 
       {['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type) && (
@@ -98,7 +115,8 @@ const QuestionField: React.FC<{
           {choiceOptions.map(option => (
             <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${value === option ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-[var(--sidebar-border)]'}`}>
               <input type="radio" name={name} value={option} required={question.required} checked={value === option} onChange={() => onChange(option)} />
-              <span>{option}</span>
+              <span className="flex-1">{option}</span>
+              {value === option && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
             </label>
           ))}
         </div>
@@ -118,7 +136,8 @@ const QuestionField: React.FC<{
             return (
               <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-[var(--sidebar-border)]'}`}>
                 <input type="checkbox" checked={selected} onChange={event => onChange(event.target.checked ? [...(Array.isArray(value) ? value : []), option] : (Array.isArray(value) ? value.filter(item => item !== option) : []))} />
-                <span>{option}</span>
+                <span className="flex-1">{option}</span>
+                {selected && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
               </label>
             );
           })}
@@ -183,7 +202,8 @@ const QuestionField: React.FC<{
           })}
         </div>
       )}
-    </fieldset>
+      {error && <p role="alert" className="text-sm font-semibold text-rose-700">{error}</p>}
+    </div>
   );
 };
 
@@ -198,6 +218,8 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [step, setStep] = useState(0);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const idempotencyKey = useRef<string>(crypto.randomUUID());
 
   useEffect(() => {
@@ -215,6 +237,8 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
     setError('');
     setBundle(null);
     setForms([]);
+    setStep(0);
+    setFieldErrors({});
     const path = formId ? `/api/public/forms/${encodeURIComponent(formId)}` : '/api/public/forms';
     const load = async () => {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -274,23 +298,75 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
     else window.location.assign('/');
   };
 
+  const sections = bundle?.form.sections ?? [];
+  const lastStep = sections.length;
+
+  const sectionErrors = (index: number) => {
+    const found: Record<string, string> = {};
+    for (const question of sections[index]?.questions ?? []) {
+      const message = questionError(question, answers[question.id]);
+      if (message) found[question.id] = message;
+    }
+    return found;
+  };
+
+  const focusQuestion = (id: string) => {
+    window.setTimeout(() => {
+      const element = document.getElementById(`q-${id}`);
+      if (!element) return;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      element.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+    }, 60);
+  };
+
+  const goToStep = (next: number) => {
+    setStep(next);
+    setError('');
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleNext = () => {
+    const found = sectionErrors(step);
+    const firstId = sections[step]?.questions.find(question => found[question.id])?.id;
+    if (firstId) {
+      setFieldErrors(found);
+      focusQuestion(firstId);
+      return;
+    }
+    setFieldErrors({});
+    goToStep(step + 1);
+  };
+
+  const updateAnswer = (id: string, value: unknown) => {
+    setAnswers(current => ({ ...current, [id]: value }));
+    setFieldErrors(current => {
+      if (!current[id]) return current;
+      const { [id]: _removed, ...rest } = current;
+      return rest;
+    });
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!bundle || !consentAccepted) return;
-    const requiredQuestion = bundle.form.sections.flatMap(section => section.questions).find(question => {
-      if (!question.required || ['instructions', 'section_title'].includes(question.type)) return false;
-      const value = answers[question.id];
-      if (emptyAnswer(value)) return true;
-      if (question.type === 'multiple_choice') return !Array.isArray(value) || value.length < (question.minSelections || 1);
-      if (question.type === 'rubric_table' || question.type === 'multiple_choice_grid' || question.type === 'checkbox_grid') {
-        if (!value || typeof value !== 'object') return true;
-        return (question.criteria || []).some(row => emptyAnswer((value as Record<string, unknown>)[row]));
-      }
-      return false;
-    });
-    if (requiredQuestion) {
-      setError(`Please complete the required response for "${requiredQuestion.label}".`);
+    if (!bundle) return;
+    if (step < lastStep) {
+      handleNext();
       return;
+    }
+    if (!consentAccepted) {
+      setError('Please confirm the consent statement before submitting.');
+      return;
+    }
+    for (let index = 0; index < sections.length; index++) {
+      const found = sectionErrors(index);
+      const firstId = sections[index].questions.find(question => found[question.id])?.id;
+      if (firstId) {
+        setFieldErrors(found);
+        goToStep(index);
+        setError(`Some required questions in "${sections[index].title || `Section ${index + 1}`}" still need an answer.`);
+        focusQuestion(firstId);
+        return;
+      }
     }
     setIsSubmitting(true);
     setError('');
@@ -384,42 +460,91 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             </div>
           </section>
         ) : bundle ? (
-          <form onSubmit={event => void handleSubmit(event)} className="space-y-4">
-            <section className="rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
-              <p className="text-xs font-bold uppercase tracking-wide text-[var(--brand-secondary)]">Extension Activity Evaluation</p>
-              <h1 className="mt-2 text-2xl font-bold text-[var(--brand-accent)]">{bundle.activity.title}</h1>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.activity.description}</p>
-              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
-                <span>{bundle.activity.date}</span><span>{bundle.activity.venue}</span>
+          <form noValidate onSubmit={event => void handleSubmit(event)} className="space-y-4">
+            <div className="sticky top-0 z-10 -mx-3 border-b border-[var(--sidebar-border)] bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate font-semibold text-[var(--brand-accent)]">{bundle.activity.title}</span>
+                <span className="shrink-0 text-slate-600">{step < lastStep ? `Section ${step + 1} of ${lastStep}` : 'Review and submit'}</span>
               </div>
-              <div className="mt-6 border-t border-[var(--sidebar-border)] pt-5">
-                <h2 className="text-lg font-bold text-[var(--brand-accent)]">{bundle.form.title}</h2>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.form.description}</p>
-                {bundle.form.instructions && <p className="mt-3 rounded-lg bg-[var(--sidebar-active-bg)] p-3 text-sm text-slate-700">{bundle.form.instructions}</p>}
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Evaluation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((step + 1) / (lastStep + 1)) * 100)}>
+                <div className="h-full rounded-full bg-[var(--brand-primary)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${((step + 1) / (lastStep + 1)) * 100}%` }} />
               </div>
-            </section>
-            {bundle.form.sections.map((section, sectionIndex) => (
-              <section key={section.id} className="space-y-5 rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
-                <div><h2 className="font-bold text-[var(--brand-accent)]">{section.title || `Section ${sectionIndex + 1}`}</h2>{section.description && <p className="mt-1 text-sm text-slate-600">{section.description}</p>}</div>
-                {section.questions.map((question, questionIndex) => (
-                  <QuestionField key={question.id} question={question} number={questionIndex + 1} value={answers[question.id]} onChange={value => setAnswers(current => ({ ...current, [question.id]: value }))} />
+            </div>
+
+            {step === 0 && (
+              <section className="rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
+                <p className="text-sm font-semibold text-[var(--brand-secondary)]">Extension activity evaluation</p>
+                <h1 className="mt-2 text-2xl font-bold text-[var(--brand-accent)]">{bundle.activity.title}</h1>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.activity.description}</p>
+                <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
+                  <span>{bundle.activity.date}</span><span>{bundle.activity.venue}</span>
+                </div>
+                <div className="mt-6 border-t border-[var(--sidebar-border)] pt-5">
+                  <h2 className="text-lg font-bold text-[var(--brand-accent)]">{bundle.form.title}</h2>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.form.description}</p>
+                  {bundle.form.instructions && <p className="mt-3 rounded-lg bg-[var(--sidebar-active-bg)] p-3 text-sm text-slate-700">{bundle.form.instructions}</p>}
+                </div>
+              </section>
+            )}
+
+            {step < lastStep ? (
+              <section key={sections[step].id} className="flex flex-col gap-8 rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
+                <div>
+                  <h2 className="text-lg font-bold text-[var(--brand-accent)]">{sections[step].title || `Section ${step + 1}`}</h2>
+                  {sections[step].description && <p className="mt-1 text-sm text-slate-600">{sections[step].description}</p>}
+                </div>
+                {sections[step].questions.map((question, questionIndex) => (
+                  <QuestionField key={question.id} question={question} number={questionIndex + 1} value={answers[question.id]} error={fieldErrors[question.id]} onChange={value => updateAnswer(question.id, value)} />
                 ))}
               </section>
-            ))}
-            <section className="space-y-4 rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
-              <label className="block text-sm font-semibold text-[var(--brand-accent)]">Comments and suggestions <span className="font-normal text-slate-500">(optional)</span>
-                <textarea value={comments} onChange={event => setComments(event.target.value)} maxLength={5000} rows={4} className="mt-2 w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Share any additional feedback…" />
-              </label>
-              <label className="flex items-start gap-3 text-sm text-slate-700">
-                <input type="checkbox" required checked={consentAccepted} onChange={event => setConsentAccepted(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand-primary)]" />
-                <span>I agree that my anonymous responses may be used for evaluation, reporting, and improvement of this extension activity.</span>
-              </label>
-              {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-              <button type="submit" disabled={isSubmitting || !consentAccepted} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-bold text-white hover:bg-[var(--brand-accent)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">
-                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {isSubmitting ? 'Submitting…' : 'Submit evaluation'}
-              </button>
-            </section>
+            ) : (
+              <section className="space-y-5 rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
+                <div>
+                  <h2 className="text-lg font-bold text-[var(--brand-accent)]">Review and submit</h2>
+                  <p className="mt-1 text-sm text-slate-600">Check your answers, add any comments, then submit.</p>
+                </div>
+                <ul className="divide-y divide-[var(--sidebar-border)] rounded-lg border border-[var(--sidebar-border)]">
+                  {sections.map((section, index) => {
+                    const questions = section.questions.filter(question => !isInfoQuestion(question));
+                    const answered = questions.filter(question => !emptyAnswer(answers[question.id])).length;
+                    return (
+                      <li key={section.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-800">{section.title || `Section ${index + 1}`}</p>
+                          <p className="text-slate-600">{answered} of {questions.length} answered</p>
+                        </div>
+                        <button type="button" onClick={() => goToStep(index)} className="min-h-10 shrink-0 rounded-lg border border-[var(--sidebar-border)] px-3 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Edit</button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <label className="block text-sm font-semibold text-[var(--brand-accent)]">Comments and suggestions <span className="font-normal text-slate-600">(optional)</span>
+                  <textarea value={comments} onChange={event => setComments(event.target.value)} maxLength={5000} rows={4} className="mt-2 w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Share any additional feedback…" />
+                </label>
+                <label className="flex items-start gap-3 text-sm text-slate-700">
+                  <input type="checkbox" checked={consentAccepted} onChange={event => setConsentAccepted(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand-primary)]" />
+                  <span>I agree that my anonymous responses may be used for evaluation, reporting, and improvement of this extension activity.</span>
+                </label>
+              </section>
+            )}
+
+            {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+
+            <div className="flex items-center justify-between gap-3">
+              {step > 0
+                ? <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--sidebar-border)] bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]"><ArrowLeft className="h-4 w-4" />Back</button>
+                : <span />}
+              {step < lastStep ? (
+                <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-bold text-white hover:bg-[var(--brand-accent)]">
+                  {step === lastStep - 1 ? 'Review answers' : 'Next'}<ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button type="submit" disabled={isSubmitting || !consentAccepted} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-bold text-white hover:bg-[var(--brand-accent)] disabled:cursor-not-allowed disabled:opacity-60">
+                  {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {isSubmitting ? 'Submitting…' : 'Submit evaluation'}
+                </button>
+              )}
+            </div>
           </form>
         ) : null}
         {theme.footerEnabled !== false && (
