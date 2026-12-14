@@ -81,10 +81,12 @@ export const TopBar: React.FC = () => {
           }}
         >
           <div className="min-w-0 flex-1" />
-          <div className="flex items-center gap-3 shrink-0 text-[11px]">
+          <div className="flex items-center gap-3 shrink-0 text-xs">
             <button
               type="button"
               onClick={() => setShowAboutModal(true)}
+              aria-label="About this system"
+              title="About this system"
               className="hover:opacity-100 opacity-90 transition-opacity cursor-pointer font-medium flex items-center gap-1"
               style={{ color: theme.accentColor }}
             >
@@ -117,7 +119,7 @@ export const TopBar: React.FC = () => {
           </button>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400 capitalize flex-wrap">
+            <div className="flex items-center gap-1 text-xs text-slate-400 capitalize flex-wrap">
               <span>Administrator Portal</span>
               <ChevronRight className="w-3 h-3 text-slate-300" />
               <span className="text-slate-600 font-medium">{currentView.replace('_', ' ')}</span>

@@ -118,10 +118,10 @@ export const ParticipantDashboardView: React.FC = () => {
                 <div key={survey.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between space-y-4">
                   <div>
                     <div className="flex items-center justify-between text-xs mb-2">
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-xs">
                         Open for Responses
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         Until {survey.endDate}
                       </span>
                     </div>
@@ -198,7 +198,7 @@ export const ParticipantDashboardView: React.FC = () => {
                     <div>
                       <div className="flex items-center justify-between text-xs mb-2">
                         <span className="font-mono font-bold text-blue-900">Control #{ev.controlNumber}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-[10px]">
+                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-xs">
                           Verified Submission
                         </span>
                       </div>
@@ -208,18 +208,18 @@ export const ParticipantDashboardView: React.FC = () => {
 
                       <div className="mt-3 p-3 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                         <div>
-                          <span className="text-[11px] text-slate-400 block">Overall Score Given</span>
+                          <span className="text-xs text-slate-400 block">Overall Score Given</span>
                           <span className="font-extrabold text-slate-900 tabular-nums text-sm">{ev.meanRating.toFixed(2)} ★</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[11px] text-slate-400 block">Verification Method</span>
+                          <span className="text-xs text-slate-400 block">Verification Method</span>
                           <span className="font-medium text-slate-700 capitalize">{ev.verificationMethod.replace('_', ' ')}</span>
                         </div>
                       </div>
                     </div>
 
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {new Date(ev.submittedAt).toLocaleDateString()}
                       </span>
                       <button
@@ -252,10 +252,10 @@ export const ParticipantDashboardView: React.FC = () => {
                 <div key={act.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                      <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
                         {act.activityType}
                       </span>
-                      <span className="text-[10px] font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-bold text-blue-800 bg-blue-100 px-2 py-0.5 rounded-full">
                         {act.status}
                       </span>
                     </div>
@@ -305,7 +305,7 @@ export const ParticipantDashboardView: React.FC = () => {
             <div className="bg-gradient-to-r from-blue-950 to-slate-900 rounded-xl p-6 text-white shadow-xs border border-blue-900">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-800 text-amber-300">
+                  <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-800 text-amber-300">
                     Beneficiary & Participant Portal
                   </span>
                   <h2 className="text-2xl font-bold tracking-tight mt-1 text-white">
@@ -417,7 +417,7 @@ export const ParticipantDashboardView: React.FC = () => {
                     <div key={ev.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                       <div>
                         <span className="font-bold text-slate-900 text-sm block">{act.title}</span>
-                        <span className="text-slate-500 text-[11px]">
+                        <span className="text-slate-500 text-xs">
                           Ref: #{ev.controlNumber} · {act.venue} · Score: {ev.meanRating.toFixed(2)} ★
                         </span>
                       </div>
@@ -449,7 +449,7 @@ export const ParticipantDashboardView: React.FC = () => {
           <div className="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 space-y-4 border border-slate-200 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <span className="text-[10px] font-bold uppercase text-blue-800 tracking-wider">
+                <span className="text-xs font-bold uppercase text-blue-800 tracking-wider">
                   Community Feedback Survey
                 </span>
                 <h3 className="font-bold text-base text-slate-900">{activeSurvey.title}</h3>
@@ -514,7 +514,7 @@ export const ParticipantDashboardView: React.FC = () => {
                           {val}
                         </button>
                       ))}
-                      <span className="text-[11px] text-slate-400 ml-2">
+                      <span className="text-xs text-slate-400 ml-2">
                         {surveyAnswers[q.id] === 5 ? 'Strongly Agree / Excellent' : `Rating: ${surveyAnswers[q.id] || 5}/5`}
                       </span>
                     </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole, ActivityType, EvaluationSubmission, AIExecutiveReport } from '../../types';
 import { 
@@ -90,6 +90,8 @@ export const AdminDashboardView: React.FC = () => {
 
   // System Settings state
   const [settingsForm, setSettingsForm] = useState(systemSettings);
+  // Settings arrive from the server after this view mounts, so keep the form in step with them.
+  useEffect(() => { setSettingsForm(systemSettings); }, [systemSettings]);
 
   // Follow-up status edit modal
   const [statusTarget, setStatusTarget] = useState<EvaluationSubmission | null>(null);
@@ -428,7 +430,7 @@ export const AdminDashboardView: React.FC = () => {
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6 print:border-none print:shadow-none">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-900">
+                  <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-900">
                     Official Synthesis Report
                   </span>
                   <h2 className="text-xl font-bold text-slate-900 mt-2">{aiReport.reportTitle}</h2>
@@ -460,7 +462,7 @@ export const AdminDashboardView: React.FC = () => {
                     <div key={idx} className="p-3.5 rounded-lg border border-slate-200 bg-white">
                       <span className="text-xs text-slate-500 block truncate">{kpi.metric}</span>
                       <span className="text-xl font-bold text-slate-900 tabular-nums block my-1">{kpi.value}</span>
-                      <div className="flex items-center justify-between text-[10px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-blue-800">{kpi.status}</span>
                         <span className="text-slate-400">{kpi.benchmark}</span>
                       </div>
@@ -480,9 +482,9 @@ export const AdminDashboardView: React.FC = () => {
                       <div key={idx} className="p-3 rounded-lg bg-blue-50/60 border border-blue-200 text-xs">
                         <div className="flex justify-between items-baseline mb-1">
                           <span className="font-bold text-blue-950">{str.topic}</span>
-                          <span className="text-[10px] font-bold text-blue-800">{str.sentimentRatio}</span>
+                          <span className="text-xs font-bold text-blue-800">{str.sentimentRatio}</span>
                         </div>
-                        <p className="text-slate-600 text-[11px] leading-normal">{str.summary}</p>
+                        <p className="text-slate-600 text-xs leading-normal">{str.summary}</p>
                       </div>
                     ))}
                   </div>
@@ -498,11 +500,11 @@ export const AdminDashboardView: React.FC = () => {
                       <div key={idx} className="p-3 rounded-lg bg-amber-50/60 border border-amber-200 text-xs">
                         <div className="flex justify-between items-baseline mb-1">
                           <span className="font-bold text-amber-950">{weak.topic}</span>
-                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-200 text-amber-900">
+                          <span className="text-xs font-bold uppercase px-1.5 py-0.2 rounded bg-amber-200 text-amber-900">
                             {weak.severity} Priority
                           </span>
                         </div>
-                        <p className="text-slate-600 text-[11px] leading-normal">{weak.summary}</p>
+                        <p className="text-slate-600 text-xs leading-normal">{weak.summary}</p>
                       </div>
                     ))}
                   </div>
@@ -518,14 +520,14 @@ export const AdminDashboardView: React.FC = () => {
                     <div key={idx} className="p-4 bg-white text-xs flex flex-col md:flex-row md:items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-extrabold uppercase text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          <span className="font-extrabold uppercase text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
                             {rec.category}
                           </span>
                           <span className="font-bold text-slate-900 text-xs">{rec.recommendation}</span>
                         </div>
-                        <p className="text-slate-600 text-[11px]">Impact: {rec.expectedImpact}</p>
+                        <p className="text-slate-600 text-xs">Impact: {rec.expectedImpact}</p>
                       </div>
-                      <div className="text-right shrink-0 text-[11px]">
+                      <div className="text-right shrink-0 text-xs">
                         <span className="text-slate-500 block">Unit: {rec.responsibleUnit}</span>
                         <span className="font-bold text-blue-800">{rec.priority} Priority</span>
                       </div>
@@ -534,7 +536,7 @@ export const AdminDashboardView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
                 <p className="font-semibold text-slate-700">Accreditation & Data Privacy Statement:</p>
                 <p className="mt-0.5">{aiReport.policyNotice}</p>
               </div>
@@ -577,7 +579,7 @@ export const AdminDashboardView: React.FC = () => {
                         style={{ width: `${(dim.score / 5) * 100}%` }} 
                       />
                     </div>
-                    <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <div className="flex items-center justify-between text-xs text-slate-400">
                       <span>Benchmark: {dim.benchmark}</span>
                       <span className="text-blue-700 font-bold">+{diff} above target</span>
                     </div>
@@ -617,7 +619,7 @@ export const AdminDashboardView: React.FC = () => {
 
             {quickAnswer && (
               <div className="p-4 rounded-xl bg-blue-50/60 border border-blue-200 text-xs text-slate-800 leading-relaxed space-y-1">
-                <span className="font-bold text-blue-900 block text-[11px] uppercase tracking-wider">AI Executive Response:</span>
+                <span className="font-bold text-blue-900 block text-xs uppercase tracking-wider">AI Executive Response:</span>
                 <p>{quickAnswer}</p>
               </div>
             )}
@@ -645,7 +647,7 @@ export const AdminDashboardView: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="stack-table w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="px-5 py-3">Full Name</th>
@@ -667,7 +669,7 @@ export const AdminDashboardView: React.FC = () => {
                       {u.email}
                     </td>
                     <td className="px-4 py-3.5">
-                      <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${
+                      <span className={`text-xs font-extrabold uppercase px-2 py-0.5 rounded border ${
                         u.role === 'admin' ? 'bg-purple-100 text-purple-900 border-purple-300' : 'bg-amber-100 text-amber-900 border-amber-300'
                       }`}>
                         {u.role}
@@ -675,12 +677,12 @@ export const AdminDashboardView: React.FC = () => {
                     </td>
                     <td className="px-4 py-3.5 text-slate-600">
                       <p className="font-medium text-slate-800">{u.title || 'Staff'}</p>
-                      <p className="text-[11px] text-slate-400">{u.department || 'SLSU Hinunangan'}</p>
+                      <p className="text-xs text-slate-400">{u.department || 'SLSU Hinunangan'}</p>
                     </td>
                     <td className="px-4 py-3.5">
                       <button
                         onClick={() => updateUserRole(u.id, u.role, u.status === 'active' ? 'inactive' : 'active')}
-                        className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded cursor-pointer ${
+                        className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded cursor-pointer ${
                           u.status === 'active' ? 'bg-blue-50 text-blue-800 hover:bg-blue-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                         }`}
                         title="Click to toggle account status"
@@ -823,7 +825,7 @@ export const AdminDashboardView: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="stack-table w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="px-5 py-3">Control #</th>
@@ -860,20 +862,20 @@ export const AdminDashboardView: React.FC = () => {
                         <div className="font-semibold text-slate-900 flex items-center gap-1.5">
                           <span>{displayName}</span>
                           {shouldMask && (
-                            <span className="text-[10px] text-purple-700 bg-purple-50 px-1 rounded font-normal">
+                            <span className="text-xs text-purple-700 bg-purple-50 px-1 rounded font-normal">
                               PII
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400 font-mono">{displayEmail}</div>
-                        <div className="text-[10px] text-slate-500 capitalize">
+                        <div className="text-xs text-slate-400 font-mono">{displayEmail}</div>
+                        <div className="text-xs text-slate-500 capitalize">
                           {PARTICIPANT_CATEGORIES_DISPLAY[sub.participantCategory] || sub.participantCategory}
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5 text-slate-700 max-w-xs">
                         <span className="font-medium truncate block">{act ? act.title : 'General Activity'}</span>
-                        <span className="text-[10px] text-slate-400">{act?.venue}</span>
+                        <span className="text-xs text-slate-400">{act?.venue}</span>
                       </td>
 
                       <td className="px-4 py-3.5 font-bold text-slate-900 tabular-nums">
@@ -881,7 +883,7 @@ export const AdminDashboardView: React.FC = () => {
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                        <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded ${
                           sub.sentiment.overall === 'positive'
                             ? 'bg-blue-50 text-blue-800'
                             : sub.sentiment.overall === 'negative'
@@ -892,13 +894,13 @@ export const AdminDashboardView: React.FC = () => {
                         </span>
                       </td>
 
-                      <td className="px-4 py-3.5 text-[11px] text-slate-500">
+                      <td className="px-4 py-3.5 text-xs text-slate-500">
                         <div className="capitalize font-semibold text-slate-700">{sub.submissionSource.replace('_', ' ')}</div>
                         <div className="font-mono text-slate-400">{new Date(sub.submittedAt).toLocaleDateString()}</div>
                       </td>
 
                       <td className="px-4 py-3.5">
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                        <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded ${
                           sub.adminFollowUpStatus === 'resolved'
                             ? 'bg-blue-100 text-blue-900'
                             : sub.adminFollowUpStatus === 'pending'
@@ -957,7 +959,7 @@ export const AdminDashboardView: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="stack-table w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-600 font-semibold uppercase tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="px-5 py-3">Timestamp</th>
@@ -970,11 +972,11 @@ export const AdminDashboardView: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {auditLogs.map(log => (
                   <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-5 py-3.5 text-slate-500 font-mono tabular-nums text-[11px]">
+                    <td className="px-5 py-3.5 text-slate-500 font-mono tabular-nums text-xs">
                       {new Date(log.timestamp).toLocaleString('en-PH')}
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-900">{log.adminName}</td>
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-700">{log.action}</td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-slate-700">{log.action}</td>
                     <td className="px-4 py-3.5 font-mono text-blue-900 font-semibold">{log.participantControlNumber || '—'}</td>
                     <td className="px-5 py-3.5 text-slate-600 max-w-sm">{log.reason}</td>
                   </tr>
@@ -1083,7 +1085,7 @@ export const AdminDashboardView: React.FC = () => {
                 <Palette className="w-4 h-4 text-blue-800" />
                 <span>Appearance, Typography & Font Colors</span>
               </h4>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 Customize sidebar logo icon colors, typography font sizes, system-wide font colors, and institutional surfaces.
               </p>
             </div>

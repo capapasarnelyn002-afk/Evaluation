@@ -18,7 +18,7 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   const visibleToasts = toasts.slice(-3);
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col-reverse gap-2 max-w-sm w-full pointer-events-none">
+    <div className="fixed inset-x-3 bottom-3 z-[110] flex flex-col-reverse gap-2 pointer-events-none sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm">
       {visibleToasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
@@ -60,13 +60,13 @@ const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void
         <div className="min-w-0">
           <p className="text-xs font-semibold leading-tight text-white truncate">{toast.title}</p>
           {toast.description && (
-            <p className="text-[11px] text-slate-300 mt-0.5 leading-snug line-clamp-2">{toast.description}</p>
+            <p className="text-xs text-slate-300 mt-0.5 leading-snug line-clamp-2">{toast.description}</p>
           )}
         </div>
       </div>
       <button
         onClick={() => onDismiss(toast.id)}
-        className="text-slate-400 hover:text-white transition-colors p-0.5 rounded cursor-pointer shrink-0 ml-1"
+        className="no-min-tap -m-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded text-slate-400 transition-colors hover:text-white"
         aria-label="Dismiss notification"
       >
         <X className="w-3.5 h-3.5" />

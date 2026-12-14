@@ -62,7 +62,7 @@ const ImportedQuestionInput: React.FC<{
           </label>)}
         </div>
       )}
-      {question.type === 'multiple_choice' && question.required && selectedValues.length < (question.minSelections || 1) && <p className="text-[11px] text-rose-700">Select at least {question.minSelections || 1} option(s).</p>}
+      {question.type === 'multiple_choice' && question.required && selectedValues.length < (question.minSelections || 1) && <p className="text-xs text-rose-700">Select at least {question.minSelections || 1} option(s).</p>}
       {question.type === 'rubric_table' && <div className="overflow-x-auto">
         <table className="min-w-full border-collapse text-xs">
           <thead><tr><th className="border border-slate-200 p-2 text-left">Criterion</th>{(question.options || []).map(option => <th key={option} className="border border-slate-200 p-2 text-center">{option}</th>)}</tr></thead>
@@ -87,7 +87,7 @@ const ImportedQuestionInput: React.FC<{
         placeholder={question.type === 'short_text' ? 'Enter your response' : undefined}
       />}
       {question.type === 'long_text' && <textarea id={inputId} rows={3} required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded border border-slate-300 p-2.5 text-xs" placeholder="Write your response" />}
-      {(question.type === 'rating_scale' || question.type === 'star_rating' || question.type === 'likert_scale') && <p className="flex justify-between text-[10px] text-slate-500"><span>{question.scaleMinLabel || 'Lowest'}</span><span>{question.scaleMaxLabel || 'Highest'}</span></p>}
+      {(question.type === 'rating_scale' || question.type === 'star_rating' || question.type === 'likert_scale') && <p className="flex justify-between text-xs text-slate-500"><span>{question.scaleMinLabel || 'Lowest'}</span><span>{question.scaleMaxLabel || 'Highest'}</span></p>}
     </fieldset>
   );
 };

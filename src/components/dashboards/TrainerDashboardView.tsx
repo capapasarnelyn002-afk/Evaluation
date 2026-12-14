@@ -97,10 +97,10 @@ export const TrainerDashboardView: React.FC = () => {
                   <div key={act.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                        <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
                           {act.activityType}
                         </span>
-                        <span className="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
+                        <span className="text-xs font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded">
                           {act.status}
                         </span>
                       </div>
@@ -126,11 +126,11 @@ export const TrainerDashboardView: React.FC = () => {
 
                     <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                       <div>
-                        <span className="text-slate-400 block text-[11px]">Attendees Evaluated</span>
+                        <span className="text-slate-400 block text-xs">Attendees Evaluated</span>
                         <span className="font-bold text-slate-900 tabular-nums">{count} participants</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-slate-400 block text-[11px]">Session Rating</span>
+                        <span className="text-slate-400 block text-xs">Session Rating</span>
                         <span className="font-extrabold text-blue-900 tabular-nums text-sm">{score} ★</span>
                       </div>
                     </div>
@@ -177,7 +177,7 @@ export const TrainerDashboardView: React.FC = () => {
 
                   <div className="space-y-2 text-xs">
                     <div>
-                      <span className="font-bold text-blue-900 block text-[11px]">Key Strengths Noted:</span>
+                      <span className="font-bold text-blue-900 block text-xs">Key Strengths Noted:</span>
                       <p className="text-slate-700 italic bg-blue-50/50 p-2.5 rounded border border-blue-100">
                         {e.comments.strengths ? `"${e.comments.strengths}"` : 'No response recorded.'}
                       </p>
@@ -185,7 +185,7 @@ export const TrainerDashboardView: React.FC = () => {
 
                     {e.comments.improvements && (
                       <div>
-                        <span className="font-bold text-slate-700 block text-[11px]">Suggestions for Improvement:</span>
+                        <span className="font-bold text-slate-700 block text-xs">Suggestions for Improvement:</span>
                         <p className="text-slate-600 bg-slate-50 p-2.5 rounded border border-slate-200">
                           "{e.comments.improvements}"
                         </p>
@@ -193,7 +193,7 @@ export const TrainerDashboardView: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-100">
                     <span>Beneficiary: {e.participantCategory.replace('_', ' ')}</span>
                     <span>Date: {new Date(e.submittedAt).toLocaleDateString()}</span>
                   </div>
@@ -237,7 +237,7 @@ export const TrainerDashboardView: React.FC = () => {
                       <td className="px-4 py-3.5 text-center font-medium text-slate-500 tabular-nums">≥4.00</td>
                       <td className="px-4 py-3.5 font-semibold text-blue-800">{dim.score >= 4 ? 'Meets target' : 'Below target'}</td>
                       <td className="px-4 py-3.5">
-                        <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 font-bold text-[10px] flex items-center gap-1 w-max">
+                        <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 font-bold text-xs flex items-center gap-1 w-max">
                           <CheckCircle2 className="w-3 h-3 text-blue-700" />
                           <span>{dim.score >= 4 ? 'Meets target' : 'Below target'}</span>
                         </span>
@@ -348,7 +348,7 @@ export const TrainerDashboardView: React.FC = () => {
                         style={{ width: `${(dim.score / 5) * 100}%` }}
                       />
                     </div>
-                    <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1">
+                    <div className="flex justify-between items-center text-xs text-slate-500 pt-1">
                       <span>Status: <strong className="text-blue-800">{dim.score >= 4 ? 'Meets target' : 'Below target'}</strong></span>
                       <span>Target: ≥4.00</span>
                     </div>

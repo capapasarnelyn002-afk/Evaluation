@@ -287,15 +287,15 @@ export const EvaluationActivityManager: React.FC = () => {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                  <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
                     {act.activityType}
                   </span>
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
+                  <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded border ${
                     act.surveyMode === 'offline' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
                   }`}>
                     {act.surveyMode || 'online'}
                   </span>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full capitalize ${
                     act.status === 'active' ? 'bg-blue-100 text-blue-900' :
                     act.status === 'completed' ? 'bg-blue-100 text-blue-900' :
                     act.status === 'draft' ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-900'
@@ -626,7 +626,7 @@ export const EvaluationActivityManager: React.FC = () => {
           <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full p-6 space-y-4 border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900">
+                <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900">
                   {detailActivity.activityType}
                 </span>
                 <h3 className="font-bold text-base text-slate-900 mt-1">{detailActivity.title}</h3>
@@ -643,19 +643,19 @@ export const EvaluationActivityManager: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Date & Venue</span>
+                  <span className="text-slate-400 block text-xs">Date & Venue</span>
                   <span className="font-bold text-slate-900">{detailActivity.date} · {detailActivity.venue}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Coordinator & Speaker</span>
+                  <span className="text-slate-400 block text-xs">Coordinator & Speaker</span>
                   <span className="font-bold text-slate-900">{detailActivity.leadCoordinator}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Survey mode</span>
+                  <span className="text-slate-400 block text-xs">Survey mode</span>
                   <span className="font-bold capitalize text-slate-900">{detailActivity.surveyMode || 'online'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Evaluation form</span>
+                  <span className="text-slate-400 block text-xs">Evaluation form</span>
                   <span className="font-bold text-slate-900">{forms.find(form => form.id === detailActivity.assignedFormId || form.activityId === detailActivity.id)?.title || 'Generating'}</span>
                 </div>
               </div>
@@ -667,7 +667,7 @@ export const EvaluationActivityManager: React.FC = () => {
                     {evaluations.filter(e => e.activityId === detailActivity.id).length} / {detailActivity.totalTargetParticipants} submissions
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-xs text-slate-600">
                   Target Beneficiaries: {detailActivity.targetBeneficiaries}
                 </p>
               </div>
@@ -678,14 +678,14 @@ export const EvaluationActivityManager: React.FC = () => {
                   <div key={item.id} className="flex items-center justify-between gap-3 rounded border border-slate-200 px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{maskPII ? 'Respondent' : item.participantName}</p>
-                      <p className="text-[11px] text-slate-500">{item.submittedAt.slice(0, 10)} · Mean {item.meanRating}</p>
+                      <p className="text-xs text-slate-500">{item.submittedAt.slice(0, 10)} · Mean {item.meanRating}</p>
                     </div>
-                    <button type="button" onClick={() => setPrintTarget({ mode: 'completed', activity: detailActivity, evaluation: item })} className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 px-2 py-1.5 text-[11px] font-semibold text-slate-700">
+                    <button type="button" onClick={() => setPrintTarget({ mode: 'completed', activity: detailActivity, evaluation: item })} className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 px-2 py-1.5 text-xs font-semibold text-slate-700">
                       <Printer className="h-3.5 w-3.5" /> Print completed
                     </button>
                   </div>
                 ))}
-                {evaluations.every(item => item.activityId !== detailActivity.id) && <p className="text-[11px] text-slate-500">No saved evaluations for this activity.</p>}
+                {evaluations.every(item => item.activityId !== detailActivity.id) && <p className="text-xs text-slate-500">No saved evaluations for this activity.</p>}
               </div>}
             </div>
 

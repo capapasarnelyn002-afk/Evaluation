@@ -104,7 +104,7 @@ export const OfflineSyncModal: React.FC = () => {
                 <p className="font-bold text-slate-900">
                   Current Operating Mode: {isOfflineMode ? 'Field Offline Mode' : 'Online Connected Mode'}
                 </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   {isOfflineMode
                     ? 'Evaluations are buffered locally on this device for areas with unreliable internet.'
                     : 'Device has direct real-time connectivity to the SLSU central database.'}
@@ -127,7 +127,7 @@ export const OfflineSyncModal: React.FC = () => {
                 <HardDrive className="w-4 h-4 text-blue-800" />
                 <span>Pending Offline Records: <span className="tabular-nums font-mono">{offlineQueue.length}</span></span>
               </span>
-              <span className="text-[11px] text-slate-500 font-normal">
+              <span className="text-xs text-slate-500 font-normal">
                 Stored in Local Cache
               </span>
             </div>
@@ -136,7 +136,7 @@ export const OfflineSyncModal: React.FC = () => {
               <div className="p-8 text-center text-slate-400">
                 <CheckCircle2 className="w-7 h-7 mx-auto mb-1 text-blue-600" />
                 <p className="font-semibold text-slate-700">All evaluations are synchronized.</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">No records pending transmission.</p>
+                <p className="text-xs text-slate-400 mt-0.5">No records pending transmission.</p>
               </div>
             ) : (
               <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 p-2">
@@ -146,7 +146,7 @@ export const OfflineSyncModal: React.FC = () => {
                     <div key={idx} className="p-2.5 hover:bg-slate-50 rounded-lg flex items-center justify-between">
                       <div>
                         <p className="font-semibold text-slate-900">{item.participantName} <span className="text-slate-400 font-normal tabular-nums">({item.controlNumber})</span></p>
-                        <p className="text-[11px] text-slate-500">{act?.title || item.activityId}</p>
+                        <p className="text-xs text-slate-500">{act?.title || item.activityId}</p>
                       </div>
                       <span className="font-bold text-slate-900 tabular-nums">
                         {item.meanRating.toFixed(2)} ★

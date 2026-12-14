@@ -59,6 +59,70 @@
   }
 }
 
+/* Headings inside dark/colored cards must inherit the card's light text color
+   instead of the global heading color (otherwise they become unreadable). */
+.text-white :is(h1, h2, h3, h4, h5, h6),
+.text-white:is(h1, h2, h3, h4, h5, h6) {
+  color: inherit;
+}
+
+/* Phones and tablets: comfortable tap targets, and 16px form text so iOS does not zoom on focus. */
+@media (max-width: 1023px) {
+  button:not(.no-min-tap):not([role="switch"]),
+  [role="button"]:not(.no-min-tap) {
+    min-height: 40px;
+    min-width: 40px;
+  }
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+/* Wide data tables become stacked cards on phones (labels come from the column headers). */
+@media (max-width: 639px) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack-table tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .stack-table td {
+    padding: 0.4rem 1rem !important;
+    text-align: left !important;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+  }
+  .stack-table td {
+    overflow-wrap: anywhere;
+  }
+  .stack-table td > .flex.justify-end {
+    justify-content: flex-start;
+  }
+}
+
 #root {
   min-width: 0;
   max-width: 100%;

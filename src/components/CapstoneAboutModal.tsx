@@ -36,7 +36,7 @@ export const CapstoneAboutModal: React.FC = () => {
           <h2 className="text-xs font-bold tracking-widest uppercase text-amber-400">
             Southern Leyte State University · Hinunangan Campus
           </h2>
-          <p className="text-[11px] text-slate-300 font-medium mt-0.5">
+          <p className="text-xs text-slate-300 font-medium mt-0.5">
             Faculty of Computer Studies and Information Technology (FCSIT)
           </p>
 
@@ -73,7 +73,7 @@ export const CapstoneAboutModal: React.FC = () => {
               ].map((author, i) => (
                 <div key={i} className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-center">
                   <p className="font-semibold text-slate-900 text-xs">{author.name}</p>
-                  <p className="text-[10px] text-slate-500 mt-0.5">{author.title}</p>
+                  <p className="text-xs text-slate-500 mt-0.5">{author.title}</p>
                 </div>
               ))}
             </div>
@@ -113,7 +113,7 @@ export const CapstoneAboutModal: React.FC = () => {
               <BookOpen className="w-4 h-4 text-blue-800" />
               <span>Theoretical Frameworks (Chapter II)</span>
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-600">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
                 <strong className="text-slate-900 block mb-0.5">Technology Acceptance Model (TAM):</strong> Davis (1989) — Prioritizing perceived ease of use and usefulness for high user adoption.
               </div>
@@ -135,7 +135,7 @@ export const CapstoneAboutModal: React.FC = () => {
               <Cpu className="w-4 h-4 text-blue-800" />
               <span>Implemented Technologies (Chapter III)</span>
             </h3>
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
+            <div className="flex flex-wrap gap-1.5 text-xs">
               {[
                 'React 19 SPA',
                 'TypeScript',

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -11,6 +11,8 @@ import { PublicEvaluationView } from './components/PublicEvaluationView';
 import { ToastContainer } from './components/ui/Toast';
 import { ShieldCheck, Award, LoaderCircle } from 'lucide-react';
 import { UniversityLogo } from './components/UniversityLogo';
+import { startAutoLabeling } from './utils/autoLabel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 const normalizeContentBlocks = (blocks?: any[]) => {
   if (!Array.isArray(blocks)) return [];
@@ -26,7 +28,7 @@ const renderManagedBlock = (block: any, index: number, mode: 'footer' | 'page' =
     return (
       <div key={block.id || index} className={baseClass}>
         {block.title && <p className="font-semibold text-xs mb-1 opacity-100">{block.title}</p>}
-        {block.body && <p className="text-[11px] opacity-90">{block.body}</p>}
+        {block.body && <p className="text-xs opacity-90">{block.body}</p>}
       </div>
     );
   }
@@ -35,7 +37,7 @@ const renderManagedBlock = (block: any, index: number, mode: 'footer' | 'page' =
     return (
       <div key={block.id || index} className={baseClass}>
         {block.title && <p className="font-semibold text-xs mb-1 opacity-100">{block.title}</p>}
-        {block.body && <p className="text-[11px] opacity-90">{block.body}</p>}
+        {block.body && <p className="text-xs opacity-90">{block.body}</p>}
       </div>
     );
   }
@@ -43,7 +45,7 @@ const renderManagedBlock = (block: any, index: number, mode: 'footer' | 'page' =
   if (block.type === 'button') {
     return (
       <div key={block.id || index} className={baseClass}>
-        <button type="button" className="px-3 py-1.5 rounded-md bg-blue-900 text-white text-[11px] font-semibold">
+        <button type="button" className="px-3 py-1.5 rounded-md bg-blue-900 text-white text-xs font-semibold">
           {block.buttonLabel || block.title || 'Action'}
         </button>
       </div>
@@ -53,7 +55,7 @@ const renderManagedBlock = (block: any, index: number, mode: 'footer' | 'page' =
   return (
     <div key={block.id || index} className={baseClass}>
       {block.title && <p className="font-semibold text-xs mb-1 opacity-100">{block.title}</p>}
-      {block.body && <p className="text-[11px] opacity-90">{block.body}</p>}
+      {block.body && <p className="text-xs opacity-90">{block.body}</p>}
     </div>
   );
 };
@@ -170,7 +172,7 @@ const MainLayout: React.FC = () => {
                   )}
                   <div>
                     <p className="font-semibold text-white text-xs">{theme.footerTitle || 'Institutional footer'}</p>
-                    <p style={{ color: theme.footerTextColor || '#EAF3FC' }} className="text-[11px] opacity-90">
+                    <p style={{ color: theme.footerTextColor || '#EAF3FC' }} className="text-xs opacity-90">
                       {theme.footerSubtitle || 'Updated via administrator content settings.'}
                     </p>
                   </div>
@@ -178,7 +180,7 @@ const MainLayout: React.FC = () => {
 
                 <div className="text-center md:text-right space-y-1">
                   <p className="font-medium text-slate-200">Evaluation system footer</p>
-                  <p style={{ color: theme.footerTextColor || '#EAF3FC' }} className="text-[11px] opacity-90">
+                  <p style={{ color: theme.footerTextColor || '#EAF3FC' }} className="text-xs opacity-90">
                     Content is managed from the admin appearance settings.
                   </p>
                 </div>
@@ -258,8 +260,10 @@ function decodeEvaluationId(encodedId: string) {
 }
 
 export default function App() {
+  useEffect(() => startAutoLabeling(), []);
   const publicEvaluationMatch = window.location.pathname.match(/^\/evaluate(?:\/([^/]+))?\/?$/);
   return (
+    <ErrorBoundary>
     <AppProvider>
       <ApplicationConfigurationGate>
         {publicEvaluationMatch
@@ -267,5 +271,6 @@ export default function App() {
           : <MainLayout />}
       </ApplicationConfigurationGate>
     </AppProvider>
+    </ErrorBoundary>
   );
 }

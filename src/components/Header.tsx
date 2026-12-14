@@ -55,7 +55,7 @@ export const Header: React.FC = () => {
               >
                 SLSU Extension Evaluation
               </a>
-              <span className="text-[11px] text-slate-500 font-medium -mt-0.5 whitespace-nowrap">
+              <span className="text-xs text-slate-500 font-medium -mt-0.5 whitespace-nowrap">
                 Data Analytics & Decision Support
               </span>
             </div>

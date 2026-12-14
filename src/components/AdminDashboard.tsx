@@ -525,7 +525,7 @@ export const AdminDashboard: React.FC = () => {
                       <span className="font-medium text-slate-700">{dim.label}</span>
                       <div className="flex items-center gap-2 tabular-nums">
                         <span className="font-bold text-slate-900">{avg.toFixed(2)} / 5.00</span>
-                        <span className="text-slate-400 text-[11px]">({Math.round(percentage)}%)</span>
+                        <span className="text-slate-400 text-xs">({Math.round(percentage)}%)</span>
                       </div>
                     </div>
                     <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -698,7 +698,7 @@ export const AdminDashboard: React.FC = () => {
                     }`}
                   >
                     <span>{config.label}</span>
-                    <span className="text-[10px] tabular-nums font-semibold px-1.5 py-0.2 bg-slate-100 rounded text-slate-700">
+                    <span className="text-xs tabular-nums font-semibold px-1.5 py-0.2 bg-slate-100 rounded text-slate-700">
                       {count}
                     </span>
                   </button>
@@ -767,7 +767,7 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-1 text-[11px] text-slate-500">
+                  <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-1 text-xs text-slate-500">
                     {(e.sentiment.topics || []).map((t, i) => (
                       <span key={i}>
                         {i > 0 && <span aria-hidden="true"> · </span>}
@@ -912,14 +912,14 @@ export const AdminDashboard: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {aiReport.keyPerformanceIndicators.map((kpi, idx) => (
                       <div key={idx} className="bg-white p-3.5 rounded-lg border border-slate-200">
-                        <span className="text-[11px] font-medium text-slate-500 block mb-1">{kpi.metric}</span>
+                        <span className="text-xs font-medium text-slate-500 block mb-1">{kpi.metric}</span>
                         <div className="flex items-baseline justify-between">
                           <span className="text-lg font-bold text-slate-900 tabular-nums">{kpi.value}</span>
-                          <span className="text-[10px] font-semibold text-blue-800">
+                          <span className="text-xs font-semibold text-blue-800">
                             {kpi.status}
                           </span>
                         </div>
-                        <span className="text-[10px] text-slate-400 mt-1 block">Benchmark: {kpi.benchmark}</span>
+                        <span className="text-xs text-slate-400 mt-1 block">Benchmark: {kpi.benchmark}</span>
                       </div>
                     ))}
                   </div>
@@ -937,7 +937,7 @@ export const AdminDashboard: React.FC = () => {
                         <div key={idx} className="p-3 rounded-lg bg-slate-50 text-xs">
                           <span className="font-bold text-slate-900 block">{str.topic}</span>
                           <p className="text-slate-700 mt-1">{str.summary}</p>
-                          <span className="text-[10px] text-blue-800 font-semibold mt-1 inline-block">
+                          <span className="text-xs text-blue-800 font-semibold mt-1 inline-block">
                             Ratio: {str.sentimentRatio}
                           </span>
                         </div>
@@ -955,7 +955,7 @@ export const AdminDashboard: React.FC = () => {
                         <div key={idx} className="p-3 rounded-lg bg-slate-50 text-xs">
                           <div className="flex justify-between items-start">
                             <span className="font-bold text-slate-900">{w.topic}</span>
-                            <span className="text-[10px] font-bold uppercase text-rose-800">
+                            <span className="text-xs font-bold uppercase text-rose-800">
                               Severity: {w.severity}
                             </span>
                           </div>
@@ -1001,7 +1001,7 @@ export const AdminDashboard: React.FC = () => {
 
                 {/* Sign-off footer */}
                 <div className="pt-6 border-t border-slate-200 text-xs text-slate-600">
-                  <p className="italic text-[11px] text-slate-500 mb-6">
+                  <p className="italic text-xs text-slate-500 mb-6">
                     {aiReport.policyNotice}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
@@ -1009,19 +1009,19 @@ export const AdminDashboard: React.FC = () => {
                       <p className="font-bold text-slate-900 border-b border-slate-300 pb-1 mb-1">
                         Engr. Sheryl Ann C. Barrot, MIT
                       </p>
-                      <p className="text-[10px] text-slate-500">Lead Researcher & FCSIT Faculty</p>
+                      <p className="text-xs text-slate-500">Lead Researcher & FCSIT Faculty</p>
                     </div>
                     <div>
                       <p className="font-bold text-slate-900 border-b border-slate-300 pb-1 mb-1">
                         Prof. Arnelyn T. Capapas
                       </p>
-                      <p className="text-[10px] text-slate-500">Extension Services Coordinator</p>
+                      <p className="text-xs text-slate-500">Extension Services Coordinator</p>
                     </div>
                     <div>
                       <p className="font-bold text-slate-900 border-b border-slate-300 pb-1 mb-1">
                         University Campus Director
                       </p>
-                      <p className="text-[10px] text-slate-500">SLSU - Hinunangan Campus</p>
+                      <p className="text-xs text-slate-500">SLSU - Hinunangan Campus</p>
                     </div>
                   </div>
                 </div>
@@ -1122,7 +1122,7 @@ export const AdminDashboard: React.FC = () => {
                         </td>
                         <td className="px-4 py-3.5">
                           <p className="font-semibold text-slate-900">{displayName}</p>
-                          <p className="text-[11px] text-slate-500">{displayEmail}</p>
+                          <p className="text-xs text-slate-500">{displayEmail}</p>
                         </td>
                         <td className="px-4 py-3.5 text-slate-600">
                           {PARTICIPANT_CATEGORIES_DISPLAY[e.participantCategory] || e.participantCategory}
@@ -1136,7 +1136,7 @@ export const AdminDashboard: React.FC = () => {
                         <td className="px-4 py-3.5 max-w-xs text-slate-600 truncate">
                           {e.comments.improvements || e.comments.strengths || e.comments.suggestions || '—'}
                         </td>
-                        <td className="px-4 py-3.5 text-[11px] text-slate-500 capitalize">
+                        <td className="px-4 py-3.5 text-xs text-slate-500 capitalize">
                           {e.submissionSource === 'offline_synced' ? 'Field Synced' : 'Online'}
                         </td>
                         <td className="px-4 py-3.5 capitalize font-medium text-slate-700">
@@ -1159,7 +1159,7 @@ export const AdminDashboard: React.FC = () => {
                                 setStatusVal(e.adminFollowUpStatus || 'none');
                                 setStatusNotes(e.adminNotes || '');
                               }}
-                              className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[10px] transition-colors cursor-pointer"
+                              className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
                             >
                               Status
                             </button>
@@ -1206,7 +1206,7 @@ export const AdminDashboard: React.FC = () => {
                     <span className="text-xs font-semibold text-blue-900 capitalize">
                       {act.activityType.replace('_', ' ')} Program
                     </span>
-                    <span className="text-[11px] uppercase font-bold text-slate-500">
+                    <span className="text-xs uppercase font-bold text-slate-500">
                       {act.status}
                     </span>
                   </div>
@@ -1228,7 +1228,7 @@ export const AdminDashboard: React.FC = () => {
                       <span className="text-slate-800">{act.organizingDepartment}</span>
                     </div>
                     <div className="pt-2">
-                      <div className="flex justify-between text-[11px] mb-1">
+                      <div className="flex justify-between text-xs mb-1">
                         <span className="text-slate-500">Evaluation Progress:</span>
                         <span className="font-bold text-slate-900 tabular-nums">
                           {actEvals.length} / {act.totalTargetParticipants} ({progressPct}%)
@@ -1289,11 +1289,11 @@ export const AdminDashboard: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {auditLogs.map(log => (
                     <tr key={log.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-4 py-3 text-slate-500 font-mono tabular-nums text-[11px]">
+                      <td className="px-4 py-3 text-slate-500 font-mono tabular-nums text-xs">
                         {new Date(log.timestamp).toLocaleString('en-PH')}
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-900">{log.adminName}</td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-slate-700">{log.action}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-700">{log.action}</td>
                       <td className="px-4 py-3 font-mono text-blue-900 font-semibold">{log.participantControlNumber || '—'}</td>
                       <td className="px-4 py-3 text-slate-600 max-w-sm">{log.reason}</td>
                     </tr>

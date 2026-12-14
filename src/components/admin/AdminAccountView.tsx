@@ -64,7 +64,7 @@ export const AdminAccountView: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold tracking-tight text-slate-900">{currentUser.name}</h2>
-              <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold uppercase tracking-wider">
                 Full Administrator
               </span>
             </div>
@@ -76,7 +76,7 @@ export const AdminAccountView: React.FC = () => {
 
         <div className="text-xs text-slate-500 sm:text-right">
           <span className="block font-semibold text-slate-700">Account ID: {currentUser.id}</span>
-          <span className="text-[11px] text-slate-400">Authenticated with SLSU Institutional SSO</span>
+          <span className="text-xs text-slate-400">Authenticated with SLSU Institutional SSO</span>
         </div>
       </div>
 
@@ -109,7 +109,7 @@ export const AdminAccountView: React.FC = () => {
                 readOnly
                 className="w-full border border-slate-300 rounded-lg p-2.5 text-xs text-slate-900"
               />
-              <p className="mt-1 text-[11px] text-slate-500">Email is managed by Supabase Authentication and cannot be changed here.</p>
+              <p className="mt-1 text-xs text-slate-500">Email is managed by Supabase Authentication and cannot be changed here.</p>
             </div>
 
             <div>
@@ -197,10 +197,10 @@ export const AdminAccountView: React.FC = () => {
                 <Smartphone className="w-4 h-4 text-blue-800" />
                 <div>
                   <span className="font-bold text-slate-900 block text-xs">Two-Factor Authentication (2FA)</span>
-                  <span className="text-[11px] text-slate-500">Multi-factor authentication is managed by the institutional Supabase Auth configuration.</span>
+                  <span className="text-xs text-slate-500">Multi-factor authentication is managed by the institutional Supabase Auth configuration.</span>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold uppercase text-amber-900">Not configured</span>
+              <span className="shrink-0 rounded-full bg-amber-100 px-2 py-1 text-xs font-bold uppercase text-amber-900">Not configured</span>
             </div>
 
             <div className="pt-2">
@@ -239,9 +239,9 @@ export const AdminAccountView: React.FC = () => {
             <div key={log.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <span className="font-bold text-slate-800 capitalize">{log.action.replace('_', ' ')}</span>
-                <span className="text-slate-500 text-[11px] block">{log.reason}</span>
+                <span className="text-slate-500 text-xs block">{log.reason}</span>
               </div>
-              <div className="text-slate-400 text-[11px] sm:text-right shrink-0">
+              <div className="text-slate-400 text-xs sm:text-right shrink-0">
                 {new Date(log.timestamp).toLocaleString()}
               </div>
             </div>

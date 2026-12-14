@@ -457,7 +457,7 @@ export const EvaluationFormBuilder: React.FC = () => {
 
         {editingForm && (
           <div className="flex flex-col gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-700">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
               <span className="font-semibold">Save status:</span>
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-bold ${saveStatus === 'saving' ? 'bg-amber-100 text-amber-800' : saveStatus === 'failed' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800'}`}>
                 <span className="h-2 w-2 rounded-full bg-current" />
@@ -497,7 +497,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                   setEditingForm(null);
                 }
               }}
-              className={`px-4 py-2.5 rounded-t-lg font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+              className={`shrink-0 px-4 py-2.5 rounded-t-lg font-semibold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer ${
                 isSelected
                   ? 'bg-white text-slate-900 border-t-2 border-x border-slate-200 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'
@@ -505,7 +505,7 @@ export const EvaluationFormBuilder: React.FC = () => {
               style={isSelected ? { borderTopColor: theme.accentColor } : {}}
             >
               <span>{f.title}</span>
-              <span className={`text-[10px] uppercase font-bold px-1.5 py-0.2 rounded ${
+              <span className={`text-xs uppercase font-bold px-1.5 py-0.2 rounded ${
                 f.status === 'published' ? 'bg-blue-100 text-blue-900' : 'bg-slate-100 text-slate-600'
               }`}>
                 {f.status}
@@ -557,13 +557,13 @@ export const EvaluationFormBuilder: React.FC = () => {
                     className="w-full text-xs text-slate-600 border border-slate-300 rounded-lg p-2"
                   />
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <label className="text-[11px] font-semibold text-slate-600">Respondent group
+                    <label className="text-xs font-semibold text-slate-600">Respondent group
                       <input value={editingForm.targetRespondent || ''} onChange={event => { setEditingForm({ ...editingForm, targetRespondent: event.target.value }); setHasUnsavedChanges(true); setSaveStatus('saving'); }} placeholder="e.g. Activity participants" className="mt-1 w-full rounded border border-slate-300 p-2 font-normal" />
                     </label>
-                    <label className="text-[11px] font-semibold text-slate-600">Evaluation purpose
+                    <label className="text-xs font-semibold text-slate-600">Evaluation purpose
                       <input value={editingForm.purpose || ''} onChange={event => { setEditingForm({ ...editingForm, purpose: event.target.value }); setHasUnsavedChanges(true); setSaveStatus('saving'); }} placeholder="What this form evaluates" className="mt-1 w-full rounded border border-slate-300 p-2 font-normal" />
                     </label>
-                    <label className="text-[11px] font-semibold text-slate-600">Associated activity
+                    <label className="text-xs font-semibold text-slate-600">Associated activity
                       <select value={editingForm.activityId || ''} onChange={event => { setEditingForm({ ...editingForm, activityId: event.target.value }); setHasUnsavedChanges(true); setSaveStatus('saving'); }} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-normal">
                         <option value="">Not assigned to one activity</option>
                         {activities.map(activity => <option key={activity.id} value={activity.id}>{activity.title}</option>)}
@@ -609,7 +609,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                     </div>
                   </div>
                   <div className="grid gap-3 rounded-lg border border-[#D9E4F0] bg-[#F5F8FC] p-3 sm:grid-cols-2">
-                    <label className="text-[11px] font-semibold text-slate-700">Public form expiration (optional)
+                    <label className="text-xs font-semibold text-slate-700">Public form expiration (optional)
                       <input type="date" value={editingForm.expiresAt || ''} onChange={event => { setEditingForm({ ...editingForm, expiresAt: event.target.value || null }); setHasUnsavedChanges(true); setSaveStatus('saving'); }} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-normal" />
                     </label>
                     <label className="flex min-h-10 items-center gap-2 self-end text-xs font-semibold text-slate-700">
@@ -718,7 +718,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                   {currentForm.publicEnabled === false && <span className="ml-2 font-semibold text-rose-700">Public submissions disabled</span>}
                 </p>
               </div>
-              <a href={publicLink} target="_blank" rel="noreferrer" className="text-xs font-semibold text-[#0056A6] underline sm:self-center">Preview public form</a>
+              <a href={publicLink} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-xs font-semibold text-[#0056A6] underline sm:self-center">Preview public form</a>
             </section>
           )}
 
@@ -738,7 +738,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                   <div>
                     <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wider">{sec.title}</h4>
                     {sec.description && (
-                      <p className="text-[11px] text-slate-500 mt-0.5">{sec.description}</p>
+                      <p className="text-xs text-slate-500 mt-0.5">{sec.description}</p>
                     )}
                   </div>
 
@@ -780,20 +780,20 @@ export const EvaluationFormBuilder: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-slate-900">{qIdx + 1}. {q.label}</span>
                             {q.required && (
-                              <span className="text-[10px] text-rose-600 font-bold">*Required</span>
+                              <span className="text-xs text-rose-600 font-bold">*Required</span>
                             )}
-                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 uppercase font-semibold">
+                            <span className="text-xs px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 uppercase font-semibold">
                               {q.type.replace('_', ' ')}
                             </span>
                           </div>
-                          {q.criterionName && <p className="text-[11px] font-semibold text-blue-900">Criterion: {q.criterionName}</p>}
+                          {q.criterionName && <p className="text-xs font-semibold text-blue-900">Criterion: {q.criterionName}</p>}
                           {q.description && (
-                            <p className="text-[11px] text-slate-500">{q.description}</p>
+                            <p className="text-xs text-slate-500">{q.description}</p>
                           )}
                           {q.options && q.options.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {q.options.map((opt, i) => (
-                                <span key={i} className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                                <span key={i} className="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
                                   {opt}
                                 </span>
                               ))}
@@ -982,8 +982,8 @@ export const EvaluationFormBuilder: React.FC = () => {
               </div>}
 
               {qType === 'multiple_choice' && <div className="grid grid-cols-2 gap-3">
-                <label className="text-[11px] font-semibold text-slate-600">Minimum selections<input type="number" min="0" value={qMinimumSelections} onChange={event => setQMinimumSelections(event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
-                <label className="text-[11px] font-semibold text-slate-600">Maximum selections<input type="number" min="1" value={qMaximumSelections} onChange={event => setQMaximumSelections(event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
+                <label className="text-xs font-semibold text-slate-600">Minimum selections<input type="number" min="0" value={qMinimumSelections} onChange={event => setQMinimumSelections(event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
+                <label className="text-xs font-semibold text-slate-600">Maximum selections<input type="number" min="1" value={qMaximumSelections} onChange={event => setQMaximumSelections(event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
               </div>}
 
               {['rating_scale', 'star_rating', 'likert_scale', 'rubric_table'].includes(qType) && (
@@ -1050,7 +1050,7 @@ export const EvaluationFormBuilder: React.FC = () => {
           <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6 space-y-6 border border-slate-200 my-8">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
+                <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-amber-100 text-amber-900">
                   Live Participant Preview
                 </span>
                 <h3 className="font-bold text-base text-slate-900 mt-1">{currentForm.title}</h3>
@@ -1079,13 +1079,13 @@ export const EvaluationFormBuilder: React.FC = () => {
                           </span>
                         </div>
                         {q.description && (
-                          <p className="text-[11px] text-slate-500">{q.description}</p>
+                          <p className="text-xs text-slate-500">{q.description}</p>
                         )}
-                        {q.criterionName && <p className="text-[11px] font-semibold text-blue-900">Criterion: {q.criterionName}</p>}
+                        {q.criterionName && <p className="text-xs font-semibold text-blue-900">Criterion: {q.criterionName}</p>}
 
                         {(q.type === 'rating_scale' || q.type === 'star_rating' || q.type === 'likert_scale') && (
                           <div className="flex items-center justify-between gap-2 pt-1">
-                            <span className="text-[10px] text-slate-400">{q.scaleMinLabel || 'Low'}</span>
+                            <span className="text-xs text-slate-400">{q.scaleMinLabel || 'Low'}</span>
                             <div className="flex gap-2">
                               {Array.from({ length: Math.min(10, Math.max(2, (q.scaleMax || 5) - (q.scaleMin || 1) + 1)) }, (_, index) => (q.scaleMin || 1) + index).map(v => (
                                 <button key={v} type="button" className="w-8 h-8 rounded-full border border-slate-300 font-bold hover:bg-blue-50">
@@ -1093,7 +1093,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                                 </button>
                               ))}
                             </div>
-                            <span className="text-[10px] text-slate-400">{q.scaleMaxLabel || 'High'}</span>
+                            <span className="text-xs text-slate-400">{q.scaleMaxLabel || 'High'}</span>
                           </div>
                         )}
 
@@ -1119,7 +1119,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                           </div>
                         )}
 
-                        {q.type === 'rubric_table' && <div className="overflow-x-auto"><table className="min-w-full border-collapse text-[11px]"><thead><tr><th className="border p-2 text-left">Criterion</th>{q.options?.map(option => <th key={option} className="border p-2">{option}</th>)}</tr></thead><tbody>{q.criteria?.map(criterion => <tr key={criterion}><th className="border p-2 text-left">{criterion}</th>{q.options?.map(option => <td key={option} className="border p-2 text-center"><input type="radio" name={`${q.id}-${criterion}`} disabled aria-label={`${criterion}: ${option}`} /></td>)}</tr>)}</tbody></table></div>}
+                        {q.type === 'rubric_table' && <div className="overflow-x-auto"><table className="min-w-full border-collapse text-xs"><thead><tr><th className="border p-2 text-left">Criterion</th>{q.options?.map(option => <th key={option} className="border p-2">{option}</th>)}</tr></thead><tbody>{q.criteria?.map(criterion => <tr key={criterion}><th className="border p-2 text-left">{criterion}</th>{q.options?.map(option => <td key={option} className="border p-2 text-center"><input type="radio" name={`${q.id}-${criterion}`} disabled aria-label={`${criterion}: ${option}`} /></td>)}</tr>)}</tbody></table></div>}
 
                         {q.type === 'yes_no' && <div className="flex gap-4"><label className="flex items-center gap-2"><input type="radio" name={q.id} disabled />Yes</label><label className="flex items-center gap-2"><input type="radio" name={q.id} disabled />No</label></div>}
 
@@ -1129,7 +1129,7 @@ export const EvaluationFormBuilder: React.FC = () => {
 
                         {q.type === 'dropdown' && q.options && <select aria-label={q.label} className="w-full border border-slate-300 rounded p-2 text-xs"><option>Select an answer</option>{q.options.map((option, optionIndex) => <option key={optionIndex}>{option}</option>)}</select>}
 
-                        {q.type === 'rubric_table' && <div className="overflow-x-auto"><table className="min-w-full border-collapse text-[11px]"><thead><tr><th className="border p-2 text-left">Criterion</th>{q.options?.map(option => <th key={option} className="border p-2">{option}</th>)}</tr></thead><tbody>{q.criteria?.map(criterion => <tr key={criterion}><th className="border p-2 text-left">{criterion}</th>{q.options?.map(option => <td key={option} className="border p-2 text-center"><input type="radio" name={`${q.id}-${criterion}`} disabled aria-label={`${criterion}: ${option}`} /></td>)}</tr>)}</tbody></table></div>}
+                        {q.type === 'rubric_table' && <div className="overflow-x-auto"><table className="min-w-full border-collapse text-xs"><thead><tr><th className="border p-2 text-left">Criterion</th>{q.options?.map(option => <th key={option} className="border p-2">{option}</th>)}</tr></thead><tbody>{q.criteria?.map(criterion => <tr key={criterion}><th className="border p-2 text-left">{criterion}</th>{q.options?.map(option => <td key={option} className="border p-2 text-center"><input type="radio" name={`${q.id}-${criterion}`} disabled aria-label={`${criterion}: ${option}`} /></td>)}</tr>)}</tbody></table></div>}
 
                         {q.type === 'instructions' && <p className="rounded bg-blue-50 p-3 text-xs text-slate-700">{q.description || q.label}</p>}
 

@@ -82,8 +82,8 @@ export const EvaluationReceiptModal: React.FC<Props> = ({ evaluation, activity, 
               <h4 className="text-xs uppercase font-extrabold tracking-widest text-blue-950">
                 Southern Leyte State University
               </h4>
-              <p className="text-[11px] text-slate-600 font-medium">HINUNANGAN CAMPUS • Hinunangan, Southern Leyte</p>
-              <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
+              <p className="text-xs text-slate-600 font-medium">HINUNANGAN CAMPUS • Hinunangan, Southern Leyte</p>
+              <p className="text-xs text-slate-500 font-semibold mt-0.5">
                 Faculty of Computer Studies and Information Technology • Office of Extension Services
               </p>
             </div>
@@ -129,7 +129,7 @@ export const EvaluationReceiptModal: React.FC<Props> = ({ evaluation, activity, 
             {/* Security validation box */}
             <div className="flex items-center justify-between border-t border-slate-200 pt-3.5 text-xs">
               <div>
-                <p className="text-[10px] text-slate-500 uppercase font-semibold">Official Control Number</p>
+                <p className="text-xs text-slate-500 uppercase font-semibold">Official Control Number</p>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <p className="font-mono font-bold text-slate-900 text-sm tabular-nums">{evaluation.controlNumber}</p>
                   <button
@@ -140,7 +140,7 @@ export const EvaluationReceiptModal: React.FC<Props> = ({ evaluation, activity, 
                     {copied ? <Check className="w-3.5 h-3.5 text-blue-600" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Mode: <span className="capitalize">{evaluation.submissionSource.replace('_', ' ')}</span>
                 </p>
               </div>
@@ -150,12 +150,12 @@ export const EvaluationReceiptModal: React.FC<Props> = ({ evaluation, activity, 
                 <div className="w-14 h-14 bg-slate-900 rounded p-1 flex items-center justify-center text-white shadow-xs">
                   <ShieldCheck className="w-12 h-12 text-white" />
                 </div>
-                <span className="text-[9px] text-blue-900 font-bold mt-1">VERIFIED VALID</span>
+                <span className="text-xs text-blue-900 font-bold mt-1">VERIFIED VALID</span>
               </div>
             </div>
 
             {/* Sign-off footer */}
-            <div className="mt-5 pt-3 border-t border-slate-200 flex justify-between items-end text-[10px] text-slate-500">
+            <div className="mt-5 pt-3 border-t border-slate-200 flex justify-between items-end text-xs text-slate-500">
               <div>
                 <p className="font-semibold text-slate-800">{activity.leadCoordinator}</p>
                 <p>Extension Activity Coordinator</p>

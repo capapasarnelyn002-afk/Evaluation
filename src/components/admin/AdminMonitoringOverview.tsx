@@ -74,7 +74,7 @@ export const AdminMonitoringOverview: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span 
-              className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded"
+              className="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded"
               style={{ backgroundColor: theme.secondaryColor, color: theme.accentColor }}
             >
               Command & Monitoring Center
@@ -102,7 +102,7 @@ export const AdminMonitoringOverview: React.FC = () => {
           <button
             onClick={() => setCurrentView('reports')}
             className="px-4 py-2 rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-            style={{ backgroundColor: theme.accentColor, color: '#0f172a' }}
+            style={{ backgroundColor: theme.accentColor, color: '#ffffff' }}
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>AI Executive Reports</span>
@@ -204,14 +204,14 @@ export const AdminMonitoringOverview: React.FC = () => {
                 : 0;
               return (
                 <div key={act.id} className="space-y-1.5">
-                  <div className="flex justify-between items-baseline">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900 truncate max-w-sm">{act.title}</span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 uppercase font-semibold">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 truncate font-bold text-slate-900">{act.title}</span>
+                      <span className="shrink-0 text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase font-semibold">
                         {act.activityType}
                       </span>
                     </div>
-                    <span className="font-bold text-slate-700 tabular-nums">
+                    <span className="shrink-0 font-bold text-slate-700 tabular-nums">
                       {count} / {act.totalTargetParticipants || '—'} ({act.totalTargetParticipants ? `${pct}%` : 'No target'})
                     </span>
                   </div>
@@ -243,7 +243,7 @@ export const AdminMonitoringOverview: React.FC = () => {
                   <ShieldCheck className="w-4 h-4 text-blue-700" />
                   <div>
                     <span className="font-bold text-slate-900 block">RA 10173 Audit Logging</span>
-                    <span className="text-[11px] text-slate-500">Immutable Trail Active</span>
+                    <span className="text-xs text-slate-500">Immutable Trail Active</span>
                   </div>
                 </div>
                 <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{auditLogs.length} events</span>
@@ -254,7 +254,7 @@ export const AdminMonitoringOverview: React.FC = () => {
                   <Users className="w-4 h-4 text-purple-700" />
                   <div>
                     <span className="font-bold text-slate-900 block">Registered System Users</span>
-                    <span className="text-[11px] text-slate-500">{adminUsers} Admin · {participantUsers} Evaluators</span>
+                    <span className="text-xs text-slate-500">{adminUsers} Admin · {participantUsers} Evaluators</span>
                   </div>
                 </div>
                 <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{totalUsers} accounts</span>
@@ -265,7 +265,7 @@ export const AdminMonitoringOverview: React.FC = () => {
                   <Clock className="w-4 h-4 text-amber-700" />
                   <div>
                     <span className="font-bold text-slate-900 block">Offline Field Queue</span>
-                    <span className="text-[11px] text-slate-500">Local device cache</span>
+                    <span className="text-xs text-slate-500">Local device cache</span>
                   </div>
                 </div>
                 <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{offlineQueue.length} pending</span>
@@ -301,12 +301,12 @@ export const AdminMonitoringOverview: React.FC = () => {
           {auditLogs.slice(0, 5).map(log => (
             <div key={log.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-3">
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
+                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">
                   {log.action}
                 </span>
                 <span className="font-medium text-slate-800">{log.reason}</span>
               </div>
-              <div className="flex items-center gap-3 text-slate-400 text-[11px] shrink-0">
+              <div className="flex items-center gap-3 text-slate-400 text-xs shrink-0">
                 <span>By: {log.adminName}</span>
                 <span>{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
               </div>

@@ -719,6 +719,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const created = result.activity as Activity;
     const generatedForm = result.form as EvaluationForm;
+    if (!created?.id || !generatedForm?.id) throw new Error('The server returned an incomplete response. Please refresh and check whether the activity was created.');
     setActivities(prev => [created, ...prev.filter(activity => activity.id !== created.id)]);
     setForms(prev => [generatedForm, ...prev.filter(form => form.id !== generatedForm.id)]);
     addToast({

@@ -926,7 +926,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
               <PanelLeft className="w-5 h-5 text-blue-800" />
               <span>Sidebar Configuration & Logo Manager</span>
             </h2>
-            <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
               <ShieldCheck className="w-3 h-3" />
               <span>Admin Protected</span>
             </span>
@@ -973,8 +973,8 @@ export const WebsiteAppearanceManager: React.FC = () => {
             <p className="text-xs text-slate-500">This content is stored in the database and displayed throughout the application.</p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => addManagedBlock('footer')} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">Add footer block</button>
-            <button type="button" onClick={() => addManagedBlock('page')} className="px-3 py-1.5 rounded-lg bg-blue-900 text-white text-[11px] font-semibold">Add page block</button>
+            <button type="button" onClick={() => addManagedBlock('footer')} className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Add footer block</button>
+            <button type="button" onClick={() => addManagedBlock('page')} className="px-3 py-1.5 rounded-lg bg-blue-900 text-white text-xs font-semibold">Add page block</button>
           </div>
         </div>
 
@@ -989,12 +989,12 @@ export const WebsiteAppearanceManager: React.FC = () => {
               (formTheme.footerContent || []).map((block) => (
                 <div key={block.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <select value={block.type || 'text'} onChange={(e) => updateManagedBlock('footer', block.id, 'type', e.target.value)} className="w-36 border border-slate-300 rounded-md px-2 py-1 text-[11px] bg-white">
+                    <select value={block.type || 'text'} onChange={(e) => updateManagedBlock('footer', block.id, 'type', e.target.value)} className="w-36 border border-slate-300 rounded-md px-2 py-1 text-xs bg-white">
                       <option value="text">Text</option>
                       <option value="heading">Heading</option>
                       <option value="footer-column">Column</option>
                     </select>
-                    <button type="button" onClick={() => removeManagedBlock('footer', block.id)} className="text-red-600 text-[11px] font-semibold">Remove</button>
+                    <button type="button" onClick={() => removeManagedBlock('footer', block.id)} className="text-red-600 text-xs font-semibold">Remove</button>
                   </div>
                   <input value={block.title || ''} onChange={(e) => updateManagedBlock('footer', block.id, 'title', e.target.value)} placeholder="Title" className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-xs bg-white" />
                   <textarea value={block.body || ''} onChange={(e) => updateManagedBlock('footer', block.id, 'body', e.target.value)} placeholder="Body text" className="w-full min-h-[72px] border border-slate-300 rounded-md px-2 py-1.5 text-xs bg-white" />
@@ -1006,7 +1006,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-bold uppercase tracking-wide text-slate-600">Page content blocks</h4>
-              <select value={contentPageKey} onChange={(e) => setContentPageKey(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-[11px] bg-white">
+              <select value={contentPageKey} onChange={(e) => setContentPageKey(e.target.value)} className="border border-slate-300 rounded-md px-2 py-1 text-xs bg-white">
                 <option value="dashboard">Dashboard</option>
                 <option value="home">Home</option>
                 <option value="participant">Participant</option>
@@ -1022,13 +1022,13 @@ export const WebsiteAppearanceManager: React.FC = () => {
               ((formTheme.pageContent || {})[contentPageKey] || []).map((block) => (
                 <div key={block.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <select value={block.type || 'text'} onChange={(e) => updateManagedBlock('page', block.id, 'type', e.target.value)} className="w-36 border border-slate-300 rounded-md px-2 py-1 text-[11px] bg-white">
+                    <select value={block.type || 'text'} onChange={(e) => updateManagedBlock('page', block.id, 'type', e.target.value)} className="w-36 border border-slate-300 rounded-md px-2 py-1 text-xs bg-white">
                       <option value="text">Text</option>
                       <option value="heading">Heading</option>
                       <option value="paragraph">Paragraph</option>
                       <option value="announcement">Announcement</option>
                     </select>
-                    <button type="button" onClick={() => removeManagedBlock('page', block.id)} className="text-red-600 text-[11px] font-semibold">Remove</button>
+                    <button type="button" onClick={() => removeManagedBlock('page', block.id)} className="text-red-600 text-xs font-semibold">Remove</button>
                   </div>
                   <input value={block.title || ''} onChange={(e) => updateManagedBlock('page', block.id, 'title', e.target.value)} placeholder="Section title" className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-xs bg-white" />
                   <textarea value={block.body || ''} onChange={(e) => updateManagedBlock('page', block.id, 'body', e.target.value)} placeholder="Section content" className="w-full min-h-[72px] border border-slate-300 rounded-md px-2 py-1.5 text-xs bg-white" />
@@ -1049,14 +1049,14 @@ export const WebsiteAppearanceManager: React.FC = () => {
             <button
               type="button"
               onClick={() => setFormTheme(prev => ({ ...prev, headerEnabled: !(prev.headerEnabled ?? true) }))}
-              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
             >
               {formTheme.headerEnabled === false ? 'Enable Header' : 'Hide Header'}
             </button>
             <button
               type="button"
               onClick={() => setFormTheme(prev => ({ ...prev, footerEnabled: !(prev.footerEnabled ?? true) }))}
-              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
             >
               {formTheme.footerEnabled === false ? 'Enable Footer' : 'Hide Footer'}
             </button>
@@ -1158,7 +1158,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                 {/* Status indicator of active logo type */}
                 <div className="flex items-center gap-1.5">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider ${
                     formTheme.sidebarLogoType === 'image' 
                       ? 'bg-blue-100 text-blue-900 border border-blue-300'
                       : 'bg-slate-100 text-slate-700 border border-slate-300'
@@ -1232,7 +1232,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                       <p className="font-bold text-xs text-slate-900">
                         Click to browse or drop university seal file
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Supports SVG, PNG (transparent recommended), JPG, WEBP, ICO (Max 5MB)
                       </p>
                     </div>
@@ -1256,7 +1256,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                           <p className="font-bold text-xs text-slate-900 truncate max-w-xs">
                             {uploadedFilePreview.name}
                           </p>
-                          <p className="text-[10px] text-slate-500 font-mono">
+                          <p className="text-xs text-slate-500 font-mono">
                             {(uploadedFilePreview.size / 1024).toFixed(1)} KB • Base64 Ready
                           </p>
                         </div>
@@ -1343,7 +1343,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                           <p className="font-bold text-xs text-slate-900">
                             {urlError ? 'Failed to load image from URL' : 'Image URL verified'}
                           </p>
-                          <p className="text-[10px] text-slate-500 truncate max-w-sm font-mono">
+                          <p className="text-xs text-slate-500 truncate max-w-sm font-mono">
                             {urlTestingPreview}
                           </p>
                         </div>
@@ -1363,7 +1363,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                   {/* Sample Institutional Links */}
                   <div className="pt-2 border-t border-slate-100">
-                    <span className="text-[11px] font-semibold text-slate-600 block mb-1.5">
+                    <span className="text-xs font-semibold text-slate-600 block mb-1.5">
                       1-Click Institutional Emblems:
                     </span>
                     <div className="flex flex-wrap gap-2">
@@ -1372,7 +1372,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                           key={sample.name}
                           type="button"
                           onClick={() => handleApplyUrlLogo(sample.url, sample.name)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-blue-700 text-[11px] font-semibold flex items-center gap-2 cursor-pointer shadow-2xs"
+                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-blue-700 text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-2xs"
                         >
                           <div 
                             className="w-5 h-5 rounded flex items-center justify-center p-0.5"
@@ -1453,7 +1453,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 <div className="p-6 text-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 space-y-1">
                   <History className="w-6 h-6 mx-auto text-slate-300" />
                   <p className="text-xs font-semibold text-slate-600">No logo history recorded yet</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-400">
                     Uploaded image files and configured URLs will automatically appear here.
                   </p>
                 </div>
@@ -1498,13 +1498,13 @@ export const WebsiteAppearanceManager: React.FC = () => {
                                 {item.name}
                               </span>
                               {isCurrentlyActive && (
-                                <span className="px-1.5 py-0.2 rounded-full bg-blue-800 text-white font-extrabold text-[9px] uppercase shrink-0">
+                                <span className="px-1.5 py-0.2 rounded-full bg-blue-800 text-white font-extrabold text-xs uppercase shrink-0">
                                   Active
                                 </span>
                               )}
                             </div>
 
-                            <div className="flex items-center gap-2 text-[10px] text-slate-400 mt-0.5 font-medium">
+                            <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 font-medium">
                               <span className="uppercase font-mono bg-slate-100 px-1 rounded text-slate-600">
                                 {item.sourceType}
                               </span>
@@ -1560,7 +1560,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     <label className="block font-bold text-xs text-slate-900">
                       Sidebar Logo Accent Color (Vector Glyphs & SVG Highlights)
                     </label>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       Used for vector emblem icons, badge highlights, and active sidebar link accents.
                     </p>
                   </div>
@@ -1587,14 +1587,14 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     className="w-32 border border-slate-300 rounded-lg p-2 text-xs font-mono text-slate-900 uppercase"
                     placeholder="#D97706"
                   />
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Hex Color Code
                   </span>
                 </div>
 
                 {/* Quick Swatches for Logo Color */}
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-600 block mb-1.5">
+                  <span className="text-xs font-semibold text-slate-600 block mb-1.5">
                     Recommended Logo Accent Palettes:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -1603,7 +1603,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                         key={swatch.color}
                         type="button"
                         onClick={() => updateField('sidebarLogoColor', swatch.color)}
-                        className={`px-2 py-1 rounded text-[11px] font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
+                        className={`px-2 py-1 rounded text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
                           currentSidebarLogoColor.toLowerCase() === swatch.color.toLowerCase()
                             ? 'border-slate-800 bg-white ring-2 ring-slate-400 font-bold'
                             : 'border-slate-200 bg-white hover:border-slate-300'
@@ -1628,7 +1628,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     <label className="block font-bold text-xs text-slate-900">
                       Logo Badge Container Background
                     </label>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       Background surface of the square or circle badge containing the logo icon or image.
                     </p>
                   </div>
@@ -1655,14 +1655,14 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     className="w-32 border border-slate-300 rounded-lg p-2 text-xs font-mono text-slate-900 uppercase"
                     placeholder="#022C22"
                   />
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Hex Color Code
                   </span>
                 </div>
 
                 {/* Quick Swatches for Logo Background */}
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-600 block mb-1.5">
+                  <span className="text-xs font-semibold text-slate-600 block mb-1.5">
                     Recommended Badge Surfaces:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -1671,7 +1671,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                         key={swatch.color}
                         type="button"
                         onClick={() => updateField('sidebarLogoBg', swatch.color)}
-                        className={`px-2 py-1 rounded text-[11px] font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
+                        className={`px-2 py-1 rounded text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
                           currentSidebarLogoBg.toLowerCase() === swatch.color.toLowerCase()
                             ? 'border-slate-800 bg-white ring-2 ring-slate-400 font-bold'
                             : 'border-slate-200 bg-white hover:border-slate-300'
@@ -1711,7 +1711,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                         >
                           <div className="flex items-center gap-2.5">
                             <div 
-                              className={`w-6 h-6 ${shape.class} flex items-center justify-center font-bold text-[10px] shrink-0 shadow-xs`}
+                              className={`w-6 h-6 ${shape.class} flex items-center justify-center font-bold text-xs shrink-0 shadow-xs`}
                               style={{ backgroundColor: currentSidebarLogoBg, color: currentSidebarLogoColor }}
                             >
                               ★
@@ -1931,7 +1931,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     <Eye className="w-4 h-4 text-blue-800" />
                     <span>Live Sidebar Preview</span>
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     Real-time simulation of the navigation sidebar.
                   </p>
                 </div>
@@ -1943,7 +1943,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                       type="button"
                       onClick={() => setPreviewDevice(device)}
                       aria-pressed={previewDevice === device}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold capitalize ${previewDevice === device ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                      className={`px-2 py-1 rounded-md text-xs font-semibold capitalize ${previewDevice === device ? 'bg-blue-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
                     >
                       {device}
                     </button>
@@ -1951,7 +1951,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setPreviewSidebarCollapsed(!previewSidebarCollapsed)}
-                    className="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1"
+                    className="px-2 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1"
                     title="Toggle collapsed/expanded preview"
                   >
                     {previewSidebarCollapsed ? <Maximize2 className="w-3 h-3" /> : <Minimize2 className="w-3 h-3" />}
@@ -2000,7 +2000,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                           {formTheme.logoText || 'SLSU-Hinunangan'}
                         </span>
                         <span 
-                          className="text-[10px] font-semibold tracking-wide uppercase truncate opacity-80"
+                          className="text-xs font-semibold tracking-wide uppercase truncate opacity-80"
                           style={{ color: currentSidebarLogoTextColor }}
                         >
                           {formTheme.siteTagline ? 'Evaluation System' : 'Extension Evaluation'}
@@ -2020,17 +2020,17 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 {!previewSidebarCollapsed && (
                   <div className="px-4 py-3 border-b" style={{ borderColor: currentBorderColor, backgroundColor: currentSidebarBg }}>
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                      <span className="text-xs uppercase font-bold text-slate-500 tracking-wider">
                         Current Role
                       </span>
-                      <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300">
+                      <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300">
                         {role}
                       </span>
                     </div>
                     <p className="text-xs font-bold mt-0.5 truncate" style={{ color: currentSidebarTextColor }}>
                       {currentUser.name}
                     </p>
-                    <p className="text-[10px] opacity-70 truncate" style={{ color: currentSidebarTextColor }}>
+                    <p className="text-xs opacity-70 truncate" style={{ color: currentSidebarTextColor }}>
                       {currentUser.title || currentUser.department}
                     </p>
                   </div>
@@ -2066,7 +2066,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {!previewSidebarCollapsed && (
                       <div className="flex-1 flex items-center justify-between">
                         <span>Evaluation Activities</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 font-bold">
+                        <span className="text-xs px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 font-bold">
                           {activities.length}
                         </span>
                       </div>
@@ -2084,7 +2084,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {!previewSidebarCollapsed && (
                       <div className="flex-1 flex items-center justify-between text-left truncate">
                         <span>Evaluation Form Builder</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 font-bold">
+                        <span className="text-xs px-1.5 py-0.2 rounded-full bg-slate-100 text-slate-600 font-bold">
                           {forms.length}
                         </span>
                       </div>
@@ -2126,7 +2126,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                   <span>Live Preview & Saved Appearance</span>
                 </span>
-                <p className="text-[11px] leading-relaxed">
+                <p className="text-xs leading-relaxed">
                   Edits appear in this preview first. Save the configuration to apply it across the system; it updates only after the database confirms the save.
                 </p>
               </div>
@@ -2184,8 +2184,8 @@ export const WebsiteAppearanceManager: React.FC = () => {
                       <span className="font-bold text-xs text-slate-900">{preset.label}</span>
                       {isActive && <CheckCircle2 className="w-3.5 h-3.5 text-blue-800" />}
                     </div>
-                    <span className="text-[10px] text-slate-500 mt-1 block">{preset.desc}</span>
-                    <span className="text-[10px] font-mono font-bold text-blue-800 mt-1.5 block">
+                    <span className="text-xs text-slate-500 mt-1 block">{preset.desc}</span>
+                    <span className="text-xs font-mono font-bold text-blue-800 mt-1.5 block">
                       {preset.factor}x Ratio
                     </span>
                   </button>
@@ -2207,7 +2207,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 </p>
               </div>
 
-              <span className="text-[11px] font-mono bg-slate-100 text-slate-700 px-2 py-1 rounded">
+              <span className="text-xs font-mono bg-slate-100 text-slate-700 px-2 py-1 rounded">
                 Base: {currentTypo.baseFontSize}rem ({Math.round(currentTypo.baseFontSize * 16)}px)
               </span>
             </div>
@@ -2431,7 +2431,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     <Palette className="w-4 h-4 text-blue-800" />
                     <span>System-Wide Font Color Customization</span>
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold">
                     WCAG AAA Ready
                   </span>
                 </div>
@@ -2484,7 +2484,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                           <div className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs" style={{ backgroundColor: scheme.mutedColor }} title="Muted Color" />
                           <div className="w-4 h-4 rounded-full border border-slate-300 shadow-2xs" style={{ backgroundColor: scheme.labelColor }} title="Label Color" />
                         </div>
-                        <p className="text-[10px] text-slate-500 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
                           {scheme.description}
                         </p>
                       </div>
@@ -2502,7 +2502,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-900 block">Main Page Title Font Color</span>
-                    <span className="text-[11px] text-slate-500">H1, main view headers, system hero banners</span>
+                    <span className="text-xs text-slate-500">H1, main view headers, system hero banners</span>
                   </div>
                   <div 
                     className="w-6 h-6 rounded-md border border-slate-300 shadow-2xs shrink-0"
@@ -2527,7 +2527,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                 {/* Swatches */}
                 <div>
-                  <span className="text-[10px] text-slate-500 block mb-1">Quick Swatches:</span>
+                  <span className="text-xs text-slate-500 block mb-1">Quick Swatches:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {FONT_COLOR_SWATCHES.map(swatch => (
                       <button
@@ -2560,7 +2560,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-900 block">Section Heading Font Color</span>
-                    <span className="text-[11px] text-slate-500">H2, H3, card headers, modal dialog titles</span>
+                    <span className="text-xs text-slate-500">H2, H3, card headers, modal dialog titles</span>
                   </div>
                   <div 
                     className="w-6 h-6 rounded-md border border-slate-300 shadow-2xs shrink-0"
@@ -2585,7 +2585,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                 {/* Swatches */}
                 <div>
-                  <span className="text-[10px] text-slate-500 block mb-1">Quick Swatches:</span>
+                  <span className="text-xs text-slate-500 block mb-1">Quick Swatches:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {FONT_COLOR_SWATCHES.map(swatch => (
                       <button
@@ -2618,7 +2618,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-900 block">Body Reading Text Color</span>
-                    <span className="text-[11px] text-slate-500">Paragraphs, instructions, table cells</span>
+                    <span className="text-xs text-slate-500">Paragraphs, instructions, table cells</span>
                   </div>
                   <div 
                     className="w-6 h-6 rounded-md border border-slate-300 shadow-2xs shrink-0"
@@ -2643,7 +2643,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                 {/* Swatches */}
                 <div>
-                  <span className="text-[10px] text-slate-500 block mb-1">Quick Swatches:</span>
+                  <span className="text-xs text-slate-500 block mb-1">Quick Swatches:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {FONT_COLOR_SWATCHES.map(swatch => (
                       <button
@@ -2676,7 +2676,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-900 block">Muted & Supporting Text Color</span>
-                    <span className="text-[11px] text-slate-500">Subtitles, timestamps, helper hints, micro-copy</span>
+                    <span className="text-xs text-slate-500">Subtitles, timestamps, helper hints, micro-copy</span>
                   </div>
                   <div 
                     className="w-6 h-6 rounded-md border border-slate-300 shadow-2xs shrink-0"
@@ -2701,7 +2701,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                 {/* Swatches */}
                 <div>
-                  <span className="text-[10px] text-slate-500 block mb-1">Quick Swatches:</span>
+                  <span className="text-xs text-slate-500 block mb-1">Quick Swatches:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {FONT_COLOR_SWATCHES.map(swatch => (
                       <button
@@ -2721,7 +2721,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 {/* Live typography preview pill */}
                 <div className="pt-1">
                   <div 
-                    className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 font-medium text-[11px] text-center"
+                    className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 font-medium text-xs text-center"
                     style={{ color: previewMutedColor }}
                   >
                     Sample subtitle & timestamp text
@@ -2734,7 +2734,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-bold text-slate-900 block">Form Labels & Table Headers</span>
-                    <span className="text-[11px] text-slate-500">Field labels, column headers, filter tags</span>
+                    <span className="text-xs text-slate-500">Field labels, column headers, filter tags</span>
                   </div>
                   <div 
                     className="w-6 h-6 rounded-md border border-slate-300 shadow-2xs shrink-0"
@@ -2759,7 +2759,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
                 {/* Swatches */}
                 <div>
-                  <span className="text-[10px] text-slate-500 block mb-1">Quick Swatches:</span>
+                  <span className="text-xs text-slate-500 block mb-1">Quick Swatches:</span>
                   <div className="flex flex-wrap gap-1.5">
                     {FONT_COLOR_SWATCHES.map(swatch => (
                       <button
@@ -2779,7 +2779,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                 {/* Live typography preview pill */}
                 <div className="pt-1">
                   <div 
-                    className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 font-bold text-[11px] uppercase tracking-wider text-center"
+                    className="px-2.5 py-1.5 rounded-md bg-white border border-slate-200 font-bold text-xs uppercase tracking-wider text-center"
                     style={{ color: previewLabelColor }}
                   >
                     Sample Label & Column Header
@@ -2794,11 +2794,11 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     <ShieldCheck className="w-4 h-4 text-blue-800" />
                     <span className="font-bold text-slate-900 text-xs">Accessibility & Global Persistence</span>
                   </div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 leading-relaxed">
                     Custom font colors are mapped to centralized CSS design tokens (<code>--font-color-title</code>, <code>--font-color-heading</code>, <code>--font-color-body</code>, <code>--font-color-muted</code>, <code>--font-color-label</code>).
                   </p>
                 </div>
-                <div className="p-2.5 rounded bg-white border border-blue-200 text-[10px] text-slate-700 space-y-1">
+                <div className="p-2.5 rounded bg-white border border-blue-200 text-xs text-slate-700 space-y-1">
                   <div className="flex justify-between items-center">
                     <span className="font-semibold">Current Title Color:</span>
                     <span className="font-mono font-bold">{previewTitleColor}</span>
@@ -2839,7 +2839,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.baseFontSize} rem ({Math.round(currentTypo.baseFontSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Root baseline scale affecting overall interface sizing.</p>
+                <p className="text-xs text-slate-500">Root baseline scale affecting overall interface sizing.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -2870,7 +2870,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.pageTitleSize} rem ({Math.round(currentTypo.pageTitleSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Used for primary page headers and main view banners.</p>
+                <p className="text-xs text-slate-500">Used for primary page headers and main view banners.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -2901,7 +2901,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.sectionHeadingSize} rem ({Math.round(currentTypo.sectionHeadingSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Used for card titles, modal dialog headers, and section labels.</p>
+                <p className="text-xs text-slate-500">Used for card titles, modal dialog headers, and section labels.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -2932,7 +2932,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.bodyTextSize} rem ({Math.round(currentTypo.bodyTextSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Standard reading paragraphs, helper notes, and text blocks.</p>
+                <p className="text-xs text-slate-500">Standard reading paragraphs, helper notes, and text blocks.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -2963,7 +2963,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.labelSize} rem ({Math.round(currentTypo.labelSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Labels accompanying inputs, dropdowns, and checkboxes.</p>
+                <p className="text-xs text-slate-500">Labels accompanying inputs, dropdowns, and checkboxes.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -2994,7 +2994,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.buttonTextSize} rem ({Math.round(currentTypo.buttonTextSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Primary action triggers, modal submit buttons, and filters.</p>
+                <p className="text-xs text-slate-500">Primary action triggers, modal submit buttons, and filters.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -3025,7 +3025,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.tableTextSize} rem ({Math.round(currentTypo.tableTextSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Tabular data in activity lists, user accounts, and submission feeds.</p>
+                <p className="text-xs text-slate-500">Tabular data in activity lists, user accounts, and submission feeds.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -3056,7 +3056,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.navTextSize} rem ({Math.round(currentTypo.navTextSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Navigation links, breadcrumb labels, and user menu triggers.</p>
+                <p className="text-xs text-slate-500">Navigation links, breadcrumb labels, and user menu triggers.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -3087,7 +3087,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.metricNumberSize} rem ({Math.round(currentTypo.metricNumberSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Large numerical figures on top dashboard analytical cards.</p>
+                <p className="text-xs text-slate-500">Large numerical figures on top dashboard analytical cards.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -3118,7 +3118,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                     {currentTypo.smallTextSize} rem ({Math.round(currentTypo.smallTextSize * 16)}px)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500">Status tags, timestamp micro-copy, and breadcrumb chips.</p>
+                <p className="text-xs text-slate-500">Status tags, timestamp micro-copy, and breadcrumb chips.</p>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -3219,7 +3219,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
                           />
                         ))}
                       </div>
-                      <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
                         {preset.description}
                       </p>
                     </div>

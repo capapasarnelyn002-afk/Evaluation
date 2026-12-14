@@ -293,28 +293,28 @@ export const AdminSurveyManager: React.FC = () => {
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Total Surveys</div>
           <div className="text-2xl font-black text-slate-900 mt-1">{surveys.length}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Configured in registry</div>
+          <div className="text-xs text-slate-500 mt-0.5">Configured in registry</div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-semibold text-blue-800 uppercase">Published & Active</div>
           <div className="text-2xl font-black text-blue-800 mt-1">
             {surveys.filter(s => s.status === 'published').length}
           </div>
-          <div className="text-[11px] text-blue-700 mt-0.5">Accepting community responses</div>
+          <div className="text-xs text-blue-700 mt-0.5">Accepting community responses</div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-semibold text-amber-700 uppercase">Draft Surveys</div>
           <div className="text-2xl font-black text-amber-800 mt-1">
             {surveys.filter(s => s.status === 'draft').length}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Under design / revision</div>
+          <div className="text-xs text-slate-500 mt-0.5">Under design / revision</div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <div className="text-xs font-semibold text-blue-700 uppercase">Total Responses</div>
           <div className="text-2xl font-black text-blue-900 mt-1">
             {surveys.reduce((acc, curr) => acc + (curr.responsesCount || 0), 0)}
           </div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Feedback submissions received</div>
+          <div className="text-xs text-slate-500 mt-0.5">Feedback submissions received</div>
         </div>
       </div>
 
@@ -361,7 +361,7 @@ export const AdminSurveyManager: React.FC = () => {
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase tracking-wider border ${
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs uppercase tracking-wider border ${
                     isPublished 
                       ? 'bg-blue-50 text-blue-800 border-blue-300'
                       : isDraft 
@@ -370,7 +370,7 @@ export const AdminSurveyManager: React.FC = () => {
                   }`}>
                     {survey.status}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                  <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-slate-400" />
                     <span>{survey.responsesCount || 0} Responses</span>
                   </span>
@@ -383,7 +383,7 @@ export const AdminSurveyManager: React.FC = () => {
                   {survey.description}
                 </p>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-600">
+                <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-400">Audience:</span>
                     <span className="font-medium text-slate-700 truncate max-w-[180px]">{survey.targetAudience}</span>
@@ -594,21 +594,21 @@ export const AdminSurveyManager: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => addQuestion('rating_scale')}
-                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
                     >
                       + Rating Scale
                     </button>
                     <button
                       type="button"
                       onClick={() => addQuestion('single_choice')}
-                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
                     >
                       + Choice
                     </button>
                     <button
                       type="button"
                       onClick={() => addQuestion('text')}
-                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                      className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
                     >
                       + Text
                     </button>
@@ -626,7 +626,7 @@ export const AdminSurveyManager: React.FC = () => {
                           onChange={(e) => updateQuestionText(q.id, e.target.value)}
                           className="w-full border border-slate-300 rounded p-1.5 text-xs text-slate-900 bg-white"
                         />
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500">
+                        <div className="flex items-center gap-2 text-xs text-slate-500">
                           <span className="capitalize font-semibold text-blue-800">{q.type.replace('_', ' ')}</span>
                           <span>·</span>
                           <label className="flex items-center gap-1 cursor-pointer">
@@ -682,7 +682,7 @@ export const AdminSurveyManager: React.FC = () => {
           <div className="bg-white rounded-xl shadow-xl max-w-xl w-full p-6 space-y-4 border border-slate-200 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <span className="text-[10px] uppercase font-bold text-blue-800 tracking-wider">Preview Mode</span>
+                <span className="text-xs uppercase font-bold text-blue-800 tracking-wider">Preview Mode</span>
                 <h3 className="font-bold text-base text-slate-900">{previewSurvey.title}</h3>
               </div>
               <button onClick={() => setPreviewSurvey(null)} className="p-1 text-slate-400 hover:text-slate-600">
@@ -752,7 +752,7 @@ export const AdminSurveyManager: React.FC = () => {
           <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6 space-y-4 border border-slate-200 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <span className="text-[10px] uppercase font-bold text-blue-700 tracking-wider">Responses & Analytics</span>
+                <span className="text-xs uppercase font-bold text-blue-700 tracking-wider">Responses & Analytics</span>
                 <h3 className="font-bold text-base text-slate-900">{viewResponsesSurvey.title}</h3>
               </div>
               <button onClick={() => { responsesRequestId.current += 1; setViewResponsesSurvey(null); }} className="p-1 text-slate-400 hover:text-slate-600">
@@ -762,17 +762,17 @@ export const AdminSurveyManager: React.FC = () => {
 
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <span className="text-[11px] text-slate-500 block">Total Completed</span>
+                <span className="text-xs text-slate-500 block">Total Completed</span>
                 <span className="text-xl font-black text-slate-900">
                   {responsesLoading ? '…' : responsesError ? 'N/A' : surveyResponses.length}
                 </span>
               </div>
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <span className="text-[11px] text-slate-500 block">Target Audience</span>
+                <span className="text-xs text-slate-500 block">Target Audience</span>
                 <span className="text-xs font-bold text-slate-700 truncate block mt-1">{viewResponsesSurvey.targetAudience}</span>
               </div>
               <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                <span className="text-[11px] text-slate-500 block">Data Privacy</span>
+                <span className="text-xs text-slate-500 block">Data Privacy</span>
                 <span className="text-xs font-bold text-purple-700 block mt-1">RA 10173 Protected</span>
               </div>
             </div>

@@ -116,7 +116,7 @@ export const Sidebar: React.FC = () => {
                     {theme.logoText || 'SLSU-Hinunangan'}
                   </span>
                   <span 
-                    className="text-[10px] font-semibold tracking-wide uppercase truncate opacity-80"
+                    className="text-xs font-semibold tracking-wide uppercase truncate opacity-80"
                     style={{ color: logoTextColor }}
                   >
                     {theme.siteTagline ? 'Evaluation System' : 'Extension Evaluation'}
@@ -151,17 +151,17 @@ export const Sidebar: React.FC = () => {
             style={{ backgroundColor: theme.sidebarBgColor, borderColor: sidebarBorder }}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+              <span className="text-xs uppercase font-bold text-slate-500 tracking-wider">
                 Current Role
               </span>
-              <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${getRoleBadgeStyle(role)}`}>
+              <span className={`text-xs font-extrabold uppercase px-2 py-0.5 rounded border ${getRoleBadgeStyle(role)}`}>
                 {role}
               </span>
             </div>
             <p className="text-xs font-bold mt-1 truncate" style={{ color: theme.sidebarTextColor }}>
               {currentUser.name}
             </p>
-            <p className="text-[11px] truncate opacity-70" style={{ color: theme.sidebarTextColor }}>
+            <p className="text-xs truncate opacity-70" style={{ color: theme.sidebarTextColor }}>
               {currentUser.title || currentUser.department}
             </p>
           </div>
@@ -196,7 +196,7 @@ export const Sidebar: React.FC = () => {
                   <div className="flex-1 flex items-center justify-between text-left truncate">
                     <span className="truncate">{item.label}</span>
                     {item.badge !== undefined && (
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums font-bold ${
+                      <span className={`text-xs px-1.5 py-0.2 rounded-full tabular-nums font-bold ${
                         isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                       }`}>
                         {item.badge}
