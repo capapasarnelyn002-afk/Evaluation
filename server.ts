@@ -7,6 +7,7 @@ import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
+import { THEME_SCHEMA_VERSION, migrateLegacyTheme as migrateLegacyThemeColors } from './src/utils/legacyTheme.js';
 import {
   SURVEY_ID_PATTERN, SURVEY_MESSAGES, readRespondent, surveyAvailability, toPublicSurvey, toPublicSurveyListing, todayInManila
 } from './src/utils/publicSurvey.js';
@@ -2361,32 +2362,7 @@ const DEFAULT_THEME = {
 
 let currentTheme = { ...DEFAULT_THEME };
 
-function migrateLegacyTheme(theme: Record<string, unknown>) {
-  const updated = { ...DEFAULT_THEME, ...theme } as typeof DEFAULT_THEME;
-  const replacements: Record<string, [string, string]> = {
-    primaryColor: ['#022c22', '#0056A6'],
-    secondaryColor: ['#065f46', '#1976D2'],
-    accentColor: ['#d97706', '#003366'],
-    pageBgColor: ['#f8fafc', '#F5F8FC'],
-    sidebarLogoColor: ['#d97706', '#FFFFFF'],
-    sidebarLogoBg: ['#022c22', '#0056A6'],
-    sidebarActiveItemBg: ['#022c22', '#EAF3FC'],
-    sidebarActiveItemText: ['#ffffff', '#003366'],
-    headerBgColor: ['#022c22', '#FFFFFF'],
-    headerBackgroundColor: ['#022c22', '#FFFFFF'],
-    headerTextColor: ['#ffffff', '#003366'],
-    buttonPrimaryBg: ['#064e3b', '#0056A6'],
-    linkTextColor: ['#065f46', '#0056A6'],
-    footerBackgroundColor: ['#0f172a', '#003366'],
-    footerTextColor: ['#cbd5e1', '#EAF3FC'],
-    footerBorderColor: ['#1e293b', '#0056A6']
-  };
-  const mutable = updated as Record<string, unknown>;
-  for (const [key, [legacy, replacement]] of Object.entries(replacements)) {
-    if (mutable[key] === legacy) mutable[key] = replacement;
-  }
-  return updated;
-}
+const migrateLegacyTheme = (theme: Record<string, unknown>) => migrateLegacyThemeColors(theme, DEFAULT_THEME);
 
 const isValidColor = (val: unknown) =>
   typeof val === 'string' &&
@@ -2482,7 +2458,9 @@ app.post('/api/theme', async (req, res) => {
     const nextTheme = {
       ...currentTheme,
       ...requestTheme,
-      typography: requestTheme.typography || currentTheme.typography
+      typography: requestTheme.typography || currentTheme.typography,
+      // Saved from the editor: these colors are the administrator's choice and are never migrated again.
+      themeSchemaVersion: THEME_SCHEMA_VERSION
     };
     const auditLog = {
       id: `log-${randomUUID()}`,

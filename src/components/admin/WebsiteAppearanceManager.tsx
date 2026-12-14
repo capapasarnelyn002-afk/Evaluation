@@ -362,6 +362,9 @@ export const WebsiteAppearanceManager: React.FC = () => {
     typography: theme.typography || { ...DEFAULT_TYPOGRAPHY_CONFIG }
   });
   const lastSavedTheme = useRef(theme);
+  // The draft that was last sent to the server. When the saved theme comes back and the form was not edited since,
+  // the form is replaced by what the server really stored, so the editor can never show a value the website does not use.
+  const lastSubmittedDraft = useRef<string | null>(null);
   const [selectedPreset, setSelectedPreset] = useState<string>('slsu-official');
   const [isSaving, setIsSaving] = useState(false);
   const [previewSidebarCollapsed, setPreviewSidebarCollapsed] = useState(false);
@@ -380,9 +383,12 @@ export const WebsiteAppearanceManager: React.FC = () => {
 
   // Sync state if external theme changes
   useEffect(() => {
-    const hasUnsavedChanges = JSON.stringify(formTheme) !== JSON.stringify(lastSavedTheme.current);
+    const formJson = JSON.stringify(formTheme);
+    const hasUnsavedChanges = formJson !== JSON.stringify(lastSavedTheme.current);
+    const justSaved = lastSubmittedDraft.current !== null && formJson === lastSubmittedDraft.current;
     lastSavedTheme.current = theme;
-    if (!hasUnsavedChanges) {
+    if (!hasUnsavedChanges || justSaved) {
+      if (justSaved) lastSubmittedDraft.current = null;
       setFormTheme({
         ...theme,
         typography: theme.typography || { ...DEFAULT_TYPOGRAPHY_CONFIG }
@@ -416,8 +422,10 @@ export const WebsiteAppearanceManager: React.FC = () => {
     }
 
     setIsSaving(true);
+    lastSubmittedDraft.current = JSON.stringify(formTheme);
     try {
-      await updateTheme(formTheme, true);
+      const saved = await updateTheme(formTheme, true);
+      if (!saved) lastSubmittedDraft.current = null;
     } finally {
       setIsSaving(false);
     }
