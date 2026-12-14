@@ -196,7 +196,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
   );
 
   return (
-    <div className="@container w-full min-h-[var(--login-min-h,100dvh)] bg-[var(--bg-page,#F5F8FC)]" {...(preview ? { inert: true, 'aria-hidden': true } : {})}>
+    <div
+      className="@container w-full min-h-[var(--login-min-h,100dvh)] bg-[var(--bg-page,#F5F8FC)]"
+      // With its own colors, the whole page (panel, buttons, links, focus rings) follows them, not the website theme.
+      style={useTheme ? undefined : ({ '--brand-primary': c2, '--brand-accent': c1 } as React.CSSProperties)}
+      {...(preview ? { inert: true, 'aria-hidden': true } : {})}
+    >
       {split ? (
         <main className="min-h-[var(--login-min-h,100dvh)] @5xl:grid @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <aside

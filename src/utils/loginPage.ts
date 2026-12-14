@@ -22,7 +22,7 @@ export const DEFAULT_LOGIN_PAGE: LoginPageSettings = {
   ],
   formTitle: 'Welcome back',
   formSubtitle: 'Sign in with your administrator account to manage evaluation activities and results.',
-  useThemeColors: true,
+  useThemeColors: false,
   backgroundStyle: 'gradient',
   backgroundColor: '#003366',
   backgroundColor2: '#0056A6',
