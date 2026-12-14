@@ -200,13 +200,30 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
       {split ? (
         <main className="min-h-[var(--login-min-h,100dvh)] @5xl:grid @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <aside
-            className={`relative hidden overflow-hidden @5xl:flex @5xl:min-h-[var(--login-min-h,100dvh)] @5xl:flex-col @5xl:justify-between ${panelPicture ? '@5xl:px-12 @5xl:pb-0 @5xl:pt-12' : '@5xl:p-12'} ${panelOnRight ? '@5xl:order-2' : ''}`}
+            className={`relative hidden overflow-hidden @5xl:flex @5xl:min-h-[var(--login-min-h,100dvh)] @5xl:flex-col @5xl:p-12 ${panelPicture ? '@5xl:justify-start @5xl:gap-8' : '@5xl:justify-between'} ${panelOnRight ? '@5xl:order-2' : ''}`}
             style={surface}
           >
+            {panelPicture && (
+              <>
+                {/* The picture spans the full width of the panel along the bottom; the top of it melts into the panel color and a wash keeps the words easy to read. */}
+                <img
+                  src={panelPicture}
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none absolute bottom-0 left-0 h-auto w-full select-none"
+                  style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 24%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 24%)' }}
+                />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  aria-hidden="true"
+                  style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${c1} 92%, transparent) 0%, color-mix(in srgb, ${c1} 62%, transparent) 45%, transparent 72%), linear-gradient(90deg, color-mix(in srgb, ${c1} 52%, transparent) 0%, color-mix(in srgb, ${c1} 22%, transparent) 55%, transparent 85%), linear-gradient(0deg, rgba(0,0,0,0.5) 0%, transparent 18%)` }}
+                />
+              </>
+            )}
             <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
             <div className="relative">{logoInPanel ? brandBlock : <span aria-hidden="true" />}</div>
-            <div className={`relative flex max-w-lg flex-col ${ALIGN_ITEMS[logoInPanel ? align : 'left']}`}>
+            <div className={`relative flex max-w-lg flex-col ${ALIGN_ITEMS[logoInPanel ? align : 'left']} ${panelPicture ? '[text-shadow:0_1px_10px_rgba(0,25,70,0.85)]' : ''}`}>
               {settings.headline && <p className="text-4xl font-bold leading-tight xl:text-5xl" role="presentation">{settings.headline}</p>}
               {settings.description && <p className="mt-4 text-base opacity-90">{settings.description}</p>}
               {settings.features.length > 0 && (
@@ -224,27 +241,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
               )}
               {!hasPanelText && <span aria-hidden="true" />}
             </div>
-            {panelPicture && (
-              <div className="relative mt-6 min-h-[180px] flex-1 @5xl:-mx-12" aria-hidden="true">
-                <img
-                  src={panelPicture}
-                  alt=""
-                  draggable={false}
-                  className="pointer-events-none absolute bottom-0 right-0 max-h-full max-w-full select-none object-contain object-right-bottom"
-                  style={{
-                    WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, transparent 0%, #000 11%)',
-                    maskImage: 'linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, transparent 0%, #000 11%)',
-                    WebkitMaskComposite: 'source-in',
-                    maskComposite: 'intersect',
-                  }}
-                />
-              </div>
-            )}
-            {panelPicture ? (
-              settings.footerNote && <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-12 pb-5 pt-12 text-xs opacity-95">{settings.footerNote}</p>
-            ) : (
-              <p className="relative text-xs opacity-80">{settings.footerNote}</p>
-            )}
+            <p className={`relative text-xs opacity-80 ${panelPicture ? 'mt-auto' : ''}`}>{settings.footerNote}</p>
           </aside>
 
           <div className="flex min-h-[var(--login-min-h,100dvh)] flex-col items-center justify-center px-4 py-8 sm:px-8 @5xl:min-h-0">

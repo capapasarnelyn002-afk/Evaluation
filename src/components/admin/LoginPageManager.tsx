@@ -296,7 +296,7 @@ export const LoginPageManager: React.FC = () => {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start">
         <div className="order-2 min-w-0 space-y-5 xl:order-1">
-          <Card title="Panel picture" description="The picture at the bottom of the colored panel (computer and tablet screens, split layout).">
+          <Card title="Panel picture" description="A picture that fills the colored panel (computer and tablet screens, split layout).">
             <Choice legend="Which picture?" name="panelImage" value={draft.panelImage} onChange={value => set('panelImage', value)} disabled={centered} options={[{ value: 'mascots', label: 'SLSU mascots' }, { value: 'custom', label: 'My own picture' }, { value: 'none', label: 'No picture' }]} />
             <div className="flex flex-wrap items-center gap-3">
               <input ref={panelFileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={handlePanelUpload} className="sr-only" aria-label="Upload panel picture" />
@@ -308,7 +308,7 @@ export const LoginPageManager: React.FC = () => {
                   <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove uploaded picture
                 </button>
               )}
-              <p className="w-full text-xs text-slate-500">PNG, JPG or WebP up to 5 MB. It sits at the bottom right and fades into the panel color, so a picture with a plain dark or transparent background looks best.</p>
+              <p className="w-full text-xs text-slate-500">PNG, JPG or WebP up to 5 MB. It spans the full width of the colored panel along the bottom and fades into the panel color, so a wide picture with a plain dark background looks best.</p>
             </div>
           </Card>
           <Card title="Logo" description="Use the university seal or upload your own logo.">
