@@ -4,7 +4,7 @@ import { ArrowLeft, BarChart3, ClipboardCheck, Eye, EyeOff, LoaderCircle, Lock, 
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 import { UniversityLogo } from './UniversityLogo';
 import type { LoginPageSettings } from '../types';
-import { LOGO_PIXELS, sanitizeLoginPage } from '../utils/loginPage';
+import { LOGO_PIXELS, panelImageSource, sanitizeLoginPage } from '../utils/loginPage';
 
 const FEATURE_ICONS = [ClipboardCheck, BarChart3, ShieldCheck];
 const ALIGN_ITEMS = { left: 'items-start text-left', center: 'items-center text-center', right: 'items-end text-right' } as const;
@@ -80,6 +80,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
   const formLogoClass = logoInPanel ? '@5xl:hidden' : '';
   const panelOnRight = settings.panelSide === 'right';
   const hasPanelText = Boolean(settings.headline || settings.description || settings.features.length);
+  const panelPicture = split ? panelImageSource(settings) : '';
 
   const brandBlock = (
     <div className={`flex flex-col gap-3 ${ALIGN_ITEMS[align]}`}>
@@ -199,7 +200,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
       {split ? (
         <main className="min-h-[var(--login-min-h,100dvh)] @5xl:grid @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <aside
-            className={`relative hidden overflow-hidden @5xl:flex @5xl:min-h-[var(--login-min-h,100dvh)] @5xl:flex-col @5xl:justify-between @5xl:p-12 ${panelOnRight ? '@5xl:order-2' : ''}`}
+            className={`relative hidden overflow-hidden @5xl:flex @5xl:min-h-[var(--login-min-h,100dvh)] @5xl:flex-col @5xl:justify-between ${panelPicture ? '@5xl:px-12 @5xl:pb-0 @5xl:pt-12' : '@5xl:p-12'} ${panelOnRight ? '@5xl:order-2' : ''}`}
             style={surface}
           >
             <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
@@ -223,7 +224,27 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
               )}
               {!hasPanelText && <span aria-hidden="true" />}
             </div>
-            <p className="relative text-xs opacity-80">{settings.footerNote}</p>
+            {panelPicture && (
+              <div className="relative mt-6 min-h-[180px] flex-1 @5xl:-mx-12" aria-hidden="true">
+                <img
+                  src={panelPicture}
+                  alt=""
+                  draggable={false}
+                  className="pointer-events-none absolute bottom-0 right-0 max-h-full max-w-full select-none object-contain object-right-bottom"
+                  style={{
+                    WebkitMaskImage: 'linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, transparent 0%, #000 11%)',
+                    maskImage: 'linear-gradient(to right, transparent 0%, #000 30%), linear-gradient(to bottom, transparent 0%, #000 11%)',
+                    WebkitMaskComposite: 'source-in',
+                    maskComposite: 'intersect',
+                  }}
+                />
+              </div>
+            )}
+            {panelPicture ? (
+              settings.footerNote && <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-12 pb-5 pt-12 text-xs opacity-95">{settings.footerNote}</p>
+            ) : (
+              <p className="relative text-xs opacity-80">{settings.footerNote}</p>
+            )}
           </aside>
 
           <div className="flex min-h-[var(--login-min-h,100dvh)] flex-col items-center justify-center px-4 py-8 sm:px-8 @5xl:min-h-0">

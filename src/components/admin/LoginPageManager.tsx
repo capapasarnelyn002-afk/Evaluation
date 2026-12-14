@@ -25,7 +25,7 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
   });
 
 /** Shrinks photos and PNGs so the saved page stays light; SVG files are kept as they are. */
-const prepareLogo = async (file: File): Promise<string> => {
+const prepareLogo = async (file: File, maxEdge: number = MAX_LOGO_EDGE, maxChars: number = LOGIN_LIMITS.logoUrl): Promise<string> => {
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'].includes(file.type)) {
     throw new Error('Choose a PNG, JPG, WebP, GIF or SVG image.');
   }
@@ -36,16 +36,16 @@ const prepareLogo = async (file: File): Promise<string> => {
     return original;
   }
   const image = await loadImage(original);
-  const scale = Math.min(1, MAX_LOGO_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
+  const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This browser cannot resize images.');
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  for (const [type, quality] of [['image/png', undefined], ['image/webp', 0.85], ['image/webp', 0.6]] as const) {
+  for (const [type, quality] of [['image/png', undefined], ['image/webp', 0.85], ['image/webp', 0.6], ['image/webp', 0.4]] as const) {
     const result = canvas.toDataURL(type, quality);
-    if (result.startsWith(`data:${type}`) && result.length <= LOGIN_LIMITS.logoUrl) return result;
+    if (result.startsWith(`data:${type}`) && result.length <= maxChars) return result;
   }
   throw new Error('This image is still too large after resizing. Try a simpler logo.');
 };
@@ -190,6 +190,8 @@ export const LoginPageManager: React.FC = () => {
   const [confirmReset, setConfirmReset] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const panelFileInput = useRef<HTMLInputElement>(null);
+  const [isUploadingPanel, setIsUploadingPanel] = useState(false);
 
   const previewSettings = useMemo(() => sanitizeLoginPage(draft), [draft]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -209,6 +211,22 @@ export const LoginPageManager: React.FC = () => {
       features[index] = value;
       return { ...previous, features };
     });
+  };
+
+  const handlePanelUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setIsUploadingPanel(true);
+    try {
+      const panelImageUrl = await prepareLogo(file, 1600, LOGIN_LIMITS.panelImageUrl);
+      setDraft(previous => ({ ...previous, panelImageUrl, panelImage: 'custom' }));
+      addToast({ type: 'info', title: 'Picture ready', description: 'Press Save changes to publish it on the login page.' });
+    } catch (error) {
+      addToast({ type: 'error', title: 'Picture not added', description: error instanceof Error ? error.message : 'The image could not be used.' });
+    } finally {
+      setIsUploadingPanel(false);
+    }
   };
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -278,6 +296,21 @@ export const LoginPageManager: React.FC = () => {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start">
         <div className="order-2 min-w-0 space-y-5 xl:order-1">
+          <Card title="Panel picture" description="The picture at the bottom of the colored panel (computer and tablet screens, split layout).">
+            <Choice legend="Which picture?" name="panelImage" value={draft.panelImage} onChange={value => set('panelImage', value)} disabled={centered} options={[{ value: 'mascots', label: 'SLSU mascots' }, { value: 'custom', label: 'My own picture' }, { value: 'none', label: 'No picture' }]} />
+            <div className="flex flex-wrap items-center gap-3">
+              <input ref={panelFileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onChange={handlePanelUpload} className="sr-only" aria-label="Upload panel picture" />
+              <button type="button" onClick={() => panelFileInput.current?.click()} disabled={isUploadingPanel || centered} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60">
+                <ImagePlus className="h-4 w-4" aria-hidden="true" /> {isUploadingPanel ? 'Preparing...' : draft.panelImageUrl ? 'Replace picture' : 'Upload picture'}
+              </button>
+              {draft.panelImageUrl && (
+                <button type="button" onClick={() => setDraft(previous => ({ ...previous, panelImageUrl: '', panelImage: previous.panelImage === 'custom' ? 'mascots' : previous.panelImage }))} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50">
+                  <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove uploaded picture
+                </button>
+              )}
+              <p className="w-full text-xs text-slate-500">PNG, JPG or WebP up to 5 MB. It sits at the bottom right and fades into the panel color, so a picture with a plain dark or transparent background looks best.</p>
+            </div>
+          </Card>
           <Card title="Logo" description="Use the university seal or upload your own logo.">
             <Choice legend="Which logo?" name="logoSource" value={draft.logoSource} onChange={value => set('logoSource', value)} options={[{ value: 'university', label: 'University seal' }, { value: 'custom', label: 'My own logo' }]} />
             <div className="flex flex-wrap items-center gap-3">

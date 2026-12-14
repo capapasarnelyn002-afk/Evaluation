@@ -10,6 +10,8 @@ export const DEFAULT_LOGIN_PAGE: LoginPageSettings = {
   logoSize: 'md',
   logoShape: 'rounded',
   logoTile: true,
+  panelImage: 'mascots',
+  panelImageUrl: '',
   orgName: 'Southern Leyte State University',
   headline: 'Extension Evaluation System',
   description: 'Collect feedback from every extension activity and turn it into clear, trustworthy reports.',
@@ -41,7 +43,15 @@ export const LOGIN_LIMITS = {
   formSubtitle: 160,
   footerNote: 140,
   logoUrl: 600_000,
+  panelImageUrl: 600_000,
 } as const;
+
+/** The bundled mascot picture shown on the login panel by default. */
+export const MASCOT_IMAGE_PATH = '/images/slsu-mascots.png';
+
+/** The picture URL to draw in the panel, or '' for none. */
+export const panelImageSource = (settings: Pick<LoginPageSettings, 'panelImage' | 'panelImageUrl'>): string =>
+  settings.panelImage === 'mascots' ? MASCOT_IMAGE_PATH : settings.panelImage === 'custom' ? settings.panelImageUrl : '';
 
 export const LOGO_PIXELS: Record<LoginPageSettings['logoSize'], number> = { sm: 48, md: 64, lg: 88, xl: 112 };
 
@@ -62,10 +72,10 @@ export const isHexColor = (value: unknown): value is string =>
 const color = (value: unknown, fallback: string): string => (isHexColor(value) ? value.trim() : fallback);
 
 /** Only images that are safe to show in an <img>: bundled paths, https URLs, or small base64 image data. */
-export const isSafeLogoUrl = (value: unknown): value is string => {
+export const isSafeLogoUrl = (value: unknown, maxLength: number = LOGIN_LIMITS.logoUrl): value is string => {
   if (typeof value !== 'string') return false;
   if (value === '') return true;
-  if (value.length > LOGIN_LIMITS.logoUrl) return false;
+  if (value.length > maxLength) return false;
   if (/^\/(?!\/)[\w\-./]+$/.test(value)) return true;
   if (/^https:\/\/[^\s"'<>]+$/i.test(value) && value.length <= 2000) return true;
   return /^data:image\/(?:png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value);
@@ -83,6 +93,10 @@ export const sanitizeLoginPage = (input: unknown): LoginPageSettings => {
     .slice(0, LOGIN_LIMITS.features);
 
   const logoUrl = isSafeLogoUrl(src.logoUrl) ? src.logoUrl : '';
+  const panelImageUrl = isSafeLogoUrl(src.panelImageUrl, LOGIN_LIMITS.panelImageUrl) ? src.panelImageUrl : '';
+  // A custom picture without an image falls back to the mascots instead of an empty panel.
+  const requestedPanelImage = oneOf(src.panelImage, ['mascots', 'custom', 'none'] as const, d.panelImage);
+  const panelImage = requestedPanelImage === 'custom' && !panelImageUrl ? 'mascots' : requestedPanelImage;
   // A custom logo without an image falls back to the university seal instead of a broken picture.
   const logoSource = logoUrl ? oneOf(src.logoSource, ['university', 'custom'] as const, d.logoSource) : 'university';
 
@@ -96,6 +110,8 @@ export const sanitizeLoginPage = (input: unknown): LoginPageSettings => {
     logoSize: oneOf(src.logoSize, ['sm', 'md', 'lg', 'xl'] as const, d.logoSize),
     logoShape: oneOf(src.logoShape, ['none', 'rounded', 'circle'] as const, d.logoShape),
     logoTile: bool(src.logoTile, d.logoTile),
+    panelImage,
+    panelImageUrl,
     orgName: text(src.orgName, LOGIN_LIMITS.orgName, d.orgName),
     headline: text(src.headline, LOGIN_LIMITS.headline, d.headline) || d.headline,
     description: text(src.description, LOGIN_LIMITS.description, d.description),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, contrastRatio, isSafeLogoUrl, sanitizeLoginPage } from './loginPage';
+import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, MASCOT_IMAGE_PATH, contrastRatio, isSafeLogoUrl, panelImageSource, sanitizeLoginPage } from './loginPage';
 
 test('missing or invalid input gives the full default settings', () => {
   assert.deepEqual(sanitizeLoginPage(undefined), DEFAULT_LOGIN_PAGE);
@@ -62,4 +62,30 @@ test('contrast ratio matches the WCAG reference values', () => {
   assert.equal(Math.round(contrastRatio('#000000', '#ffffff')), 21);
   assert.equal(contrastRatio('#ffffff', '#ffffff'), 1);
   assert.ok(contrastRatio('#ffffff', '#003366') > 10);
+});
+
+test('the SLSU mascots are the default panel picture, including for older saved settings', () => {
+  assert.equal(DEFAULT_LOGIN_PAGE.panelImage, 'mascots');
+  const legacy = sanitizeLoginPage({ headline: 'Saved before pictures existed' });
+  assert.equal(legacy.panelImage, 'mascots');
+  assert.equal(panelImageSource(legacy), MASCOT_IMAGE_PATH);
+});
+
+test('panel picture choices are validated', () => {
+  assert.equal(sanitizeLoginPage({ panelImage: 'none' }).panelImage, 'none');
+  assert.equal(panelImageSource(sanitizeLoginPage({ panelImage: 'none' })), '');
+  assert.equal(sanitizeLoginPage({ panelImage: 'bogus' }).panelImage, 'mascots');
+  const data = 'data:image/png;base64,iVBORw0KGgo=';
+  const custom = sanitizeLoginPage({ panelImage: 'custom', panelImageUrl: data });
+  assert.equal(custom.panelImage, 'custom');
+  assert.equal(panelImageSource(custom), data);
+});
+
+test('a custom panel picture needs a safe image or it falls back to the mascots', () => {
+  assert.equal(sanitizeLoginPage({ panelImage: 'custom', panelImageUrl: '' }).panelImage, 'mascots');
+  const unsafe = sanitizeLoginPage({ panelImage: 'custom', panelImageUrl: 'javascript:alert(1)' });
+  assert.equal(unsafe.panelImageUrl, '');
+  assert.equal(unsafe.panelImage, 'mascots');
+  const tooBig = sanitizeLoginPage({ panelImage: 'custom', panelImageUrl: `data:image/png;base64,${'A'.repeat(LOGIN_LIMITS.panelImageUrl)}` });
+  assert.equal(tooBig.panelImageUrl, '');
 });

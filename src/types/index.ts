@@ -270,6 +270,9 @@ export interface LoginPageSettings {
   logoSize: 'sm' | 'md' | 'lg' | 'xl';
   logoShape: 'none' | 'rounded' | 'circle';
   logoTile: boolean;
+  /** Picture shown at the bottom of the colored panel: the SLSU mascots, the admin's own image, or none. */
+  panelImage: 'mascots' | 'custom' | 'none';
+  panelImageUrl: string;
   orgName: string;
   headline: string;
   description: string;
