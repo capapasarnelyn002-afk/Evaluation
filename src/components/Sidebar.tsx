@@ -1,21 +1,17 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types';
-import { 
-  BarChart3, 
-  Users, 
-  FileSpreadsheet, 
-  ShieldCheck, 
-  Settings, 
-  Calendar, 
-  Sparkles, 
-  FileText, 
-  Award, 
-  Home, 
-  CheckCircle2, 
-  LogOut, 
-  ChevronLeft, 
-  ChevronRight, 
+import {
+  BarChart3,
+  Users,
+  FileSpreadsheet,
+  ShieldCheck,
+  Settings,
+  Calendar,
+  Sparkles,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
   X,
   UserCheck,
   HelpCircle,
@@ -24,17 +20,37 @@ import {
 } from 'lucide-react';
 import { UniversityLogo } from './UniversityLogo';
 
+interface NavItem {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  badge?: string | number;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+const initialsOf = (name?: string) =>
+  (name || 'A')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'A';
+
 export const Sidebar: React.FC = () => {
-  const { 
-    currentUser, 
-    role, 
-    currentView, 
-    setCurrentView, 
-    sidebarCollapsed, 
-    setSidebarCollapsed, 
-    mobileMenuOpen, 
-    setMobileMenuOpen, 
-    setShowAboutModal, 
+  const {
+    currentUser,
+    role,
+    currentView,
+    setCurrentView,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    setShowAboutModal,
     logout,
     evaluations,
     activities,
@@ -43,30 +59,55 @@ export const Sidebar: React.FC = () => {
     theme
   } = useApp();
 
-  interface NavItem {
-    id: string;
-    label: string;
-    icon: React.ReactNode;
-    badge?: string | number;
-  }
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  const getNavItems = (): NavItem[] => {
-    if (role !== 'admin') return [];
-    return [
-          { id: 'overview', label: 'Dashboard', icon: <BarChart3 className="w-4 h-4" /> },
-          { id: 'activities', label: 'Evaluation Activities', icon: <Calendar className="w-4 h-4" />, badge: activities.length },
-          { id: 'form_builder', label: 'Evaluation Form Builder', icon: <FileEdit className="w-4 h-4" />, badge: forms.length },
-          { id: 'surveys', label: 'Surveys', icon: <ClipboardList className="w-4 h-4" />, badge: surveys.length },
-          { id: 'reports', label: 'Results & Reports', icon: <Sparkles className="w-4 h-4" /> },
-          { id: 'submissions', label: 'Submissions Feed', icon: <FileSpreadsheet className="w-4 h-4" />, badge: evaluations.length },
-          { id: 'users', label: 'User Management', icon: <Users className="w-4 h-4" /> },
-          { id: 'audit', label: 'Activity Logs', icon: <ShieldCheck className="w-4 h-4" /> },
-          { id: 'settings', label: 'System Settings', icon: <Settings className="w-4 h-4" /> },
-          { id: 'account', label: 'My Account', icon: <UserCheck className="w-4 h-4" /> }
-        ];
-  };
+  // Mobile drawer: close with Escape, lock page scroll behind it, and move focus inside.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    closeButtonRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [mobileMenuOpen, setMobileMenuOpen]);
 
-  const navItems = getNavItems();
+  const icon = 'h-[18px] w-[18px]';
+  const navGroups: NavGroup[] = role !== 'admin' ? [] : [
+    {
+      label: 'Overview',
+      items: [{ id: 'overview', label: 'Dashboard', icon: <BarChart3 className={icon} /> }],
+    },
+    {
+      label: 'Manage',
+      items: [
+        { id: 'activities', label: 'Evaluation Activities', icon: <Calendar className={icon} />, badge: activities.length },
+        { id: 'form_builder', label: 'Evaluation Form Builder', icon: <FileEdit className={icon} />, badge: forms.length },
+        { id: 'surveys', label: 'Surveys', icon: <ClipboardList className={icon} />, badge: surveys.length },
+      ],
+    },
+    {
+      label: 'Insights',
+      items: [
+        { id: 'reports', label: 'Results & Reports', icon: <Sparkles className={icon} /> },
+        { id: 'submissions', label: 'Submissions Feed', icon: <FileSpreadsheet className={icon} />, badge: evaluations.length },
+      ],
+    },
+    {
+      label: 'Administration',
+      items: [
+        { id: 'users', label: 'User Management', icon: <Users className={icon} /> },
+        { id: 'audit', label: 'Activity Logs', icon: <ShieldCheck className={icon} /> },
+        { id: 'settings', label: 'System Settings', icon: <Settings className={icon} /> },
+        { id: 'account', label: 'My Account', icon: <UserCheck className={icon} /> },
+      ],
+    },
+  ];
 
   const getRoleBadgeStyle = (userRole: UserRole) => {
     return userRole === 'admin'
@@ -79,192 +120,188 @@ export const Sidebar: React.FC = () => {
   const activeItemBg = theme.sidebarActiveItemBg || theme.primaryColor;
   const activeItemText = theme.sidebarActiveItemText || '#ffffff';
 
-  const sidebarContent = (
-    <div 
-      className="h-full min-h-0 flex flex-col text-slate-800 border-r select-none"
+  // `collapsed` is only ever true for the desktop rail; the mobile drawer is always full width.
+  const renderContent = (collapsed: boolean, mobile: boolean) => (
+    <div
+      className="h-full min-h-0 flex flex-col border-r select-none"
       style={{ backgroundColor: theme.sidebarBgColor, color: theme.sidebarTextColor, borderColor: sidebarBorder }}
     >
-      {/* Top Brand Header */}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className={`h-16 flex items-center border-b ${sidebarCollapsed ? 'justify-center px-2 relative' : 'justify-between px-4'}`} style={{ borderColor: sidebarBorder }}>
-          {sidebarCollapsed ? (
-            <div className="relative flex items-center justify-center">
-              <button
-                onClick={() => setSidebarCollapsed(false)}
-                className="relative group flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden bg-white transition-transform hover:scale-105"
-                title="Click to expand sidebar"
-              >
+      {/* Brand header */}
+      <div
+        className={`flex h-16 shrink-0 items-center border-b ${collapsed ? 'justify-center px-2' : 'justify-between gap-2 px-4'}`}
+        style={{ borderColor: sidebarBorder }}
+      >
+        {collapsed ? (
+          <button
+            onClick={() => setSidebarCollapsed(false)}
+            className="no-min-tap group relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg bg-white transition-transform hover:scale-105"
+            title="Expand sidebar"
+            aria-label="Expand sidebar"
+          >
+            <UniversityLogo alt="" className="h-full w-full" />
+            <span className="absolute -right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm">
+              <ChevronRight className="h-3 w-3" />
+            </span>
+          </button>
+        ) : (
+          <>
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">
                 <UniversityLogo alt="Southern Leyte State University" className="h-full w-full" />
-                <div className="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-600 shadow-xs group-hover:bg-slate-100 transition-colors">
-                  <ChevronRight className="w-3 h-3" />
-                </div>
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-3 overflow-hidden min-w-0">
-                <div 
-                  className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden bg-white"
-                >
-                  <UniversityLogo alt="Southern Leyte State University" className="h-full w-full" />
-                </div>
-                <div className="flex flex-col truncate min-w-0">
-                  <span 
-                    className="font-bold text-sm tracking-tight truncate leading-tight"
-                    style={{ color: logoTextColor }}
-                  >
-                    {theme.logoText || 'SLSU-Hinunangan'}
-                  </span>
-                  <span 
-                    className="text-xs font-semibold tracking-wide uppercase truncate opacity-80"
-                    style={{ color: logoTextColor }}
-                  >
-                    {theme.siteTagline ? 'Evaluation System' : 'Extension Evaluation'}
-                  </span>
-                </div>
               </div>
-
-              {/* Desktop Collapse Toggle */}
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-bold leading-tight tracking-tight" style={{ color: logoTextColor }}>
+                  {theme.logoText || 'SLSU-Hinunangan'}
+                </span>
+                <span className="truncate text-xs font-semibold uppercase leading-tight tracking-wide opacity-75" style={{ color: logoTextColor }}>
+                  {theme.siteTagline ? 'Evaluation System' : 'Extension Evaluation'}
+                </span>
+              </div>
+            </div>
+            {mobile ? (
+              <button
+                ref={closeButtonRef}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-black/5 hover:text-slate-900"
+                aria-label="Close menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            ) : (
               <button
                 onClick={() => setSidebarCollapsed(true)}
-                className="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                className="no-min-tap flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-black/5 hover:text-slate-900"
                 title="Collapse sidebar"
+                aria-label="Collapse sidebar"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="h-4 w-4" />
               </button>
-            </>
-          )}
-
-          {/* Mobile Close Toggle */}
-          <button
-            onClick={() => setMobileMenuOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* User Identity / Role Pill */}
-        {!sidebarCollapsed && (
-          <div
-            className="px-4 py-3 border-b"
-            style={{ backgroundColor: theme.sidebarBgColor, borderColor: sidebarBorder }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs uppercase font-bold text-slate-500 tracking-wider">
-                Current Role
-              </span>
-              <span className={`text-xs font-extrabold uppercase px-2 py-0.5 rounded border ${getRoleBadgeStyle(role)}`}>
-                {role}
-              </span>
-            </div>
-            <p className="text-xs font-bold mt-1 truncate" style={{ color: theme.sidebarTextColor }}>
-              {currentUser.name}
-            </p>
-            <p className="text-xs truncate opacity-70" style={{ color: theme.sidebarTextColor }}>
-              {currentUser.title || currentUser.department}
-            </p>
-          </div>
+            )}
+          </>
         )}
-
-        {/* Main Navigation List */}
-        <nav className="min-h-0 flex-1 p-2 space-y-1 mt-2 overflow-y-auto overscroll-contain">
-          {navItems.map((item) => {
-            const isActive = currentView === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setCurrentView(item.id);
-                  setMobileMenuOpen(false);
-                }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  isActive
-                    ? 'shadow-xs'
-                    : 'hover:bg-slate-50'
-                } ${sidebarCollapsed ? 'justify-center px-2' : ''}`}
-                style={{
-                  color: isActive ? activeItemText : theme.sidebarTextColor,
-                  ...(isActive ? { backgroundColor: activeItemBg } : {})
-                }}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <div style={isActive ? { color: activeItemText } : {}}>
-                  {item.icon}
-                </div>
-                {!sidebarCollapsed && (
-                  <div className="flex-1 flex items-center justify-between text-left truncate">
-                    <span className="truncate">{item.label}</span>
-                    {item.badge !== undefined && (
-                      <span className={`text-xs px-1.5 py-0.2 rounded-full tabular-nums font-bold ${
-                        isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                      }`}>
-                        {item.badge}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </button>
-            );
-          })}
-        </nav>
       </div>
 
-      {/* Bottom profile and account actions */}
-      <div
-        className="p-3 border-t space-y-2"
-        style={{ borderColor: sidebarBorder, backgroundColor: theme.sidebarBgColor, color: theme.sidebarTextColor }}
-      >
-        {/* Capstone Project Info */}
-        <button
-          onClick={() => setShowAboutModal(true)}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium hover:bg-slate-100 transition-colors cursor-pointer ${
-            sidebarCollapsed ? 'justify-center px-2' : ''
-          }`}
-          style={{ color: theme.sidebarTextColor }}
-          title="Capstone Defense Information (May 2026)"
-        >
-          <HelpCircle className="w-4 h-4 text-slate-400 shrink-0" />
-          {!sidebarCollapsed && <span>Developer Info</span>}
-        </button>
+      {/* Signed-in user card */}
+      {!collapsed && (
+        <div className="shrink-0 px-3 pt-3">
+          <div className="flex items-center gap-3 rounded-xl border bg-black/[0.03] p-3" style={{ borderColor: sidebarBorder }}>
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+              style={{ backgroundColor: theme.primaryColor || '#0056A6' }}
+            >
+              {initialsOf(currentUser.name)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold leading-tight">{currentUser.name}</p>
+              <div className="mt-1 flex min-w-0 items-center gap-1.5">
+                <span className={`shrink-0 rounded-md border px-1.5 py-px text-xs font-bold uppercase tracking-wide ${getRoleBadgeStyle(role)}`}>
+                  {role}
+                </span>
+                <span className="truncate text-xs opacity-70">{currentUser.title || currentUser.department || ''}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-        {/* Logout button */}
+      {/* Navigation */}
+      <nav aria-label="Main navigation" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-2">
+        {navGroups.map((group, groupIndex) => (
+          <div key={group.label} className={groupIndex === 0 ? '' : collapsed ? 'mt-2 border-t pt-2' : 'mt-4'} style={collapsed && groupIndex > 0 ? { borderColor: sidebarBorder } : undefined}>
+            {!collapsed && (
+              <p className="px-3 pb-1.5 text-xs font-bold uppercase tracking-wider opacity-60">{group.label}</p>
+            )}
+            <ul className="space-y-0.5">
+              {group.items.map((item) => {
+                const isActive = currentView === item.id;
+                return (
+                  <li key={item.id}>
+                    <button
+                      onClick={() => {
+                        setCurrentView(item.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      aria-current={isActive ? 'page' : undefined}
+                      title={item.label}
+                      aria-label={collapsed ? item.label : undefined}
+                      className={`relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-700 lg:text-[13px] ${
+                        isActive ? '' : 'hover:bg-black/5'
+                      } ${collapsed ? 'justify-center px-2' : ''}`}
+                      style={{
+                        color: isActive ? activeItemText : theme.sidebarTextColor,
+                        ...(isActive ? { backgroundColor: activeItemBg } : {}),
+                      }}
+                    >
+                      {isActive && !collapsed && (
+                        <span aria-hidden="true" className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full" style={{ backgroundColor: theme.primaryColor || activeItemText }} />
+                      )}
+                      <span className="shrink-0" aria-hidden="true">{item.icon}</span>
+                      {!collapsed && (
+                        <>
+                          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                          {item.badge !== undefined && (
+                            <span
+                              className={`min-w-[1.5rem] rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums ${
+                                isActive ? 'bg-white/70 text-slate-900' : 'bg-black/[0.06]'
+                              }`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {/* Footer actions */}
+      <div className="shrink-0 space-y-1 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" style={{ borderColor: sidebarBorder }}>
+        <button
+          onClick={() => {
+            setShowAboutModal(true);
+            setMobileMenuOpen(false);
+          }}
+          className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-black/5 lg:text-[13px] ${collapsed ? 'justify-center px-2' : ''}`}
+          title="Developer information"
+          aria-label={collapsed ? 'Developer information' : undefined}
+        >
+          <HelpCircle className="h-[18px] w-[18px] shrink-0 opacity-70" aria-hidden="true" />
+          {!collapsed && <span>Developer Info</span>}
+        </button>
         <button
           onClick={logout}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer ${
-            sidebarCollapsed ? 'justify-center px-2' : ''
-          }`}
+          className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-50 lg:text-[13px] ${collapsed ? 'justify-center px-2' : ''}`}
           title="Sign out"
+          aria-label={collapsed ? 'Sign out' : undefined}
         >
-          <LogOut className="w-4 h-4 text-rose-600 shrink-0" />
-          {!sidebarCollapsed && <span>Sign Out</span>}
+          <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+          {!collapsed && <span>Sign Out</span>}
         </button>
-
       </div>
-
     </div>
   );
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside 
-        className={`hidden lg:block fixed top-0 left-0 h-dvh z-30 transition-all duration-300 ${
-          sidebarCollapsed ? 'w-20' : 'w-64'
-        }`}
+      {/* Desktop fixed sidebar */}
+      <aside
+        className={`fixed left-0 top-0 z-30 hidden h-dvh transition-[width] duration-300 lg:block ${sidebarCollapsed ? 'w-20' : 'w-64'}`}
       >
-        {sidebarContent}
+        {renderContent(sidebarCollapsed, false)}
       </aside>
 
-      {/* Mobile Drawer Backdrop & Drawer */}
+      {/* Mobile drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div 
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative w-80 max-w-[calc(100vw-2rem)] h-full bg-white shadow-2xl z-50">
-            {sidebarContent}
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+          <div className="anim-fade fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
+          <div className="anim-drawer relative z-50 h-full w-80 max-w-[calc(100vw-3rem)] shadow-2xl">
+            {renderContent(false, true)}
           </div>
         </div>
       )}

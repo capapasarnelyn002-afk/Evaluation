@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 export interface ToastMessage {
@@ -13,12 +13,21 @@ interface ToastProps {
   onDismiss: (id: string) => void;
 }
 
+const STYLES = {
+  success: { accent: '#059669', tint: '#ECFDF5', iconColor: '#047857', Icon: CheckCircle2, duration: 4000 },
+  error: { accent: '#E11D48', tint: '#FFF1F2', iconColor: '#BE123C', Icon: AlertCircle, duration: 7000 },
+  info: { accent: '#0369A1', tint: '#F0F9FF', iconColor: '#0369A1', Icon: Info, duration: 4500 },
+} as const;
+
 export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
   // Never show more than 3 toasts at once to prevent screen clutter
   const visibleToasts = toasts.slice(-3);
 
   return (
-    <div className="fixed inset-x-3 bottom-3 z-[110] flex flex-col-reverse gap-2 pointer-events-none sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm">
+    <div
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-3 bottom-3 z-[110] flex flex-col-reverse gap-2.5 pb-[env(safe-area-inset-bottom)] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm"
+    >
       {visibleToasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
@@ -27,50 +36,63 @@ export const ToastContainer: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
 };
 
 const ToastItem: React.FC<{ toast: ToastMessage; onDismiss: (id: string) => void }> = ({ toast, onDismiss }) => {
+  const style = STYLES[toast.type];
+  const [paused, setPaused] = useState(false);
+  const remaining = useRef<number>(style.duration);
+  const startedAt = useRef(0);
+
+  // Auto-dismiss, but pause while the person hovers or focuses the toast so it can be read.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      onDismiss(toast.id);
-    }, 3200);
-    return () => clearTimeout(timer);
-  }, [toast.id, onDismiss]);
+    if (paused) return;
+    startedAt.current = Date.now();
+    const timer = window.setTimeout(() => onDismiss(toast.id), remaining.current);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current = Math.max(800, remaining.current - (Date.now() - startedAt.current));
+    };
+  }, [paused, toast.id, onDismiss]);
 
-  const bgStyle =
-    toast.type === 'success'
-      ? 'bg-slate-900/95 text-white border-blue-500/40 shadow-lg'
-      : toast.type === 'error'
-      ? 'bg-rose-950/95 text-white border-rose-500/40 shadow-lg'
-      : 'bg-slate-900/95 text-white border-slate-700 shadow-lg';
-
-  const icon =
-    toast.type === 'success' ? (
-      <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0" />
-    ) : toast.type === 'error' ? (
-      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-    ) : (
-      <Info className="w-4 h-4 text-blue-400 shrink-0" />
-    );
+  const Icon = style.Icon;
 
   return (
     <div
-      role="status"
-      className={`pointer-events-auto flex items-start justify-between gap-3 p-3 rounded-xl border backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-bottom-2 ${bgStyle}`}
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className="anim-toast pointer-events-auto relative overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_10px_30px_-10px_rgba(15,23,42,0.35)]"
     >
-      <div className="flex items-start gap-2.5 min-w-0">
-        <div className="mt-0.5">{icon}</div>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold leading-tight text-white truncate">{toast.title}</p>
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1.5" style={{ backgroundColor: style.accent }} />
+      <div className="flex items-start gap-3 py-3 pl-5 pr-2">
+        <span
+          aria-hidden="true"
+          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+          style={{ backgroundColor: style.tint, color: style.iconColor }}
+        >
+          <Icon className="h-4 w-4" />
+        </span>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className="text-sm font-semibold leading-snug text-slate-900 break-words">{toast.title}</p>
           {toast.description && (
-            <p className="text-xs text-slate-300 mt-0.5 leading-snug line-clamp-2">{toast.description}</p>
+            <p className="mt-0.5 text-sm leading-snug text-slate-600 break-words line-clamp-3">{toast.description}</p>
           )}
         </div>
+        <button
+          onClick={() => onDismiss(toast.id)}
+          className="no-min-tap flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-slate-700"
+          aria-label="Dismiss notification"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
-      <button
-        onClick={() => onDismiss(toast.id)}
-        className="no-min-tap -m-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded text-slate-400 transition-colors hover:text-white"
-        aria-label="Dismiss notification"
-      >
-        <X className="w-3.5 h-3.5" />
-      </button>
+      {!paused && (
+        <span
+          aria-hidden="true"
+          className="absolute bottom-0 left-0 h-0.5 w-full origin-left opacity-60"
+          style={{ backgroundColor: style.accent, animation: `toast-timer ${remaining.current}ms linear forwards` }}
+        />
+      )}
     </div>
   );
 };
