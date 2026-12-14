@@ -6,8 +6,7 @@ import {
   WifiOff, 
   RefreshCw, 
   Award, 
-  ChevronRight,
-  ArrowLeft
+  ChevronRight
 } from 'lucide-react';
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 
@@ -16,7 +15,6 @@ export const TopBar: React.FC = () => {
     currentUser, 
     role, 
     currentView, 
-    goBack,
     setMobileMenuOpen, 
     isOfflineMode, 
     setIsOfflineMode, 
@@ -80,17 +78,20 @@ export const TopBar: React.FC = () => {
             letterSpacing: '0.01em'
           }}
         >
-          <div className="min-w-0 flex-1" />
+          <p className="min-w-0 flex-1 truncate">
+            {theme.siteName}
+            {theme.siteTagline && <span className="hidden font-normal opacity-80 md:inline"> · {theme.siteTagline}</span>}
+          </p>
           <div className="flex items-center gap-3 shrink-0 text-xs">
             <button
               type="button"
               onClick={() => setShowAboutModal(true)}
               aria-label="About this system"
               title="About this system"
-              className="hover:opacity-100 opacity-90 transition-opacity cursor-pointer font-medium flex items-center gap-1"
+              className="no-min-tap flex h-8 w-8 cursor-pointer items-center justify-center rounded-md font-medium opacity-90 transition-opacity hover:bg-black/5 hover:opacity-100"
               style={{ color: theme.accentColor }}
             >
-              <Award className="w-3.5 h-3.5" />
+              <Award className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -101,15 +102,6 @@ export const TopBar: React.FC = () => {
         
         {/* Left: Mobile Toggle & Page Title */}
         <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={goBack}
-            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-[#D9E4F0] bg-white px-3 text-xs font-semibold text-[#003366] transition-colors hover:bg-[#EAF3FC]"
-            aria-label="Go back to the previous page"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Back</span>
-          </button>
           <button
             onClick={() => setMobileMenuOpen(true)}
             className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"

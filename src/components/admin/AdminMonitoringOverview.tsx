@@ -74,8 +74,7 @@ export const AdminMonitoringOverview: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <span 
-              className="text-xs font-extrabold uppercase px-2.5 py-0.5 rounded"
-              style={{ backgroundColor: theme.secondaryColor, color: theme.accentColor }}
+              className="rounded border border-white/30 bg-white/15 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-white"
             >
               Command & Monitoring Center
             </span>
