@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { OfflineBanner, SavedOnDevicePanel } from './OfflineBanner';
+import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
+import { isNetworkFailure } from '../utils/offlineQueue';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock, ExternalLink, Inbox, ListChecks, LoaderCircle, MapPin, Search, Send } from 'lucide-react';
 import { FormQuestion, WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
@@ -290,6 +293,8 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   const [step, setStep] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const idempotencyKey = useRef<string>(crypto.randomUUID());
+  const [queuedId, setQueuedId] = useState<string | null>(null);
+  const offline = useOfflineQueue();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -450,17 +455,50 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       const response = await publicApi(`/api/public/forms/${encodeURIComponent(bundle.form.id)}/submissions`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey.current },
-        body: JSON.stringify({ answers, comments, consentAccepted })
+        body: JSON.stringify({ answers, comments, consentAccepted }),
+        signal: AbortSignal.timeout(25_000)
       });
       if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('The submission service returned an invalid response.');
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'The evaluation could not be submitted.');
       setSubmitted(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The evaluation could not be submitted.');
+      if (isNetworkFailure(cause) || !navigator.onLine) {
+        // No connection: keep the response on this device and send it later with the same Idempotency-Key.
+        const saved = offlineQueue.enqueue({
+          id: idempotencyKey.current,
+          kind: 'evaluation',
+          targetId: bundle.form.id,
+          title: bundle.activity.title,
+          path: `/api/public/forms/${encodeURIComponent(bundle.form.id)}/submissions`,
+          body: JSON.stringify({ answers, comments, consentAccepted })
+        });
+        if (saved) {
+          try { window.sessionStorage.removeItem(`slsu_public_submission_${bundle.form.id}`); } catch { /* optional */ }
+          setQueuedId(idempotencyKey.current);
+          window.scrollTo({ top: 0 });
+        } else {
+          setError('There is no internet connection and this device could not save your response. Keep this page open and press Submit again when the connection is back.');
+        }
+      } else {
+        setError(cause instanceof Error ? cause.message : 'The evaluation could not be submitted.');
+      }
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // When a queued response has been delivered, switch to the normal thank-you screen.
+  const queuedEntry = queuedId ? offline.items.find(item => item.id === queuedId) : undefined;
+  useEffect(() => {
+    if (queuedId && !queuedEntry) {
+      setQueuedId(null);
+      setSubmitted(true);
+    }
+  }, [queuedId, queuedEntry]);
+
+  const startAnother = () => {
+    window.location.assign(formId ? `/evaluate/${encodeURIComponent(formId)}` : '/evaluate');
   };
 
   return (
@@ -469,6 +507,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       style={{ backgroundColor: theme.pageBgColor }}
     >
       <div className="mx-auto max-w-3xl">
+        <OfflineBanner readyPaths={formId ? [`/api/public/forms/${encodeURIComponent(formId)}`] : ['/api/public/forms']} />
         <header
           className="mb-5 flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-4 shadow-sm sm:px-6"
           style={{
@@ -594,6 +633,15 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
               );
             })()}
           </section>
+        ) : bundle && queuedEntry && queuedEntry.status === 'pending' ? (
+          <SavedOnDevicePanel
+            title={bundle.activity.title}
+            online={offline.online}
+            sending={offline.sending}
+            onAnother={startAnother}
+            listHref="/evaluate"
+            cardClass="rounded-xl border border-slate-200 bg-white shadow-sm"
+          />
         ) : bundle && submitted ? (
           <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-12">
             <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--brand-secondary)]" />

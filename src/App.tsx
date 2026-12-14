@@ -1,4 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
+import { offlineQueue } from './utils/offlineQueueStore';
+import { warmOfflineCache } from './utils/registerServiceWorker';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
@@ -16,7 +18,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 // Admin screens load on demand so participants opening a public form download far less code.
 const AdminDashboardView = lazy(() => import('./components/dashboards/AdminDashboardView').then(m => ({ default: m.AdminDashboardView })));
 
-const PublicSurveyView = lazy(() => import('./components/PublicSurveyView').then(m => ({ default: m.PublicSurveyView })));
+const loadPublicSurveyView = () => import('./components/PublicSurveyView').then(m => ({ default: m.PublicSurveyView }));
+const PublicSurveyView = lazy(loadPublicSurveyView);
 
 const PageLoader: React.FC = () => (
   <div className="flex min-h-[40vh] items-center justify-center text-slate-500" role="status" aria-live="polite">
@@ -243,7 +246,7 @@ const ApplicationConfigurationGate: React.FC<{ children: React.ReactNode }> = ({
   return (
     <>
       {children}
-      {(isConfigurationLoading || configurationError) && (
+      {(isConfigurationLoading || (configurationError && navigator.onLine)) && (
         <aside
           aria-live="polite"
           className="fixed right-3 top-3 z-[100] flex max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-lg border border-[#D9E4F0] bg-white px-3 py-2 text-xs text-[#1F2937] shadow-lg sm:right-5 sm:top-5"
@@ -269,6 +272,10 @@ const ApplicationConfigurationGate: React.FC<{ children: React.ReactNode }> = ({
 
 const PublicSurveyRoute: React.FC<{ surveyId: string }> = ({ surveyId }) => {
   const { theme } = useApp();
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void warmOfflineCache(); }, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <Suspense fallback={<PageLoader />}>
       <PublicSurveyView surveyId={surveyId} theme={theme} />
@@ -278,6 +285,11 @@ const PublicSurveyRoute: React.FC<{ surveyId: string }> = ({ surveyId }) => {
 
 const PublicEvaluationRoute: React.FC<{ formId?: string }> = ({ formId }) => {
   const { theme } = useApp();
+  // Load the survey page code in the background so survey links also open without internet later.
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadPublicSurveyView().then(() => warmOfflineCache()); }, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
   return <PublicEvaluationView formId={formId} theme={theme} />;
 };
 
@@ -292,6 +304,8 @@ function decodeEvaluationId(encodedId: string) {
 
 export default function App() {
   useEffect(() => startAutoLabeling(), []);
+  // Sends any responses that were saved on this device while the connection was down.
+  useEffect(() => offlineQueue.startAutoSync(), []);
   const publicEvaluationMatch = window.location.pathname.match(/^\/evaluate(?:\/([^/]+))?\/?$/);
   const publicSurveyMatch = window.location.pathname.match(/^\/survey\/([^/]+)\/?$/);
   return (

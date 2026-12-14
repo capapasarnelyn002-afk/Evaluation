@@ -3132,7 +3132,12 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     // Serve static files in production
-    app.use(express.static('dist'));
+    app.use(express.static('dist', {
+      setHeaders: (res, filePath) => {
+        // The service worker and manifest must always be re-checked so offline copies update on every deploy.
+        if (filePath.endsWith('sw.js') || filePath.endsWith('manifest.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
+      }
+    }));
     app.get('*', (_req, res) => {
       res.sendFile('index.html', { root: 'dist' });
     });

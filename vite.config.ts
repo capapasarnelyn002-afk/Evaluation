@@ -1,7 +1,19 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
+
+// Gives every build its own service-worker cache names, so a new deploy replaces the old offline copy.
+const stampServiceWorker = () => ({
+  name: 'stamp-service-worker',
+  apply: 'build' as const,
+  closeBundle() {
+    const file = path.resolve(__dirname, 'dist', 'sw.js');
+    if (!fs.existsSync(file)) return;
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/__BUILD_ID__/g, Date.now().toString(36)));
+  }
+});
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -13,7 +25,7 @@ export default defineConfig(({ mode }) => {
     || '';
 
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), stampServiceWorker()],
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(supabasePublishableKey)

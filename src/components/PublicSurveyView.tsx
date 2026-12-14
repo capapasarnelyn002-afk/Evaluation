@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { OfflineBanner, SavedOnDevicePanel } from './OfflineBanner';
+import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
+import { isNetworkFailure } from '../utils/offlineQueue';
 import { ArrowLeft, Check, CheckCircle2, ClockAlert, LoaderCircle, Lock, Send, ShieldCheck, SearchX } from 'lucide-react';
 import type { WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
@@ -59,6 +62,8 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
   const [submitted, setSubmitted] = useState(false);
   const [previewChecked, setPreviewChecked] = useState(false);
   const idempotencyKey = useRef('');
+  const [queuedId, setQueuedId] = useState<string | null>(null);
+  const offline = useOfflineQueue();
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
@@ -161,16 +166,18 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
       return;
     }
 
+    const submissionBody = JSON.stringify({
+      answers: Object.fromEntries(Object.entries(answers).filter(([, value]) => !isEmpty(value))),
+      consentAccepted: true,
+      ...(survey.isAnonymous ? {} : { respondentName: name.trim(), respondentEmail: email.trim() })
+    });
     setIsSubmitting(true);
     try {
       const response = await publicApi(`/api/public/surveys/${encodeURIComponent(survey.id)}/responses`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey.current },
-        body: JSON.stringify({
-          answers: Object.fromEntries(Object.entries(answers).filter(([, value]) => !isEmpty(value))),
-          consentAccepted: true,
-          ...(survey.isAnonymous ? {} : { respondentName: name.trim(), respondentEmail: email.trim() })
-        })
+        body: submissionBody,
+        signal: AbortSignal.timeout(25_000)
       });
       const data = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : null;
       if (response.ok) {
@@ -186,12 +193,40 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
       }
       if (response.status === 429) setFormError('Too many submissions from this network. Please wait a few minutes and try again.');
       else setFormError(typeof data?.error === 'string' ? data.error : 'Your response could not be saved. Please try again.');
-    } catch {
-      setFormError(navigator.onLine ? 'Your response could not be sent. Please try again.' : 'Internet connection unavailable. Reconnect and press Submit again. Your answers are still here.');
+    } catch (cause) {
+      if (isNetworkFailure(cause) || !navigator.onLine) {
+        // No connection: keep the response on this device and send it later with the same Idempotency-Key.
+        const saved = offlineQueue.enqueue({
+          id: idempotencyKey.current,
+          kind: 'survey',
+          targetId: survey.id,
+          title: survey.title,
+          path: `/api/public/surveys/${encodeURIComponent(survey.id)}/responses`,
+          body: submissionBody
+        });
+        if (saved) {
+          try { window.sessionStorage.removeItem(`slsu_public_survey_${survey.id}`); } catch { /* optional */ }
+          setQueuedId(idempotencyKey.current);
+          window.scrollTo({ top: 0 });
+        } else {
+          setFormError('There is no internet connection and this device could not save your response. Keep this page open and press Submit again when the connection is back.');
+        }
+      } else {
+        setFormError('Your response could not be sent. Please try again.');
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  // When a queued response has been delivered, switch to the normal thank-you screen.
+  const queuedEntry = queuedId ? offline.items.find(item => item.id === queuedId) : undefined;
+  useEffect(() => {
+    if (queuedId && !queuedEntry) {
+      setQueuedId(null);
+      setSubmitted(true);
+    }
+  }, [queuedId, queuedEntry]);
 
   const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
   const inputClass = 'min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20';
@@ -309,6 +344,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
   return (
     <div className={isPreview ? 'min-h-full px-3 py-5 text-slate-800 sm:px-6' : 'min-h-[100dvh] px-3 py-6 text-slate-800 sm:px-6 sm:py-10'} style={{ backgroundColor: theme.pageBgColor }}>
       <div className="mx-auto max-w-3xl">
+        {!isPreview && <OfflineBanner readyPaths={[`/api/public/surveys/${encodeURIComponent(surveyId)}`]} />}
         {isPreview && (
           <p role="note" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900">
             Preview: this is exactly what participants will see. You can try it, but nothing is sent or saved.
@@ -340,6 +376,15 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
           <section className={`${card} p-8 text-center`} role="status"><LoaderCircle className="mx-auto h-6 w-6 animate-spin text-[var(--brand-primary)]" aria-hidden="true" /><p className="mt-3 text-sm text-slate-600">Loading survey…</p></section>
         ) : problem || !survey ? (
           renderProblem()
+        ) : queuedEntry && queuedEntry.status === 'pending' ? (
+          <SavedOnDevicePanel
+            title={survey.title}
+            online={offline.online}
+            sending={offline.sending}
+            onAnother={() => window.location.assign(`/survey/${encodeURIComponent(survey.id)}`)}
+            listHref="/evaluate"
+            cardClass={card}
+          />
         ) : submitted ? (
           <section className={`${card} p-8 text-center sm:p-12`}>
             <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--brand-secondary)]" aria-hidden="true" />
