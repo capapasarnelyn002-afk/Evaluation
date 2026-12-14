@@ -193,7 +193,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
     }
   };
 
-  const card = 'rounded-xl border border-[var(--sidebar-border)] bg-white shadow-sm';
+  const card = 'rounded-xl border border-slate-200 bg-white shadow-sm';
   const inputClass = 'min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/20';
 
   const renderQuestion = (question: PublicSurveyQuestion, index: number) => {
@@ -300,7 +300,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
         <p role={problem?.retry ? 'alert' : 'status'} className="mx-auto mt-2 max-w-md text-sm text-slate-600">{problem?.message}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {problem?.retry && <button type="button" onClick={() => setReloadKey(current => current + 1)} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Try again</button>}
-          <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-[var(--sidebar-border)] px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">See open evaluations and surveys</a>
+          <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">See open evaluations and surveys</a>
         </div>
       </section>
     );
@@ -326,11 +326,11 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
             </div>
           </div>
           {isPreview ? (
-            <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold opacity-70" style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}>
+            <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold opacity-70" style={{ color: theme.accentColor }}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span>
             </span>
           ) : (
-            <a href="/evaluate" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold" style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}>
+            <a href="/evaluate" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50" style={{ color: theme.accentColor }}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span><span className="sr-only sm:hidden">All forms</span>
             </a>
           )}
@@ -364,7 +364,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
               <p className="mt-3 text-xs text-slate-600">Fields marked <span className="text-rose-700">*</span> are required.</p>
             </section>
 
-            <div className="sticky top-0 z-10 -mx-3 border-b border-[var(--sidebar-border)] bg-white/95 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+            <div className="sticky top-0 z-10 -mx-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
               <div className="flex items-baseline justify-between gap-3 text-sm"><span className="truncate font-semibold text-[var(--brand-accent)]">{survey.title}</span><span className="shrink-0 text-slate-600">{answered} of {total} answered</span></div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Survey progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}>
                 <div className="h-full rounded-full bg-[var(--brand-primary)] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${total ? (answered / total) * 100 : 0}%` }} />

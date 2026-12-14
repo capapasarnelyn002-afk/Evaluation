@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ExternalLink, LoaderCircle, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock, ExternalLink, Inbox, ListChecks, LoaderCircle, MapPin, Search, Send } from 'lucide-react';
 import { FormQuestion, WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
 
@@ -40,6 +40,64 @@ interface PublicFormResponse {
   form: PublicForm;
   activity: PublicActivity;
 }
+
+/** "2026-12-07" -> "Dec 7, 2026". Anything that is not a plain date is shown as it was saved. */
+const formatListDate = (value: string): string => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+  if (!match) return value || '';
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return date.toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+};
+
+interface ListingCardProps {
+  href: string;
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  meta: Array<{ icon: React.ReactNode; text: string }>;
+  action: string;
+}
+
+/** One tappable row of the public list. Colors that matter come from the page theme; borders and text stay neutral so any theme stays readable. */
+const ListingCard: React.FC<ListingCardProps> = ({ href, icon, title, subtitle, meta, action }) => (
+  <a
+    href={href}
+    className="group flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-[color-mix(in_srgb,var(--brand-primary)_45%,white)] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] sm:p-5"
+  >
+    <span
+      aria-hidden="true"
+      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+      style={{ backgroundColor: 'color-mix(in srgb, var(--brand-primary) 12%, white)', color: 'var(--brand-primary)' }}
+    >
+      {icon}
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-base font-semibold leading-snug text-slate-900">{title}</span>
+      {subtitle && <span className="mt-0.5 line-clamp-2 block text-sm leading-relaxed text-slate-600">{subtitle}</span>}
+      {meta.length > 0 && (
+        <span className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-slate-600">
+          {meta.map((item, index) => (
+            <span key={index} className="inline-flex min-w-0 items-center gap-1.5">
+              <span aria-hidden="true" className="shrink-0 text-slate-400">{item.icon}</span>
+              <span className="min-w-0">{item.text}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+    <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold" style={{ color: 'var(--brand-primary)' }}>
+      <span className="hidden sm:inline">{action}</span>
+      <ChevronRight aria-hidden="true" className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
+    </span>
+  </a>
+);
+
+const SectionHeading: React.FC<{ title: string; count: number }> = ({ title, count }) => (
+  <h2 className="flex items-center gap-2 pt-2 text-lg font-semibold text-slate-900">
+    {title}
+    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-700">{count}</span>
+  </h2>
+);
 
 const publicApi = (path: string, init?: RequestInit) => fetch(path, {
   ...init,
@@ -83,7 +141,7 @@ const RatingChoices: React.FC<{
         const label = labels?.[index] || String(score);
         const selected = String(value ?? '') === String(score);
         return (
-          <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)] text-[var(--brand-accent)]' : 'border-[var(--sidebar-border)] bg-white text-slate-700 hover:bg-slate-50'}`}>
+          <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)] text-[var(--brand-accent)]' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
             <input className="sr-only" type="radio" name={name} value={score} required={question.required} checked={selected} onChange={() => onChange(score)} />
             <span className="inline-flex items-center gap-1.5 font-semibold">{selected && <Check className="h-4 w-4" aria-hidden="true" />}{label}</span>
           </label>
@@ -122,7 +180,7 @@ const QuestionField: React.FC<{
       {['single_choice', 'yes_no'].includes(question.type) && (
         <div className="grid gap-2 sm:grid-cols-2">
           {choiceOptions.map(option => (
-            <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${value === option ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-[var(--sidebar-border)]'}`}>
+            <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${value === option ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-slate-200'}`}>
               <input type="radio" name={name} value={option} required={question.required} checked={value === option} onChange={() => onChange(option)} />
               <span className="flex-1">{option}</span>
               {value === option && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
@@ -132,7 +190,7 @@ const QuestionField: React.FC<{
       )}
 
       {question.type === 'dropdown' && (
-        <select aria-label={question.label} className="w-full rounded-lg border border-[var(--sidebar-border)] bg-white px-3 py-3 text-sm" required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)}>
+        <select aria-label={question.label} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm" required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)}>
           <option value="">Select an answer</option>
           {options.map(option => <option key={option} value={option}>{option}</option>)}
         </select>
@@ -143,7 +201,7 @@ const QuestionField: React.FC<{
           {options.map(option => {
             const selected = Array.isArray(value) && value.includes(option);
             return (
-              <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-[var(--sidebar-border)]'}`}>
+              <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-slate-200'}`}>
                 <input type="checkbox" checked={selected} onChange={event => onChange(event.target.checked ? [...(Array.isArray(value) ? value : []), option] : (Array.isArray(value) ? value.filter(item => item !== option) : []))} />
                 <span className="flex-1">{option}</span>
                 {selected && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
@@ -155,7 +213,7 @@ const QuestionField: React.FC<{
 
       {['short_text', 'paragraph', 'long_text', 'email', 'date', 'time', 'number'].includes(question.type) && (
         question.type === 'paragraph' || question.type === 'long_text'
-          ? <textarea aria-label={question.label} rows={4} maxLength={10000} required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" />
+          ? <textarea aria-label={question.label} rows={4} maxLength={10000} required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" />
           : <input
               aria-label={question.label}
               type={question.type === 'short_text' ? 'text' : question.type}
@@ -163,7 +221,7 @@ const QuestionField: React.FC<{
               required={question.required}
               value={String(value ?? '')}
               onChange={event => onChange(question.type === 'number' ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value)}
-              className="w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100"
+              className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100"
             />
       )}
 
@@ -172,14 +230,14 @@ const QuestionField: React.FC<{
           {rows.map(row => {
             const rowValue = value && typeof value === 'object' ? (value as Record<string, unknown>)[row] : undefined;
             return (
-              <div key={row} className="rounded-lg border border-[var(--sidebar-border)] p-3">
+              <div key={row} className="rounded-lg border border-slate-200 p-3">
                 <p className="mb-2 text-sm font-medium text-slate-800">{row}</p>
                 <div className="flex flex-wrap gap-2">
                   {question.type === 'rubric_table'
                     ? Array.from({ length: (question.scaleMax ?? 5) - (question.scaleMin ?? 1) + 1 }, (_, index) => {
                         const score = (question.scaleMin ?? 1) + index;
                         const label = options[index] || String(score);
-                        return <label key={score} className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-[var(--sidebar-border)] px-3 py-2 text-sm">
+                        return <label key={score} className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
                           <input type="radio" name={`${name}-${row}`} required={question.required} checked={Number(rowValue) === score} onChange={() => onChange({ ...(value as object || {}), [row]: score })} />
                           {label}
                         </label>;
@@ -188,7 +246,7 @@ const QuestionField: React.FC<{
                         const selected = question.type === 'multiple_choice_grid'
                           ? rowValue === option
                           : Array.isArray(rowValue) && rowValue.includes(option);
-                        return <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-[var(--sidebar-border)] px-3 py-2 text-sm">
+                        return <label key={option} className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
                           <input
                             type={question.type === 'multiple_choice_grid' ? 'radio' : 'checkbox'}
                             name={`${name}-${row}`}
@@ -220,6 +278,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   const [bundle, setBundle] = useState<PublicFormResponse | null>(null);
   const [forms, setForms] = useState<PublicFormListing[]>([]);
   const [openSurveys, setOpenSurveys] = useState<PublicSurveyListing[]>([]);
+  const [listSearch, setListSearch] = useState('');
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [comments, setComments] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -435,62 +494,119 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             type="button"
             onClick={goBack}
             aria-label={submitted ? 'Back to evaluation' : formId ? 'All evaluations' : 'Back'}
-            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold"
-            style={{ borderColor: theme.sidebarBorderColor, color: theme.accentColor }}
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)]"
+            style={{ color: theme.accentColor }}
           >
             <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{submitted ? 'Back to evaluation' : formId ? 'All evaluations' : 'Back'}</span>
           </button>
         </header>
 
         {isLoading ? (
-          <section className="rounded-xl border border-[var(--sidebar-border)] bg-white p-8 text-center"><LoaderCircle className="mx-auto h-6 w-6 animate-spin text-[var(--brand-primary)]" /><p className="mt-3 text-sm text-slate-600">Loading evaluation…</p></section>
+          <section className="rounded-xl border border-slate-200 bg-white p-8 text-center"><LoaderCircle className="mx-auto h-6 w-6 animate-spin text-[var(--brand-primary)]" /><p className="mt-3 text-sm text-slate-600">Loading evaluation…</p></section>
         ) : error && !bundle ? (
           <section className="rounded-xl border border-rose-200 bg-white p-6 text-center">
             <p role="alert" className="text-sm text-rose-700">{error}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => setReloadKey(current => current + 1)} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white">Retry</button>
-              {formId ? <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--sidebar-border)] px-4 text-sm font-semibold text-[var(--brand-accent)]">View available evaluations <ExternalLink className="h-4 w-4" /></a> : <button type="button" onClick={goBack} className="min-h-11 rounded-lg border border-[var(--sidebar-border)] px-4 text-sm font-semibold text-[var(--brand-accent)]">Back</button>}
+              {formId ? <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-[var(--brand-accent)]">View available evaluations <ExternalLink className="h-4 w-4" /></a> : <button type="button" onClick={goBack} className="min-h-11 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-[var(--brand-accent)]">Back</button>}
             </div>
           </section>
         ) : !formId ? (
-          <section className="space-y-4">
-            <div className="rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-6">
-              <h1 className="text-xl font-bold text-[var(--brand-accent)]">Public Activity Evaluations</h1>
-              <p className="mt-2 text-sm text-slate-600">Select an active extension activity or an open survey to share your feedback. No account is needed.</p>
+          <section className="space-y-5">
+            <div className="px-1 pb-1">
+              <p className="text-sm font-semibold" style={{ color: 'var(--brand-primary)' }}>Public feedback</p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Public Activity Evaluations</h1>
+              <p className="mt-2 max-w-2xl text-[0.9375rem] leading-relaxed text-slate-600">Select an active extension activity or an open survey to share your feedback. No account is needed.</p>
             </div>
-            {forms.length === 0 && openSurveys.length === 0 ? <p className="rounded-xl border border-[var(--sidebar-border)] bg-white p-6 text-center text-sm text-slate-600">There are no active public evaluations or surveys right now.</p> : forms.map(form => (
-              <a key={form.id} href={`/evaluate/${encodeURIComponent(form.id)}`} className="block rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm transition hover:border-[var(--brand-primary)] hover:bg-[var(--sidebar-active-bg)]">
-                <h2 className="font-bold text-[var(--brand-accent)]">{form.activityTitle}</h2>
-                <p className="mt-1 text-sm text-slate-700">{form.title}</p>
-                <p className="mt-2 text-xs text-slate-500">{form.activityDate} · {form.venue}</p>
-              </a>
-            ))}
-            {openSurveys.length > 0 && (
-              <>
-                <h2 className="pt-2 text-lg font-bold text-[var(--brand-accent)]">Open surveys</h2>
-                {openSurveys.map(item => (
-                  <a key={item.id} href={`/survey/${encodeURIComponent(item.id)}`} className="block rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm transition hover:border-[var(--brand-primary)] hover:bg-[var(--sidebar-active-bg)]">
-                    <h3 className="font-bold text-[var(--brand-accent)]">{item.title}</h3>
-                    {item.description && <p className="mt-1 line-clamp-2 text-sm text-slate-700">{item.description}</p>}
-                    <p className="mt-2 text-xs text-slate-600">{item.questionCount} question{item.questionCount === 1 ? '' : 's'}{item.targetAudience ? ` · For ${item.targetAudience}` : ''}{item.endDate ? ` · Open until ${item.endDate}` : ''}</p>
-                  </a>
-                ))}
-              </>
-            )}
+            {(() => {
+              const term = listSearch.trim().toLowerCase();
+              const matches = (...values: Array<string | undefined>) => !term || values.some(value => (value || '').toLowerCase().includes(term));
+              const shownForms = forms.filter(form => matches(form.activityTitle, form.title, form.venue));
+              const shownSurveys = openSurveys.filter(item => matches(item.title, item.description, item.targetAudience));
+              const total = forms.length + openSurveys.length;
+              if (total === 0) {
+                return (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+                    <Inbox aria-hidden="true" className="mx-auto h-10 w-10 text-slate-400" />
+                    <p className="mt-3 text-base font-semibold text-slate-900">Nothing to answer right now</p>
+                    <p className="mt-1 text-sm text-slate-600">There are no active public evaluations or surveys right now. Please check back later.</p>
+                  </div>
+                );
+              }
+              return (
+                <>
+                  {total >= 6 && (
+                    <div className="relative">
+                      <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="search"
+                        value={listSearch}
+                        onChange={event => setListSearch(event.target.value)}
+                        aria-label="Search evaluations and surveys"
+                        placeholder="Search by activity, venue or survey title"
+                        className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-4 text-base text-slate-900 placeholder:text-slate-500 focus:border-[var(--brand-primary)] focus:outline-2 focus:outline-[var(--brand-primary)] sm:text-sm"
+                      />
+                    </div>
+                  )}
+                  {term && shownForms.length === 0 && shownSurveys.length === 0 && (
+                    <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">Nothing matches &ldquo;{listSearch.trim()}&rdquo;. Try a different word.</p>
+                  )}
+                  {shownForms.length > 0 && (
+                    <div className="space-y-3">
+                      {openSurveys.length > 0 && <SectionHeading title="Activity evaluations" count={shownForms.length} />}
+                      {shownForms.map(form => (
+                        <ListingCard
+                          key={form.id}
+                          href={`/evaluate/${encodeURIComponent(form.id)}`}
+                          icon={<ClipboardCheck className="h-6 w-6" />}
+                          title={form.activityTitle}
+                          subtitle={form.title && form.title !== form.activityTitle ? form.title : undefined}
+                          meta={[
+                            ...(form.activityDate ? [{ icon: <CalendarDays className="h-3.5 w-3.5" />, text: formatListDate(form.activityDate) }] : []),
+                            ...(form.venue ? [{ icon: <MapPin className="h-3.5 w-3.5" />, text: form.venue }] : []),
+                          ]}
+                          action="Evaluate"
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {shownSurveys.length > 0 && (
+                    <div className="space-y-3">
+                      <SectionHeading title="Open surveys" count={shownSurveys.length} />
+                      {shownSurveys.map(item => (
+                        <ListingCard
+                          key={item.id}
+                          href={`/survey/${encodeURIComponent(item.id)}`}
+                          icon={<ListChecks className="h-6 w-6" />}
+                          title={item.title}
+                          subtitle={item.description || undefined}
+                          meta={[
+                            { icon: <CircleHelp className="h-3.5 w-3.5" />, text: `${item.questionCount} question${item.questionCount === 1 ? '' : 's'}` },
+                            ...(item.targetAudience ? [{ icon: <ClipboardCheck className="h-3.5 w-3.5" />, text: `For ${item.targetAudience}` }] : []),
+                            ...(item.endDate ? [{ icon: <Clock className="h-3.5 w-3.5" />, text: `Open until ${formatListDate(item.endDate)}` }] : []),
+                          ]}
+                          action="Take survey"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </section>
         ) : bundle && submitted ? (
-          <section className="rounded-xl border border-[var(--sidebar-border)] bg-white p-8 text-center shadow-sm sm:p-12">
+          <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-12">
             <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--brand-secondary)]" />
             <h1 className="mt-4 text-2xl font-bold text-[var(--brand-accent)]">Thank you for your feedback</h1>
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">Your evaluation for {bundle.activity.title} has been saved. Your responses help improve SLSU extension services.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={goBack} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Return to evaluation</button>
-              <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-[var(--sidebar-border)] px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Other active evaluations</a>
+              <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Other active evaluations</a>
             </div>
           </section>
         ) : bundle ? (
           <form noValidate onSubmit={event => void handleSubmit(event)} className="space-y-4">
-            <div className="sticky top-0 z-10 -mx-3 border-b border-[var(--sidebar-border)] bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+            <div className="sticky top-0 z-10 -mx-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="truncate font-semibold text-[var(--brand-accent)]">{bundle.activity.title}</span>
                 <span className="shrink-0 text-slate-600">{step < lastStep ? `Section ${step + 1} of ${lastStep}` : 'Review and submit'}</span>
@@ -501,14 +617,14 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             </div>
 
             {step === 0 && (
-              <section className="rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
+              <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <p className="text-sm font-semibold text-[var(--brand-secondary)]">Extension activity evaluation</p>
                 <h1 className="mt-2 text-2xl font-bold text-[var(--brand-accent)]">{bundle.activity.title}</h1>
                 <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.activity.description}</p>
                 <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600">
                   <span>{bundle.activity.date}</span><span>{bundle.activity.venue}</span>
                 </div>
-                <div className="mt-6 border-t border-[var(--sidebar-border)] pt-5">
+                <div className="mt-6 border-t border-slate-200 pt-5">
                   <h2 className="text-lg font-bold text-[var(--brand-accent)]">{bundle.form.title}</h2>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.form.description}</p>
                   {bundle.form.instructions && <p className="mt-3 rounded-lg bg-[var(--sidebar-active-bg)] p-3 text-sm text-slate-700">{bundle.form.instructions}</p>}
@@ -517,7 +633,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             )}
 
             {step < lastStep ? (
-              <section key={sections[step].id} className="flex flex-col gap-8 rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
+              <section key={sections[step].id} className="flex flex-col gap-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div>
                   <h2 className="text-lg font-bold text-[var(--brand-accent)]">{sections[step].title || `Section ${step + 1}`}</h2>
                   {sections[step].description && <p className="mt-1 text-sm text-slate-600">{sections[step].description}</p>}
@@ -527,12 +643,12 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                 ))}
               </section>
             ) : (
-              <section className="space-y-5 rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-7">
+              <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div>
                   <h2 className="text-lg font-bold text-[var(--brand-accent)]">Review and submit</h2>
                   <p className="mt-1 text-sm text-slate-600">Check your answers, add any comments, then submit.</p>
                 </div>
-                <ul className="divide-y divide-[var(--sidebar-border)] rounded-lg border border-[var(--sidebar-border)]">
+                <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
                   {sections.map((section, index) => {
                     const questions = section.questions.filter(question => !isInfoQuestion(question));
                     const answered = questions.filter(question => !emptyAnswer(answers[question.id])).length;
@@ -542,13 +658,13 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                           <p className="truncate font-semibold text-slate-800">{section.title || `Section ${index + 1}`}</p>
                           <p className="text-slate-600">{answered} of {questions.length} answered</p>
                         </div>
-                        <button type="button" onClick={() => goToStep(index)} className="min-h-10 shrink-0 rounded-lg border border-[var(--sidebar-border)] px-3 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Edit</button>
+                        <button type="button" onClick={() => goToStep(index)} className="min-h-10 shrink-0 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Edit</button>
                       </li>
                     );
                   })}
                 </ul>
                 <label className="block text-sm font-semibold text-[var(--brand-accent)]">Comments and suggestions <span className="font-normal text-slate-600">(optional)</span>
-                  <textarea value={comments} onChange={event => setComments(event.target.value)} maxLength={5000} rows={4} className="mt-2 w-full rounded-lg border border-[var(--sidebar-border)] px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Share any additional feedback…" />
+                  <textarea value={comments} onChange={event => setComments(event.target.value)} maxLength={5000} rows={4} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Share any additional feedback…" />
                 </label>
                 <label className="flex items-start gap-3 text-sm text-slate-700">
                   <input type="checkbox" checked={consentAccepted} onChange={event => setConsentAccepted(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand-primary)]" />
@@ -561,7 +677,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
 
             <div className="flex items-center justify-between gap-3">
               {step > 0
-                ? <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[var(--sidebar-border)] bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]"><ArrowLeft className="h-4 w-4" />Back</button>
+                ? <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]"><ArrowLeft className="h-4 w-4" />Back</button>
                 : <span />}
               {step < lastStep ? (
                 <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-bold text-white hover:bg-[var(--brand-accent)]">
@@ -578,7 +694,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
         ) : null}
         {theme.footerEnabled !== false && (
           <footer
-            className="mt-6 rounded-xl border-t px-4 py-5 text-center"
+            className="mt-10 border-t px-4 py-6 text-center text-sm"
             style={{
               backgroundColor: theme.footerBackgroundColor,
               color: theme.footerTextColor,
