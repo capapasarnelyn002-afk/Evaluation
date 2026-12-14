@@ -19,8 +19,7 @@ import {
   RefreshCw,
   Printer,
   Trash2,
-  KeyRound,
-  Palette
+  KeyRound
 } from 'lucide-react';
 import { PARTICIPANT_CATEGORIES_DISPLAY } from '../../data/seedData';
 import { apiFetch } from '../../utils/api';
@@ -28,6 +27,7 @@ import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { EvaluationActivityManager } from '../admin/EvaluationActivityManager';
 import { EvaluationFormBuilder } from '../admin/EvaluationFormBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
+const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
 const WebsiteAppearanceManager = lazy(() => import('../admin/WebsiteAppearanceManager').then(m => ({ default: m.WebsiteAppearanceManager })));
 import { AdminAccountView } from '../admin/AdminAccountView';
 
@@ -37,7 +37,6 @@ type SortOrder = 'asc' | 'desc';
 export const AdminDashboardView: React.FC = () => {
   const { 
     currentView, 
-    setCurrentView,
     users, 
     updateUserRole, 
     createUserAccount, 
@@ -908,6 +907,13 @@ export const AdminDashboardView: React.FC = () => {
         </Suspense>
       )}
 
+      {/* Login page design and branding */}
+      {currentView === 'login_page' && (
+        <Suspense fallback={<div className="flex min-h-[30vh] items-center justify-center text-sm text-slate-500" role="status">Loading login page settings…</div>}>
+          <LoginPageManager />
+        </Suspense>
+      )}
+
       {/* View 9: Immutable Audit Logs */}
       {currentView === 'audit' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden space-y-0">
@@ -1040,26 +1046,6 @@ export const AdminDashboardView: React.FC = () => {
               </button>
             </div>
           </form>
-
-          {/* Quick Link to Sidebar, Typography & Appearance Configuration */}
-          <div className="mt-6 pt-5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div>
-              <h4 className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
-                <Palette className="w-4 h-4 text-blue-800" />
-                <span>Appearance, Typography & Font Colors</span>
-              </h4>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Customize sidebar logo icon colors, typography font sizes, system-wide font colors, and institutional surfaces.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCurrentView('appearance')}
-              className="px-3.5 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold text-xs cursor-pointer shadow-2xs whitespace-nowrap"
-            >
-              Configure Typography & Appearance →
-            </button>
-          </div>
         </div>
       )}
 

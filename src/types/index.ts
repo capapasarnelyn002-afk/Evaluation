@@ -260,6 +260,33 @@ export interface ManagedContentBlock {
   updatedAt?: string;
 }
 
+export interface LoginPageSettings {
+  layout: 'split' | 'centered';
+  panelSide: 'left' | 'right';
+  logoSource: 'university' | 'custom';
+  logoUrl: string;
+  logoPlacement: 'panel' | 'form';
+  logoAlign: 'left' | 'center' | 'right';
+  logoSize: 'sm' | 'md' | 'lg' | 'xl';
+  logoShape: 'none' | 'rounded' | 'circle';
+  logoTile: boolean;
+  orgName: string;
+  headline: string;
+  description: string;
+  features: string[];
+  formTitle: string;
+  formSubtitle: string;
+  useThemeColors: boolean;
+  backgroundStyle: 'gradient' | 'solid';
+  backgroundColor: string;
+  backgroundColor2: string;
+  textColor: string;
+  showGoogleButton: boolean;
+  showPublicFormsLink: boolean;
+  showStatus: boolean;
+  footerNote: string;
+}
+
 export interface WebsiteTheme {
   siteName: string;
   siteTagline: string;
@@ -315,6 +342,7 @@ export interface WebsiteTheme {
   footerLogoSize?: string;
   footerContent?: ManagedContentBlock[];
   pageContent?: Record<string, ManagedContentBlock[]>;
+  loginPage?: LoginPageSettings;
   buttonPrimaryBg: string;
   buttonPrimaryText: string;
   linkTextColor: string;

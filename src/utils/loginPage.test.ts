@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, contrastRatio, isSafeLogoUrl, sanitizeLoginPage } from './loginPage';
+
+test('missing or invalid input gives the full default settings', () => {
+  assert.deepEqual(sanitizeLoginPage(undefined), DEFAULT_LOGIN_PAGE);
+  assert.deepEqual(sanitizeLoginPage('nope'), DEFAULT_LOGIN_PAGE);
+  assert.deepEqual(sanitizeLoginPage([1, 2]), DEFAULT_LOGIN_PAGE);
+});
+
+test('valid choices are kept and unknown choices fall back', () => {
+  const result = sanitizeLoginPage({ layout: 'centered', logoAlign: 'right', logoSize: 'huge', panelSide: 'right' });
+  assert.equal(result.layout, 'centered');
+  assert.equal(result.logoAlign, 'right');
+  assert.equal(result.panelSide, 'right');
+  assert.equal(result.logoSize, DEFAULT_LOGIN_PAGE.logoSize);
+});
+
+test('colors must be hex values', () => {
+  const result = sanitizeLoginPage({ backgroundColor: 'red; background:url(x)', textColor: '#abc', backgroundColor2: '#12345678' });
+  assert.equal(result.backgroundColor, DEFAULT_LOGIN_PAGE.backgroundColor);
+  assert.equal(result.textColor, '#abc');
+  assert.equal(result.backgroundColor2, '#12345678');
+});
+
+test('logo URLs only allow safe sources', () => {
+  assert.equal(isSafeLogoUrl(''), true);
+  assert.equal(isSafeLogoUrl('/images/slsu-logo.png'), true);
+  assert.equal(isSafeLogoUrl('https://example.com/logo.png'), true);
+  assert.equal(isSafeLogoUrl('data:image/png;base64,iVBORw0KGgo='), true);
+  assert.equal(isSafeLogoUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeLogoUrl('http://example.com/logo.png'), false);
+  assert.equal(isSafeLogoUrl('//evil.example/logo.png'), false);
+  assert.equal(isSafeLogoUrl('data:text/html;base64,PHNjcmlwdD4='), false);
+  assert.equal(isSafeLogoUrl(`data:image/png;base64,${'A'.repeat(LOGIN_LIMITS.logoUrl)}`), false);
+});
+
+test('a custom logo without a usable image falls back to the university seal', () => {
+  const result = sanitizeLoginPage({ logoSource: 'custom', logoUrl: 'javascript:alert(1)' });
+  assert.equal(result.logoSource, 'university');
+  assert.equal(result.logoUrl, '');
+  const ok = sanitizeLoginPage({ logoSource: 'custom', logoUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+  assert.equal(ok.logoSource, 'custom');
+});
+
+test('text is trimmed, capped, and features are limited to three', () => {
+  const result = sanitizeLoginPage({
+    headline: `  ${'x'.repeat(500)}  `,
+    features: ['a', '', 'b', 'c', 'd'],
+    formTitle: '   ',
+  });
+  assert.equal(result.headline.length, LOGIN_LIMITS.headline);
+  assert.deepEqual(result.features, ['a', 'b', 'c']);
+  assert.equal(result.formTitle, DEFAULT_LOGIN_PAGE.formTitle);
+});
+
+test('an empty feature list is allowed so an admin can hide the bullets', () => {
+  assert.deepEqual(sanitizeLoginPage({ features: [] }).features, []);
+});
+
+test('contrast ratio matches the WCAG reference values', () => {
+  assert.equal(Math.round(contrastRatio('#000000', '#ffffff')), 21);
+  assert.equal(contrastRatio('#ffffff', '#ffffff'), 1);
+  assert.ok(contrastRatio('#ffffff', '#003366') > 10);
+});

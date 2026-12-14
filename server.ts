@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
+import { sanitizeLoginPage } from './src/utils/loginPage.js';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -2325,6 +2326,9 @@ app.post('/api/theme', async (req, res) => {
         labelTextColor: isValidColor(typo.labelTextColor) ? typo.labelTextColor : (currentTheme.typography?.labelTextColor || '#475569')
       };
     }
+
+    // Login page settings are rebuilt from a whitelist so only safe values are stored and later shown to visitors.
+    if (requestTheme.loginPage !== undefined) requestTheme.loginPage = sanitizeLoginPage(requestTheme.loginPage);
 
     for (const key of ['fontColorTitle', 'fontColorHeading', 'fontColorBody', 'fontColorMuted', 'fontColorLabel']) {
       if (requestTheme[key] && !isValidColor(requestTheme[key])) delete requestTheme[key];

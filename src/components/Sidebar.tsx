@@ -7,6 +7,8 @@ import {
   FileSpreadsheet,
   ShieldCheck,
   Settings,
+  Palette,
+  LogIn,
   Calendar,
   Sparkles,
   LogOut,
@@ -104,6 +106,8 @@ export const Sidebar: React.FC = () => {
         { id: 'users', label: 'User Management', icon: <Users className={icon} /> },
         { id: 'audit', label: 'Activity Logs', icon: <ShieldCheck className={icon} /> },
         { id: 'settings', label: 'System Settings', icon: <Settings className={icon} /> },
+        { id: 'appearance', label: 'Appearance & Typography', icon: <Palette className={icon} /> },
+        { id: 'login_page', label: 'Login Page', icon: <LogIn className={icon} /> },
         { id: 'account', label: 'My Account', icon: <UserCheck className={icon} /> },
       ],
     },
@@ -225,7 +229,7 @@ export const Sidebar: React.FC = () => {
                       aria-current={isActive ? 'page' : undefined}
                       title={item.label}
                       aria-label={collapsed ? item.label : undefined}
-                      className={`relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-700 lg:text-[13px] ${
+                      className={`relative flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors lg:py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-slate-700 lg:text-[13px] ${
                         isActive ? '' : 'hover:bg-black/5'
                       } ${collapsed ? 'justify-center px-2' : ''}`}
                       style={{

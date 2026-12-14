@@ -3,9 +3,39 @@ import { useApp } from '../context/AppContext';
 import { ArrowLeft, BarChart3, ClipboardCheck, Eye, EyeOff, LoaderCircle, Lock, ShieldCheck } from 'lucide-react';
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 import { UniversityLogo } from './UniversityLogo';
+import type { LoginPageSettings } from '../types';
+import { LOGO_PIXELS, sanitizeLoginPage } from '../utils/loginPage';
 
-export const LoginModal: React.FC = () => {
-  const { loginWithEmail, loginWithGoogle, loginError, clearLoginError } = useApp();
+const FEATURE_ICONS = [ClipboardCheck, BarChart3, ShieldCheck];
+const ALIGN_ITEMS = { left: 'items-start text-left', center: 'items-center text-center', right: 'items-end text-right' } as const;
+
+export const LoginLogo: React.FC<{ settings: LoginPageSettings; className?: string }> = ({ settings, className = '' }) => {
+  const size = LOGO_PIXELS[settings.logoSize];
+  const shape = settings.logoShape === 'circle' ? 'rounded-full' : settings.logoShape === 'rounded' ? 'rounded-xl' : '';
+  const tile = settings.logoTile ? 'bg-white p-1.5 shadow-sm' : '';
+  const frame = `shrink-0 overflow-hidden ${shape} ${tile} ${className}`.trim();
+  return (
+    <span className={`inline-flex ${frame}`} style={{ width: size, height: size }}>
+      {settings.logoSource === 'custom' && settings.logoUrl ? (
+        <img src={settings.logoUrl} alt={settings.orgName || 'Logo'} className="block h-full w-full object-contain" draggable={false} />
+      ) : (
+        <UniversityLogo alt={settings.orgName || 'Logo'} className="h-full w-full" />
+      )}
+    </span>
+  );
+};
+
+interface LoginScreenProps {
+  settings: LoginPageSettings;
+  /** Preview mode is for the admin editor: nothing can be clicked, typed or submitted. */
+  preview?: boolean;
+  onEmailLogin?: (email: string, password: string) => Promise<boolean>;
+  onGoogleLogin?: () => Promise<string | null | undefined | void>;
+  externalError?: string | null;
+  onClearError?: () => void;
+}
+
+export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = false, onEmailLogin, onGoogleLogin, externalError, onClearError }) => {
   const [inputEmail, setInputEmail] = useState('');
   const [inputPassword, setInputPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -15,143 +45,223 @@ export const LoginModal: React.FC = () => {
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!onEmailLogin) return;
     setErrorMessage('');
-    clearLoginError();
+    onClearError?.();
     setIsSubmitting(true);
-    const success = await loginWithEmail(inputEmail.trim(), inputPassword);
+    const success = await onEmailLogin(inputEmail.trim(), inputPassword);
     if (!success) setErrorMessage('Sign-in failed. Check your email and password, then try again.');
     setIsSubmitting(false);
   };
 
   const handleGoogleLogin = async () => {
+    if (!onGoogleLogin) return;
     setErrorMessage('');
     setIsGoogleSubmitting(true);
-    const error = await loginWithGoogle();
+    const error = await onGoogleLogin();
     if (error) {
       setErrorMessage(error);
       setIsGoogleSubmitting(false);
     }
   };
 
-  return (
-    <main className="min-h-[100dvh] bg-[var(--bg-page,#F5F8FC)] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-      {/* Brand panel */}
-      <aside className="relative hidden overflow-hidden bg-[var(--brand-accent,#003366)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[var(--brand-primary,#0056A6)] opacity-40 blur-3xl" aria-hidden="true" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-[var(--brand-secondary,#1976D2)] opacity-30 blur-3xl" aria-hidden="true" />
-        <div className="relative flex items-center gap-3">
-          <UniversityLogo className="h-14 w-14 rounded-lg bg-white p-1" />
-          <p className="text-sm font-semibold tracking-wide">Southern Leyte State University</p>
-        </div>
-        <div className="relative max-w-lg">
-          <h1 className="text-4xl font-bold leading-tight text-white xl:text-5xl">Extension Evaluation System</h1>
-          <p className="mt-4 text-base text-blue-100">
-            Collect feedback from every extension activity and turn it into clear, trustworthy reports.
-          </p>
-          <ul className="mt-8 space-y-4 text-sm text-blue-50">
-            <li className="flex items-start gap-3"><ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" /><span>Build evaluation forms and share a public link with participants.</span></li>
-            <li className="flex items-start gap-3"><BarChart3 className="mt-0.5 h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" /><span>See results, satisfaction trends and executive reports in one place.</span></li>
-            <li className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" /><span>Participant data is masked and protected under the Data Privacy Act.</span></li>
-          </ul>
-        </div>
-        <p className="relative text-xs text-blue-200">Authorized users only · Your session is securely verified.</p>
-      </aside>
+  const split = settings.layout === 'split';
+  const useTheme = settings.useThemeColors;
+  const c1 = useTheme ? 'var(--brand-accent,#003366)' : settings.backgroundColor;
+  const c2 = useTheme ? 'var(--brand-primary,#0056A6)' : settings.backgroundColor2;
+  const textColor = useTheme ? '#ffffff' : settings.textColor;
+  const surface: React.CSSProperties = {
+    color: textColor,
+    background: settings.backgroundStyle === 'gradient' ? `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)` : c1,
+  };
+  const align = settings.logoAlign;
+  const logoInPanel = split && settings.logoPlacement === 'panel';
+  // In the split layout the logo is shown above the form on small screens when it lives in the brand panel.
+  const formLogoClass = logoInPanel ? '@5xl:hidden' : '';
+  const panelOnRight = settings.panelSide === 'right';
+  const hasPanelText = Boolean(settings.headline || settings.description || settings.features.length);
 
-      {/* Form panel */}
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center px-4 py-8 sm:px-8 lg:min-h-0">
-        <div className="w-full max-w-md">
-          <div className="mb-8 text-center lg:text-left">
-            <UniversityLogo className="mx-auto mb-4 h-20 w-20 lg:hidden" />
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--brand-primary,#0056A6)] lg:hidden">Southern Leyte State University</p>
-            <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl lg:mt-0 lg:text-3xl">
-              <span className="lg:hidden">Extension Evaluation System</span>
-              <span className="hidden lg:inline">Welcome back</span>
-            </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              Sign in with your administrator account to manage evaluation activities and results.
-            </p>
+  const brandBlock = (
+    <div className={`flex flex-col gap-3 ${ALIGN_ITEMS[align]}`}>
+      <LoginLogo settings={settings} />
+      {settings.orgName && <p className="text-sm font-semibold tracking-wide">{settings.orgName}</p>}
+    </div>
+  );
+
+  const card = (
+    <section className="w-full rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl sm:p-8">
+      {settings.showGoogleButton && (
+        <>
+          <button
+            type="button"
+            onClick={() => void handleGoogleLogin()}
+            disabled={isSubmitting || isGoogleSubmitting}
+            className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <GoogleMark />
+            {isGoogleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
+          </button>
+          <div className="my-5 flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
+            <span className="h-px flex-1 bg-slate-200" />
+            <span>or sign in with email</span>
+            <span className="h-px flex-1 bg-slate-200" />
           </div>
+        </>
+      )}
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
+      <form onSubmit={handleLogin} className="space-y-5">
+        <div>
+          <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Email</label>
+          <input
+            id="login-email"
+            type="email"
+            required
+            autoComplete="username"
+            placeholder="name@example.com"
+            value={inputEmail}
+            onChange={event => { setInputEmail(event.target.value); setErrorMessage(''); onClearError?.(); }}
+            className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
+          />
+        </div>
+        <div>
+          <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-slate-700">Password</label>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              autoComplete="current-password"
+              value={inputPassword}
+              onChange={event => { setInputPassword(event.target.value); setErrorMessage(''); onClearError?.(); }}
+              className="min-h-12 w-full rounded-lg border border-slate-300 bg-white py-0 pl-3.5 pr-12 text-base text-slate-900 outline-none transition focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
+            />
             <button
               type="button"
-              onClick={() => void handleGoogleLogin()}
-              disabled={isSubmitting || isGoogleSubmitting}
-              className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => setShowPassword(value => !value)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              className="no-min-tap absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)]"
             >
-              <GoogleMark />
-              {isGoogleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
+              {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
             </button>
-
-            <div className="my-5 flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
-              <span className="h-px flex-1 bg-slate-200" />
-              <span>or sign in with email</span>
-              <span className="h-px flex-1 bg-slate-200" />
-            </div>
-
-            <form onSubmit={handleLogin} className="space-y-5">
-              <div>
-                <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Email</label>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  autoComplete="username"
-                  placeholder="name@example.com"
-                  value={inputEmail}
-                  onChange={event => { setInputEmail(event.target.value); setErrorMessage(''); clearLoginError(); }}
-                  className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
-                />
-              </div>
-              <div>
-                <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-slate-700">Password</label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete="current-password"
-                    value={inputPassword}
-                    onChange={event => { setInputPassword(event.target.value); setErrorMessage(''); clearLoginError(); }}
-                    className="min-h-12 w-full rounded-lg border border-slate-300 bg-white py-0 pl-3.5 pr-12 text-base text-slate-900 outline-none transition focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(value => !value)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                    className="no-min-tap absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)]"
-                  >
-                    {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
-                  </button>
-                </div>
-              </div>
-              {(errorMessage || loginError) && (
-                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                  {loginError || errorMessage}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary,#0056A6)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--brand-accent,#003366)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
-                {isSubmitting ? 'Signing in...' : 'Sign in'}
-              </button>
-            </form>
-          </section>
-
-          <div className="mt-5 flex flex-col items-center gap-4">
-            <DatabaseStatusIndicator showHint />
-            <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--sidebar-border,#D9E4F0)] bg-white px-4 text-sm font-semibold text-[var(--brand-accent,#003366)] hover:bg-[var(--sidebar-active-bg,#EAF3FC)]">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Public evaluation forms
-            </a>
-            <p className="text-center text-xs text-slate-500 lg:hidden">Authorized users only · Your session is securely verified.</p>
           </div>
         </div>
-      </div>
-    </main>
+        {(errorMessage || externalError) && (
+          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {externalError || errorMessage}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary,#0056A6)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--brand-accent,#003366)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
+          {isSubmitting ? 'Signing in...' : 'Sign in'}
+        </button>
+      </form>
+    </section>
+  );
+
+  const extras = (tone: 'dark' | 'light') => (
+    <div className="mt-5 flex flex-col items-center gap-4">
+      {settings.showStatus && (preview ? (
+        <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Database connected</span>
+      ) : (
+        <DatabaseStatusIndicator showHint />
+      ))}
+      {settings.showPublicFormsLink && (
+        <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--sidebar-border,#D9E4F0)] bg-white px-4 text-sm font-semibold text-[var(--brand-accent,#003366)] hover:bg-[var(--sidebar-active-bg,#EAF3FC)]">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Public evaluation forms
+        </a>
+      )}
+      {settings.footerNote && (
+        <p className={`text-center text-xs ${tone === 'dark' ? 'text-slate-500' : ''} ${tone === 'light' ? 'opacity-90' : ''} ${split ? '@5xl:hidden' : ''}`} style={tone === 'light' ? { color: textColor } : undefined}>
+          {settings.footerNote}
+        </p>
+      )}
+    </div>
+  );
+
+  // The title follows the logo position only when the logo sits above the form; otherwise it keeps its normal alignment.
+  const headerAlign = split ? (logoInPanel ? 'items-center text-center @5xl:items-start @5xl:text-left' : ALIGN_ITEMS[align]) : 'items-center text-center';
+  const formHeader = (
+    <div className={`mb-8 flex flex-col gap-2 ${headerAlign}`} style={split ? undefined : { color: textColor }}>
+      {split && <div className={`w-full ${formLogoClass}`}>{brandBlock}</div>}
+      {split && settings.headline && <p className="mt-1 text-lg font-bold text-[var(--brand-accent,#003366)] @5xl:hidden">{settings.headline}</p>}
+      <h1 className="text-2xl font-bold sm:text-3xl" style={{ color: split ? '#0f172a' : textColor }}>{settings.formTitle}</h1>
+      {settings.formSubtitle && <p className={`text-sm ${split ? 'text-slate-600' : 'opacity-90'}`}>{settings.formSubtitle}</p>}
+    </div>
+  );
+
+  return (
+    <div className="@container w-full min-h-[var(--login-min-h,100dvh)] bg-[var(--bg-page,#F5F8FC)]" {...(preview ? { inert: true, 'aria-hidden': true } : {})}>
+      {split ? (
+        <main className="min-h-[var(--login-min-h,100dvh)] @5xl:grid @5xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+          <aside
+            className={`relative hidden overflow-hidden @5xl:flex @5xl:min-h-[var(--login-min-h,100dvh)] @5xl:flex-col @5xl:justify-between @5xl:p-12 ${panelOnRight ? '@5xl:order-2' : ''}`}
+            style={surface}
+          >
+            <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
+            <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
+            <div className="relative">{logoInPanel ? brandBlock : <span aria-hidden="true" />}</div>
+            <div className={`relative flex max-w-lg flex-col ${ALIGN_ITEMS[logoInPanel ? align : 'left']}`}>
+              {settings.headline && <p className="text-4xl font-bold leading-tight xl:text-5xl" role="presentation">{settings.headline}</p>}
+              {settings.description && <p className="mt-4 text-base opacity-90">{settings.description}</p>}
+              {settings.features.length > 0 && (
+                <ul className="mt-8 space-y-4 text-left text-sm opacity-95">
+                  {settings.features.map((feature, index) => {
+                    const Icon = FEATURE_ICONS[index % FEATURE_ICONS.length];
+                    return (
+                      <li key={`${index}-${feature}`} className="flex items-start gap-3">
+                        <Icon className="mt-0.5 h-5 w-5 shrink-0 opacity-80" aria-hidden="true" />
+                        <span>{feature}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {!hasPanelText && <span aria-hidden="true" />}
+            </div>
+            <p className="relative text-xs opacity-80">{settings.footerNote}</p>
+          </aside>
+
+          <div className="flex min-h-[var(--login-min-h,100dvh)] flex-col items-center justify-center px-4 py-8 sm:px-8 @5xl:min-h-0">
+            <div className="w-full max-w-md">
+              {formHeader}
+              {card}
+              {extras('dark')}
+            </div>
+          </div>
+        </main>
+      ) : (
+        <main className="flex min-h-[var(--login-min-h,100dvh)] flex-col items-center justify-center px-4 py-10 sm:px-8" style={surface}>
+          <div className="w-full max-w-md">
+            <div className={`mb-6 flex flex-col gap-2 ${ALIGN_ITEMS[align]}`}>
+              {brandBlock}
+              {settings.headline && <p className="mt-1 text-lg font-bold">{settings.headline}</p>}
+            </div>
+            {formHeader}
+            {card}
+            {extras('light')}
+          </div>
+        </main>
+      )}
+    </div>
+  );
+};
+
+export const LoginModal: React.FC = () => {
+  const { loginWithEmail, loginWithGoogle, loginError, clearLoginError, theme } = useApp();
+  const settings = React.useMemo(() => sanitizeLoginPage(theme.loginPage), [theme.loginPage]);
+  return (
+    <LoginScreen
+      settings={settings}
+      onEmailLogin={loginWithEmail}
+      onGoogleLogin={loginWithGoogle}
+      externalError={loginError}
+      onClearError={clearLoginError}
+    />
   );
 };
 
