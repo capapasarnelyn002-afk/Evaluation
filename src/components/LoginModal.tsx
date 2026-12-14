@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ArrowLeft, KeyRound, Lock } from 'lucide-react';
+import { ArrowLeft, BarChart3, ClipboardCheck, Eye, EyeOff, LoaderCircle, Lock, ShieldCheck } from 'lucide-react';
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 import { UniversityLogo } from './UniversityLogo';
 
@@ -10,6 +10,7 @@ export const LoginModal: React.FC = () => {
   const [inputPassword, setInputPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   const handleLogin = async (event: React.FormEvent) => {
@@ -33,95 +34,122 @@ export const LoginModal: React.FC = () => {
   };
 
   return (
-    <main className="min-h-screen bg-slate-100 flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <UniversityLogo className="mx-auto mb-4 h-24 w-24 sm:h-28 sm:w-28" />
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-800">Southern Leyte State University</p>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">Extension Evaluation System</h1>
-          <p className="mt-2 text-sm text-slate-600">Administrator sign-in is required to manage evaluation activities and results.</p>
+    <main className="min-h-[100dvh] bg-[var(--bg-page,#F5F8FC)] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      {/* Brand panel */}
+      <aside className="relative hidden overflow-hidden bg-[var(--brand-accent,#003366)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[var(--brand-primary,#0056A6)] opacity-40 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-[var(--brand-secondary,#1976D2)] opacity-30 blur-3xl" aria-hidden="true" />
+        <div className="relative flex items-center gap-3">
+          <UniversityLogo className="h-14 w-14 rounded-lg bg-white p-1" />
+          <p className="text-sm font-semibold tracking-wide">Southern Leyte State University</p>
         </div>
+        <div className="relative max-w-lg">
+          <h1 className="text-4xl font-bold leading-tight text-white xl:text-5xl">Extension Evaluation System</h1>
+          <p className="mt-4 text-base text-blue-100">
+            Collect feedback from every extension activity and turn it into clear, trustworthy reports.
+          </p>
+          <ul className="mt-8 space-y-4 text-sm text-blue-50">
+            <li className="flex items-start gap-3"><ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" /><span>Build evaluation forms and share a public link with participants.</span></li>
+            <li className="flex items-start gap-3"><BarChart3 className="mt-0.5 h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" /><span>See results, satisfaction trends and executive reports in one place.</span></li>
+            <li className="flex items-start gap-3"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-blue-200" aria-hidden="true" /><span>Participant data is masked and protected under the Data Privacy Act.</span></li>
+          </ul>
+        </div>
+        <p className="relative text-xs text-blue-200">Authorized users only · Your session is securely verified.</p>
+      </aside>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-          <div className="border-b border-slate-100 px-6 py-5">
-            <div className="flex items-center gap-3">
-              <div className="rounded-lg bg-blue-50 p-2 text-blue-800">
-                <KeyRound className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-bold text-slate-900">Welcome back</h2>
-                <p className="text-xs text-slate-500">Use your administrator account and password, or continue with Google.</p>
-              </div>
-            </div>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-5 p-6">
-          <div>
-            <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-slate-700">
-              Email
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              required
-              autoComplete="username"
-              value={inputEmail}
-              onChange={event => { setInputEmail(event.target.value); setErrorMessage(''); clearLoginError(); }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-700 focus:ring-2 focus:ring-blue-700/20"
-            />
-          </div>
-          <div>
-            <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-slate-700">
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={inputPassword}
-              onChange={event => { setInputPassword(event.target.value); setErrorMessage(''); clearLoginError(); }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition focus:border-blue-700 focus:ring-2 focus:ring-blue-700/20"
-            />
-          </div>
-          {(errorMessage || loginError) && (
-            <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {loginError || errorMessage}
+      {/* Form panel */}
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center px-4 py-8 sm:px-8 lg:min-h-0">
+        <div className="w-full max-w-md">
+          <div className="mb-8 text-center lg:text-left">
+            <UniversityLogo className="mx-auto mb-4 h-20 w-20 lg:hidden" />
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--brand-primary,#0056A6)] lg:hidden">Southern Leyte State University</p>
+            <h1 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl lg:mt-0 lg:text-3xl">
+              <span className="lg:hidden">Extension Evaluation System</span>
+              <span className="hidden lg:inline">Welcome back</span>
+            </h1>
+            <p className="mt-2 text-sm text-slate-600">
+              Sign in with your administrator account to manage evaluation activities and results.
             </p>
-          )}
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-900 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-blue-950 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Lock className="w-4 h-4" />
-            {isSubmitting ? 'Signing in...' : 'Sign in'}
-          </button>
-          </form>
-          <div className="flex items-center gap-3 px-6 pb-3 text-xs text-slate-400">
-            <span className="h-px flex-1 bg-slate-200" />
-            <span>or</span>
-            <span className="h-px flex-1 bg-slate-200" />
           </div>
-          <div className="px-6 pb-6">
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8">
             <button
               type="button"
               onClick={() => void handleGoogleLogin()}
               disabled={isSubmitting || isGoogleSubmitting}
-              className="flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <GoogleMark />
               {isGoogleSubmitting ? 'Connecting to Google...' : 'Continue with Google'}
             </button>
+
+            <div className="my-5 flex items-center gap-3 text-xs text-slate-500" aria-hidden="true">
+              <span className="h-px flex-1 bg-slate-200" />
+              <span>or sign in with email</span>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-5">
+              <div>
+                <label htmlFor="login-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Email</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoComplete="username"
+                  placeholder="name@example.com"
+                  value={inputEmail}
+                  onChange={event => { setInputEmail(event.target.value); setErrorMessage(''); clearLoginError(); }}
+                  className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
+                />
+              </div>
+              <div>
+                <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-slate-700">Password</label>
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={inputPassword}
+                    onChange={event => { setInputPassword(event.target.value); setErrorMessage(''); clearLoginError(); }}
+                    className="min-h-12 w-full rounded-lg border border-slate-300 bg-white py-0 pl-3.5 pr-12 text-base text-slate-900 outline-none transition focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(value => !value)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
+                    className="no-min-tap absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)]"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+                  </button>
+                </div>
+              </div>
+              {(errorMessage || loginError) && (
+                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {loginError || errorMessage}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary,#0056A6)] px-4 text-sm font-bold text-white transition-colors hover:bg-[var(--brand-accent,#003366)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary,#0056A6)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Lock className="h-4 w-4" aria-hidden="true" />}
+                {isSubmitting ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+          </section>
+
+          <div className="mt-5 flex flex-col items-center gap-4">
+            <DatabaseStatusIndicator showHint />
+            <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--sidebar-border,#D9E4F0)] bg-white px-4 text-sm font-semibold text-[var(--brand-accent,#003366)] hover:bg-[var(--sidebar-active-bg,#EAF3FC)]">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Public evaluation forms
+            </a>
+            <p className="text-center text-xs text-slate-500 lg:hidden">Authorized users only · Your session is securely verified.</p>
           </div>
-        </section>
-        <div className="mt-4 flex justify-center">
-          <DatabaseStatusIndicator showHint />
         </div>
-        <a href="/evaluate" className="mx-auto mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#D9E4F0] bg-white px-4 text-sm font-semibold text-[#003366] hover:bg-[#EAF3FC]">
-          <ArrowLeft className="h-4 w-4" /> Public evaluation forms
-        </a>
-        <p className="mt-6 text-center text-xs text-slate-500">Authorized users only · Your session is securely verified.</p>
       </div>
     </main>
   );
