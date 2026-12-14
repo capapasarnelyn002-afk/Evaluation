@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, MASCOT_IMAGE_PATH, contrastRatio, isSafeLogoUrl, panelImageSource, sanitizeLoginPage } from './loginPage';
+import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, MASCOT_IMAGE_PATH, contrastRatio, isSafeLogoUrl, panelImageSource, sanitizeLoginPage, upgradeLoginPage } from './loginPage';
 
 test('missing or invalid input gives the full default settings', () => {
   assert.deepEqual(sanitizeLoginPage(undefined), DEFAULT_LOGIN_PAGE);
@@ -88,4 +88,31 @@ test('a custom panel picture needs a safe image or it falls back to the mascots'
   assert.equal(unsafe.panelImage, 'mascots');
   const tooBig = sanitizeLoginPage({ panelImage: 'custom', panelImageUrl: `data:image/png;base64,${'A'.repeat(LOGIN_LIMITS.panelImageUrl)}` });
   assert.equal(tooBig.panelImageUrl, '');
+});
+
+test('older saved settings are upgraded to the navy, left-aligned design but keep their words', () => {
+  const upgraded = sanitizeLoginPage(upgradeLoginPage({
+    headline: 'My own headline', logoAlign: 'center', logoShape: 'circle', logoTile: false, useThemeColors: true, showGoogleButton: false,
+  }));
+  assert.equal(upgraded.headline, 'My own headline');
+  assert.equal(upgraded.showGoogleButton, false);
+  assert.equal(upgraded.useThemeColors, false);
+  assert.equal(upgraded.logoAlign, 'left');
+  assert.equal(upgraded.logoShape, DEFAULT_LOGIN_PAGE.logoShape);
+  assert.equal(upgraded.logoTile, DEFAULT_LOGIN_PAGE.logoTile);
+  assert.equal(upgraded.layoutVersion, 2);
+});
+
+test('settings already saved with the current design are never changed by the upgrade', () => {
+  const mine = { layoutVersion: 2, logoAlign: 'center', useThemeColors: true, logoShape: 'circle' };
+  const result = sanitizeLoginPage(upgradeLoginPage(mine));
+  assert.equal(result.logoAlign, 'center');
+  assert.equal(result.useThemeColors, true);
+  assert.equal(result.logoShape, 'circle');
+});
+
+test('the upgrade leaves empty or invalid input alone', () => {
+  assert.deepEqual(upgradeLoginPage({}), {});
+  assert.equal(upgradeLoginPage(undefined), undefined);
+  assert.equal(upgradeLoginPage('nope'), 'nope');
 });

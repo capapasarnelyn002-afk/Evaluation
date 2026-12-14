@@ -273,6 +273,8 @@ export interface LoginPageSettings {
   /** Picture shown at the bottom of the colored panel: the SLSU mascots, the admin's own image, or none. */
   panelImage: 'mascots' | 'custom' | 'none';
   panelImageUrl: string;
+  /** 2 once the page was saved with the current design; older saves are upgraded when shown. */
+  layoutVersion?: number;
   orgName: string;
   headline: string;
   description: string;

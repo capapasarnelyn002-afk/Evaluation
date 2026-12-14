@@ -33,6 +33,8 @@ export const DEFAULT_LOGIN_PAGE: LoginPageSettings = {
   footerNote: 'Authorized users only · Your session is securely verified.',
 };
 
+export const LOGIN_LAYOUT_VERSION = 2;
+
 export const LOGIN_LIMITS = {
   orgName: 80,
   headline: 100,
@@ -81,6 +83,25 @@ export const isSafeLogoUrl = (value: unknown, maxLength: number = LOGIN_LIMITS.l
   return /^data:image\/(?:png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value);
 };
 
+/**
+ * Settings saved before the current design (no layoutVersion) get the new look: the page's own navy colors, a left-aligned
+ * panel and the standard logo frame. Words, uploaded logos, layout and show/hide choices are kept. Saving from the editor stamps version 2,
+ * after which an administrator's own choices are never touched again.
+ */
+export const upgradeLoginPage = (input: unknown): unknown => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const src = input as Record<string, unknown>;
+  if (Object.keys(src).length === 0 || src.layoutVersion === LOGIN_LAYOUT_VERSION) return input;
+  return {
+    ...src,
+    layoutVersion: LOGIN_LAYOUT_VERSION,
+    useThemeColors: false,
+    logoAlign: 'left',
+    logoShape: DEFAULT_LOGIN_PAGE.logoShape,
+    logoTile: DEFAULT_LOGIN_PAGE.logoTile,
+  };
+};
+
 /** Turns anything (saved data, a request body, a draft) into a complete, safe settings object. */
 export const sanitizeLoginPage = (input: unknown): LoginPageSettings => {
   const d = DEFAULT_LOGIN_PAGE;
@@ -112,6 +133,7 @@ export const sanitizeLoginPage = (input: unknown): LoginPageSettings => {
     logoTile: bool(src.logoTile, d.logoTile),
     panelImage,
     panelImageUrl,
+    ...(src.layoutVersion === LOGIN_LAYOUT_VERSION ? { layoutVersion: LOGIN_LAYOUT_VERSION } : {}),
     orgName: text(src.orgName, LOGIN_LIMITS.orgName, d.orgName),
     headline: text(src.headline, LOGIN_LIMITS.headline, d.headline) || d.headline,
     description: text(src.description, LOGIN_LIMITS.description, d.description),

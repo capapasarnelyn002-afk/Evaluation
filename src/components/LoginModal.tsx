@@ -4,10 +4,11 @@ import { ArrowLeft, BarChart3, ClipboardCheck, Eye, EyeOff, LoaderCircle, Lock, 
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 import { UniversityLogo } from './UniversityLogo';
 import type { LoginPageSettings } from '../types';
-import { LOGO_PIXELS, panelImageSource, sanitizeLoginPage } from '../utils/loginPage';
+import { LOGO_PIXELS, panelImageSource, sanitizeLoginPage, upgradeLoginPage } from '../utils/loginPage';
 
 const FEATURE_ICONS = [ClipboardCheck, BarChart3, ShieldCheck];
 const ALIGN_ITEMS = { left: 'items-start text-left', center: 'items-center text-center', right: 'items-end text-right' } as const;
+const TEXT_ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' } as const;
 
 export const LoginLogo: React.FC<{ settings: LoginPageSettings; className?: string }> = ({ settings, className = '' }) => {
   const size = LOGO_PIXELS[settings.logoSize];
@@ -70,12 +71,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
   const c1 = useTheme ? 'var(--brand-accent,#003366)' : settings.backgroundColor;
   const c2 = useTheme ? 'var(--brand-primary,#0056A6)' : settings.backgroundColor2;
   const textColor = useTheme ? '#ffffff' : settings.textColor;
+  const hasPicture = split && panelImageSource(settings) !== '';
+  // With the mascot picture the panel stays a deep navy that only lifts a little toward the right edge.
   const surface: React.CSSProperties = {
     color: textColor,
-    background: settings.backgroundStyle === 'gradient' ? `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)` : c1,
+    background: settings.backgroundStyle === 'gradient'
+      ? hasPicture
+        ? `linear-gradient(135deg, ${c1} 0%, color-mix(in srgb, ${c1} 62%, ${c2}) 100%)`
+        : `linear-gradient(135deg, ${c1} 0%, ${c2} 100%)`
+      : c1,
   };
+  // Secondary words get a soft cyan tint (like the reference) instead of plain white at lower opacity.
+  const tint = `color-mix(in srgb, ${textColor} 55%, #8aedff)`;
   const align = settings.logoAlign;
   const logoInPanel = split && settings.logoPlacement === 'panel';
+  // Everything in the panel (logo, words, bullets, footer) shares one alignment so the left edge stays tidy.
+  const panelAlign = logoInPanel ? align : 'left';
   // In the split layout the logo is shown above the form on small screens when it lives in the brand panel.
   const formLogoClass = logoInPanel ? '@5xl:hidden' : '';
   const panelOnRight = settings.panelSide === 'right';
@@ -85,7 +96,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
   const brandBlock = (
     <div className={`flex flex-col gap-3 ${ALIGN_ITEMS[align]}`}>
       <LoginLogo settings={settings} />
-      {settings.orgName && <p className="text-sm font-semibold tracking-wide">{settings.orgName}</p>}
+      {settings.orgName && <p className="text-[0.8125rem] font-semibold uppercase leading-snug tracking-[0.1em]" style={{ color: tint }}>{settings.orgName}</p>}
     </div>
   );
 
@@ -215,29 +226,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
                   src={panelPicture}
                   alt=""
                   draggable={false}
-                  className="pointer-events-none absolute bottom-0 left-0 h-auto w-full select-none"
+                  className="pointer-events-none absolute bottom-0 left-0 h-auto max-h-[50%] w-full select-none object-cover object-top"
                   style={{ WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, #000 24%)', maskImage: 'linear-gradient(to bottom, transparent 0%, #000 24%)' }}
                 />
                 <div
                   className="pointer-events-none absolute inset-0"
                   aria-hidden="true"
-                  style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${c1} 92%, transparent) 0%, color-mix(in srgb, ${c1} 62%, transparent) 45%, transparent 72%), linear-gradient(90deg, color-mix(in srgb, ${c1} 52%, transparent) 0%, color-mix(in srgb, ${c1} 22%, transparent) 55%, transparent 85%), linear-gradient(0deg, rgba(0,0,0,0.5) 0%, transparent 18%)` }}
+                  style={{ background: `linear-gradient(180deg, color-mix(in srgb, ${c1} 78%, transparent) 0%, color-mix(in srgb, ${c1} 40%, transparent) 42%, transparent 68%), linear-gradient(90deg, color-mix(in srgb, ${c1} 30%, transparent) 0%, transparent 60%), linear-gradient(0deg, rgba(0,18,40,0.55) 0%, transparent 22%)` }}
                 />
               </>
             )}
             <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
             <div className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-white/10 blur-3xl" aria-hidden="true" />
             <div className="relative">{logoInPanel ? brandBlock : <span aria-hidden="true" />}</div>
-            <div className={`relative flex max-w-lg flex-col ${ALIGN_ITEMS[logoInPanel ? align : 'left']} ${panelPicture ? '[text-shadow:0_1px_10px_rgba(0,25,70,0.85)]' : ''}`}>
-              {settings.headline && <p className="text-4xl font-bold leading-tight xl:text-5xl" role="presentation">{settings.headline}</p>}
-              {settings.description && <p className="mt-4 text-base opacity-90">{settings.description}</p>}
+            <div className={`relative flex w-full max-w-lg flex-col ${ALIGN_ITEMS[panelAlign]} ${panelAlign === 'right' ? 'ml-auto' : panelAlign === 'center' ? 'mx-auto' : ''} ${panelPicture ? '[text-shadow:0_1px_3px_rgba(0,20,50,0.55),0_2px_14px_rgba(0,25,70,0.85)]' : ''}`}>
+              {settings.headline && <p className="text-balance text-4xl font-bold leading-[1.1] tracking-tight xl:text-5xl" role="presentation">{settings.headline}</p>}
+              {settings.description && <p className="mt-5 max-w-[30rem] text-pretty text-[1.0625rem] leading-relaxed" style={{ color: tint }}>{settings.description}</p>}
               {settings.features.length > 0 && (
-                <ul className="mt-8 space-y-4 text-left text-sm opacity-95">
+                <ul className="mt-9 w-fit max-w-full space-y-3.5 text-left text-[0.9375rem] leading-snug" style={{ color: tint }}>
                   {settings.features.map((feature, index) => {
                     const Icon = FEATURE_ICONS[index % FEATURE_ICONS.length];
                     return (
                       <li key={`${index}-${feature}`} className="flex items-start gap-3">
-                        <Icon className="mt-0.5 h-5 w-5 shrink-0 opacity-80" aria-hidden="true" />
+                        <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
                         <span>{feature}</span>
                       </li>
                     );
@@ -246,7 +257,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
               )}
               {!hasPanelText && <span aria-hidden="true" />}
             </div>
-            <p className={`relative text-xs opacity-80 ${panelPicture ? 'mt-auto' : ''}`}>{settings.footerNote}</p>
+            <p className={`relative text-xs ${TEXT_ALIGN[panelAlign]} ${panelPicture ? 'mt-auto' : ''}`} style={{ color: tint }}>{settings.footerNote}</p>
           </aside>
 
           <div className="flex min-h-[var(--login-min-h,100dvh)] flex-col items-center justify-center px-4 py-8 sm:px-8 @5xl:min-h-0">
@@ -276,7 +287,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
 
 export const LoginModal: React.FC = () => {
   const { loginWithEmail, loginWithGoogle, loginError, clearLoginError, theme } = useApp();
-  const settings = React.useMemo(() => sanitizeLoginPage(theme.loginPage), [theme.loginPage]);
+  const settings = React.useMemo(() => sanitizeLoginPage(upgradeLoginPage(theme.loginPage)), [theme.loginPage]);
   return (
     <LoginScreen
       settings={settings}

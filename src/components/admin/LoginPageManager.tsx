@@ -3,7 +3,7 @@ import { ImagePlus, Monitor, RotateCcw, Save, Smartphone, Trash2, Undo2 } from '
 import { useApp } from '../../context/AppContext';
 import { LoginScreen } from '../LoginModal';
 import type { LoginPageSettings } from '../../types';
-import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, contrastRatio, sanitizeLoginPage } from '../../utils/loginPage';
+import { DEFAULT_LOGIN_PAGE, LOGIN_LIMITS, contrastRatio, sanitizeLoginPage, upgradeLoginPage, LOGIN_LAYOUT_VERSION } from '../../utils/loginPage';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const MAX_LOGO_EDGE = 512;
@@ -184,7 +184,7 @@ const Preview: React.FC<{ settings: LoginPageSettings }> = ({ settings }) => {
 
 export const LoginPageManager: React.FC = () => {
   const { theme, updateTheme, addToast, role } = useApp();
-  const saved = useMemo(() => sanitizeLoginPage(theme.loginPage), [theme.loginPage]);
+  const saved = useMemo(() => sanitizeLoginPage(upgradeLoginPage(theme.loginPage)), [theme.loginPage]);
   const [draft, setDraft] = useState<LoginPageSettings>(saved);
   const [isSaving, setIsSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -247,7 +247,7 @@ export const LoginPageManager: React.FC = () => {
 
   const handleSave = async () => {
     setIsSaving(true);
-    const clean = sanitizeLoginPage(draft);
+    const clean = sanitizeLoginPage({ ...draft, layoutVersion: LOGIN_LAYOUT_VERSION });
     const ok = await updateTheme({ loginPage: clean }, false);
     if (ok) {
       setDraft(clean);
