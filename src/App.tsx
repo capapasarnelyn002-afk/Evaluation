@@ -16,6 +16,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 // Admin screens load on demand so participants opening a public form download far less code.
 const AdminDashboardView = lazy(() => import('./components/dashboards/AdminDashboardView').then(m => ({ default: m.AdminDashboardView })));
 
+const PublicSurveyView = lazy(() => import('./components/PublicSurveyView').then(m => ({ default: m.PublicSurveyView })));
+
 const PageLoader: React.FC = () => (
   <div className="flex min-h-[40vh] items-center justify-center text-slate-500" role="status" aria-live="polite">
     <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden="true" />
@@ -265,6 +267,15 @@ const ApplicationConfigurationGate: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
+const PublicSurveyRoute: React.FC<{ surveyId: string }> = ({ surveyId }) => {
+  const { theme } = useApp();
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <PublicSurveyView surveyId={surveyId} theme={theme} />
+    </Suspense>
+  );
+};
+
 const PublicEvaluationRoute: React.FC<{ formId?: string }> = ({ formId }) => {
   const { theme } = useApp();
   return <PublicEvaluationView formId={formId} theme={theme} />;
@@ -282,11 +293,14 @@ function decodeEvaluationId(encodedId: string) {
 export default function App() {
   useEffect(() => startAutoLabeling(), []);
   const publicEvaluationMatch = window.location.pathname.match(/^\/evaluate(?:\/([^/]+))?\/?$/);
+  const publicSurveyMatch = window.location.pathname.match(/^\/survey\/([^/]+)\/?$/);
   return (
     <ErrorBoundary>
     <AppProvider>
       <ApplicationConfigurationGate>
-        {publicEvaluationMatch
+        {publicSurveyMatch
+          ? <PublicSurveyRoute surveyId={decodeEvaluationId(publicSurveyMatch[1])} />
+          : publicEvaluationMatch
           ? <PublicEvaluationRoute formId={publicEvaluationMatch[1] ? decodeEvaluationId(publicEvaluationMatch[1]) : undefined} />
           : <MainLayout />}
       </ApplicationConfigurationGate>

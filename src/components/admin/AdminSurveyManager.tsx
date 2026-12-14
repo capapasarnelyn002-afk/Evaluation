@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react';
+import { RemoveSurveyDialog } from './RemoveSurveyDialog';
+import { SurveyShareLink } from './SurveyShareLink';
 import { useApp } from '../../context/AppContext';
 import { Survey, SurveyQuestion, SurveyResponse } from '../../types';
 import { apiFetch } from '../../utils/api';
@@ -214,11 +216,7 @@ export const AdminSurveyManager: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (confirm(`Archive the survey "${title}"? Its responses will be retained.`)) {
-      await deleteSurvey(id);
-    }
-  };
+  const [removeTarget, setRemoveTarget] = useState<Survey | null>(null);
 
   const addQuestion = (type: 'rating_scale' | 'single_choice' | 'multiple_choice' | 'text') => {
     const newQ: SurveyQuestion = {
@@ -332,7 +330,7 @@ export const AdminSurveyManager: React.FC = () => {
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {st}
+              {st === 'closed' ? 'archived' : st}
             </button>
           ))}
         </div>
@@ -357,7 +355,7 @@ export const AdminSurveyManager: React.FC = () => {
                       ? 'bg-amber-50 text-amber-800 border-amber-300' 
                       : 'bg-slate-100 text-slate-600 border-slate-300'
                   }`}>
-                    {survey.status}
+                    {survey.status === 'closed' ? 'archived' : survey.status}
                   </span>
                   <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-slate-400" />
@@ -391,6 +389,8 @@ export const AdminSurveyManager: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              <SurveyShareLink survey={survey} />
 
               {/* Action Buttons */}
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-1 text-xs">
@@ -427,9 +427,9 @@ export const AdminSurveyManager: React.FC = () => {
                     <span>Edit</span>
                   </button>
                   <button
-                    onClick={() => handleDelete(survey.id, survey.title)}
-                    title="Archive survey"
-                    aria-label={`Archive survey ${survey.title}`}
+                    onClick={() => setRemoveTarget(survey)}
+                    title="Archive or delete survey"
+                    aria-label={`Archive or delete survey ${survey.title}`}
                     className="p-1 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -452,6 +452,15 @@ export const AdminSurveyManager: React.FC = () => {
       )}
 
       {/* Survey Create / Edit Modal */}
+      {removeTarget && (
+        <RemoveSurveyDialog
+          survey={removeTarget}
+          onClose={() => setRemoveTarget(null)}
+          onArchive={survey => deleteSurvey(survey.id)}
+          onDelete={survey => deleteSurvey(survey.id, { permanent: true })}
+        />
+      )}
+
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-xl shadow-xl max-w-2xl w-full p-6 space-y-5 border border-slate-200 max-h-[90vh] overflow-y-auto">
@@ -512,7 +521,7 @@ export const AdminSurveyManager: React.FC = () => {
                   >
                     <option value="draft">Draft (Private)</option>
                     <option value="published">Published (Active)</option>
-                    <option value="closed">Closed / Archived</option>
+                    <option value="closed">Archived (closed to responses)</option>
                   </select>
                 </div>
                 <div>

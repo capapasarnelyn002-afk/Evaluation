@@ -172,7 +172,7 @@ interface AppContextType {
   surveys: Survey[];
   createSurvey: (surveyData: Partial<Survey>) => Promise<Survey>;
   updateSurvey: (id: string, surveyData: Partial<Survey>) => Promise<Survey>;
-  deleteSurvey: (id: string) => Promise<boolean>;
+  deleteSurvey: (id: string, options?: { permanent?: boolean }) => Promise<boolean>;
   submitSurveyResponse: (surveyId: string, answers: Record<string, any>, name?: string, email?: string) => Promise<boolean>;
 
   // Domain Data: Website Theme Customization
@@ -888,18 +888,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return updated;
   };
 
-  const deleteSurvey = async (id: string): Promise<boolean> => {
+  const deleteSurvey = async (id: string, options: { permanent?: boolean } = {}): Promise<boolean> => {
+    const permanent = options.permanent === true;
     try {
-      const res = await apiFetch(`/api/surveys/${id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error(await getApiError(res, 'The survey could not be deleted.'));
+      const res = await apiFetch(`/api/surveys/${encodeURIComponent(id)}${permanent ? '?permanent=true' : ''}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(await getApiError(res, permanent ? 'The survey could not be deleted.' : 'The survey could not be archived.'));
 
-      setSurveys(prev => prev.map(survey => survey.id === id ? { ...survey, status: 'closed' } : survey));
-      addToast({ type: 'info', title: 'Survey Archived', description: 'The survey was closed and its responses were retained.' });
+      if (permanent) {
+        const result = await res.json().catch(() => ({})) as { responsesDeleted?: number };
+        const count = Number(result.responsesDeleted) || 0;
+        setSurveys(prev => prev.filter(survey => survey.id !== id));
+        addToast({
+          type: 'success',
+          title: 'Survey Deleted',
+          description: count > 0 ? `The survey and its ${count} response${count === 1 ? '' : 's'} were permanently removed.` : 'The survey was permanently removed.'
+        });
+      } else {
+        setSurveys(prev => prev.map(survey => survey.id === id ? { ...survey, status: 'closed' } : survey));
+        addToast({ type: 'info', title: 'Survey Archived', description: 'The survey was closed and its responses were retained.' });
+      }
       return true;
     } catch (error) {
       addToast({
         type: 'error',
-        title: 'Survey Delete Failed',
+        title: permanent ? 'Survey Not Deleted' : 'Survey Not Archived',
         description: error instanceof Error ? error.message : 'The survey could not be deleted.'
       });
       return false;

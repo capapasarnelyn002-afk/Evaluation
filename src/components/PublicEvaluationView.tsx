@@ -27,6 +27,15 @@ interface PublicFormListing {
   venue: string;
 }
 
+interface PublicSurveyListing {
+  id: string;
+  title: string;
+  description: string;
+  targetAudience: string;
+  endDate: string;
+  questionCount: number;
+}
+
 interface PublicFormResponse {
   form: PublicForm;
   activity: PublicActivity;
@@ -210,6 +219,7 @@ const QuestionField: React.FC<{
 export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteTheme }> = ({ formId, theme }) => {
   const [bundle, setBundle] = useState<PublicFormResponse | null>(null);
   const [forms, setForms] = useState<PublicFormListing[]>([]);
+  const [openSurveys, setOpenSurveys] = useState<PublicSurveyListing[]>([]);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [comments, setComments] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -237,6 +247,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
     setError('');
     setBundle(null);
     setForms([]);
+    setOpenSurveys([]);
     setStep(0);
     setFieldErrors({});
     const path = formId ? `/api/public/forms/${encodeURIComponent(formId)}` : '/api/public/forms';
@@ -265,6 +276,12 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           } else {
             if (!Array.isArray(data)) throw new Error('The evaluation service returned an invalid list.');
             setForms(data as PublicFormListing[]);
+            // Open surveys are a bonus on this page, so a failure here must not hide the evaluations.
+            try {
+              const surveyResponse = await publicApi('/api/public/surveys', { signal: controller.signal });
+              const surveyData = surveyResponse.ok ? await surveyResponse.json() : [];
+              if (Array.isArray(surveyData)) setOpenSurveys(surveyData as PublicSurveyListing[]);
+            } catch { /* optional section */ }
           }
           return;
         } catch (cause) {
@@ -439,15 +456,27 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           <section className="space-y-4">
             <div className="rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm sm:p-6">
               <h1 className="text-xl font-bold text-[var(--brand-accent)]">Public Activity Evaluations</h1>
-              <p className="mt-2 text-sm text-slate-600">Select an active extension activity to provide feedback. No account is needed.</p>
+              <p className="mt-2 text-sm text-slate-600">Select an active extension activity or an open survey to share your feedback. No account is needed.</p>
             </div>
-            {forms.length === 0 ? <p className="rounded-xl border border-[var(--sidebar-border)] bg-white p-6 text-center text-sm text-slate-600">There are no active public evaluations right now.</p> : forms.map(form => (
+            {forms.length === 0 && openSurveys.length === 0 ? <p className="rounded-xl border border-[var(--sidebar-border)] bg-white p-6 text-center text-sm text-slate-600">There are no active public evaluations or surveys right now.</p> : forms.map(form => (
               <a key={form.id} href={`/evaluate/${encodeURIComponent(form.id)}`} className="block rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm transition hover:border-[var(--brand-primary)] hover:bg-[var(--sidebar-active-bg)]">
                 <h2 className="font-bold text-[var(--brand-accent)]">{form.activityTitle}</h2>
                 <p className="mt-1 text-sm text-slate-700">{form.title}</p>
                 <p className="mt-2 text-xs text-slate-500">{form.activityDate} · {form.venue}</p>
               </a>
             ))}
+            {openSurveys.length > 0 && (
+              <>
+                <h2 className="pt-2 text-lg font-bold text-[var(--brand-accent)]">Open surveys</h2>
+                {openSurveys.map(item => (
+                  <a key={item.id} href={`/survey/${encodeURIComponent(item.id)}`} className="block rounded-xl border border-[var(--sidebar-border)] bg-white p-5 shadow-sm transition hover:border-[var(--brand-primary)] hover:bg-[var(--sidebar-active-bg)]">
+                    <h3 className="font-bold text-[var(--brand-accent)]">{item.title}</h3>
+                    {item.description && <p className="mt-1 line-clamp-2 text-sm text-slate-700">{item.description}</p>}
+                    <p className="mt-2 text-xs text-slate-600">{item.questionCount} question{item.questionCount === 1 ? '' : 's'}{item.targetAudience ? ` · For ${item.targetAudience}` : ''}{item.endDate ? ` · Open until ${item.endDate}` : ''}</p>
+                  </a>
+                ))}
+              </>
+            )}
           </section>
         ) : bundle && submitted ? (
           <section className="rounded-xl border border-[var(--sidebar-border)] bg-white p-8 text-center shadow-sm sm:p-12">

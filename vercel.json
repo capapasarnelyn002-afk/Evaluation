@@ -13,6 +13,10 @@
     {
       "source": "/evaluate/:path*",
       "destination": "/index.html"
+    },
+    {
+      "source": "/survey/:path*",
+      "destination": "/index.html"
     }
   ],
   "headers": [

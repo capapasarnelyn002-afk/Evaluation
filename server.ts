@@ -7,6 +7,9 @@ import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
+import {
+  SURVEY_ID_PATTERN, SURVEY_MESSAGES, readRespondent, surveyAvailability, toPublicSurvey, toPublicSurveyListing, todayInManila
+} from './src/utils/publicSurvey.js';
 
 dotenv.config({ path: ['.env.local', '.env'] });
 
@@ -30,6 +33,7 @@ app.use((req, res, next) => {
     !req.path.startsWith('/api/ai/') &&
     !req.path.startsWith('/api/auth/') &&
     !/^\/api\/public\/forms\/[^/]+\/submissions$/.test(req.path) &&
+    !/^\/api\/public\/surveys\/[^/]+\/responses$/.test(req.path) &&
     req.path !== '/api/account/password' &&
     req.path !== '/api/theme' &&
     req.path !== '/api/theme/reset' &&
@@ -80,7 +84,7 @@ app.use('/api', async (req, res, next) => {
     res.setHeader('Expires', '0');
     res.setHeader('Vary', 'Authorization');
   }
-  if (['/health', '/database/status', '/auth/logout'].includes(req.path) || req.path.startsWith('/public/forms')) return next();
+  if (['/health', '/database/status', '/auth/logout'].includes(req.path) || req.path.startsWith('/public/forms') || req.path.startsWith('/public/surveys')) return next();
 
   try {
     await persistenceQueue;
@@ -230,9 +234,13 @@ async function getAuthenticatedAccount(accessToken: string): Promise<ServerUser 
 app.use('/api', async (req, res, next) => {
   const isPublicFormRead = req.method === 'GET' && /^\/public\/forms(?:\/[^/]+)?$/.test(req.path);
   const isPublicSubmission = req.method === 'POST' && /^\/public\/forms\/[^/]+\/submissions$/.test(req.path);
+  const isPublicSurveyRead = req.method === 'GET' && /^\/public\/surveys(?:\/[^/]+)?$/.test(req.path);
+  const isPublicSurveySubmission = req.method === 'POST' && /^\/public\/surveys\/[^/]+\/responses$/.test(req.path);
   if (
     isPublicFormRead ||
     isPublicSubmission ||
+    isPublicSurveyRead ||
+    isPublicSurveySubmission ||
     ['/public/config', '/auth/login', '/auth/me', '/auth/logout', '/database/status', '/health'].includes(req.path)
   ) return next();
 
@@ -2108,12 +2116,39 @@ app.put('/api/surveys/:id', (req, res) => {
   res.json(surveys[idx]);
 });
 
-app.delete('/api/surveys/:id', (req, res) => {
+app.delete('/api/surveys/:id', async (req, res) => {
   const survey = surveys.find(s => s.id === req.params.id);
   if (!survey) {
     res.status(404).json({ error: 'Survey not found' });
     return;
   }
+
+  // Two choices: archive (close it and keep every response) or delete it permanently with its responses.
+  if (req.query.permanent === 'true') {
+    const responseCount = surveyResponses.filter(r => r.surveyId === survey.id).length;
+    try {
+      // The snapshot save only adds and updates rows, so the rows are removed from the database directly.
+      await supabaseStateRequest(`survey_responses?surveyId=eq.${encodeURIComponent(survey.id)}`, { method: 'DELETE' });
+      await supabaseStateRequest(`surveys?id=eq.${encodeURIComponent(survey.id)}`, { method: 'DELETE' });
+    } catch (error) {
+      console.error('Failed to delete survey from Supabase:', error);
+      return res.status(503).json({ error: 'The database could not delete this survey. Nothing was removed. Please try again.' });
+    }
+    surveys.splice(surveys.findIndex(s => s.id === survey.id), 1);
+    for (let index = surveyResponses.length - 1; index >= 0; index -= 1) {
+      if (surveyResponses[index].surveyId === survey.id) surveyResponses.splice(index, 1);
+    }
+    auditLogs.unshift({
+      id: `log-${randomUUID()}`,
+      timestamp: new Date().toISOString(),
+      adminName: 'Administrator',
+      action: 'SURVEY_DELETED',
+      resourceId: survey.id,
+      reason: `Permanently deleted survey "${survey.title}" and ${responseCount} response${responseCount === 1 ? '' : 's'}.`
+    });
+    return res.json({ success: true, deleted: true, id: survey.id, responsesDeleted: responseCount });
+  }
+
   survey.status = 'closed';
   auditLogs.unshift({
     id: `log-${randomUUID()}`,
@@ -2154,6 +2189,116 @@ app.post('/api/surveys/:id/responses', (req, res) => {
   };
   surveyResponses.unshift(newResp);
   res.status(201).json(newResp);
+});
+
+// Public survey link: anyone with the link can answer an open survey without an account.
+async function loadPublicSurvey(id: string): Promise<{ survey: any } | { status: number; code: string; error: string }> {
+  if (!SURVEY_ID_PATTERN.test(id)) return { status: 404, ...SURVEY_MESSAGES.not_found };
+  const response = await supabaseStateRequest(`surveys?id=eq.${encodeURIComponent(id)}&select=*&limit=1`);
+  const rows = await response.json() as any[];
+  if (!Array.isArray(rows)) throw new Error('Supabase returned invalid public survey JSON.');
+  const availability = surveyAvailability(rows[0], todayInManila());
+  if (availability !== 'open') return { status: availability === 'not_found' ? 404 : 409, ...SURVEY_MESSAGES[availability] };
+  return { survey: rows[0] };
+}
+
+app.get('/api/public/surveys', async (_req, res) => {
+  try {
+    const response = await supabaseStateRequest('surveys?status=eq.published&select=id,title,description,targetAudience,startDate,endDate,status,questions&order=endDate.asc');
+    const rows = await response.json() as any[];
+    if (!Array.isArray(rows)) throw new Error('Supabase returned invalid public survey list JSON.');
+    const today = todayInManila();
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(rows.filter(row => surveyAvailability(row, today) === 'open').map(toPublicSurveyListing));
+  } catch (error) {
+    console.error('Failed to retrieve public surveys from Supabase:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'Surveys are temporarily unavailable. Please try again.' });
+  }
+});
+
+app.get('/api/public/surveys/:id', async (req, res) => {
+  try {
+    const lookup = await loadPublicSurvey(req.params.id);
+    if ('status' in lookup) return res.status(lookup.status).json({ code: lookup.code, error: lookup.error });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ survey: toPublicSurvey(lookup.survey) });
+  } catch (error) {
+    console.error('Failed to retrieve public survey from Supabase:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'This survey is temporarily unavailable. Please try again.' });
+  }
+});
+
+app.post('/api/public/surveys/:id/responses', async (req, res) => {
+  let survey: any;
+  try {
+    const lookup = await loadPublicSurvey(req.params.id);
+    if ('status' in lookup) return res.status(lookup.status).json({ code: lookup.code, error: lookup.error });
+    survey = lookup.survey;
+  } catch (error) {
+    console.error('Failed to load public survey before submission:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'Submissions are temporarily unavailable. Please try again.' });
+  }
+
+  const idempotencyKey = req.get('Idempotency-Key') || '';
+  if (!/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(idempotencyKey)) {
+    return res.status(400).json({ error: 'A valid submission token is required. Reload the page and try again.' });
+  }
+  const responseId = `sr-pub-${idempotencyKey}`;
+  try {
+    const priorResponse = await supabaseStateRequest(`survey_responses?id=eq.${encodeURIComponent(responseId)}&select=id&limit=1`);
+    const priorRows = await priorResponse.json() as Array<{ id: string }>;
+    if (!Array.isArray(priorRows)) throw new Error('Supabase returned invalid survey response lookup JSON.');
+    if (priorRows[0]) return res.status(200).json({ success: true, responseId });
+  } catch (error) {
+    console.error('Failed to check public survey idempotency:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'Submissions are temporarily unavailable. Please try again.' });
+  }
+
+  const rateKey = createHash('sha256')
+    .update(`survey:${survey.id}:${req.ip || req.socket.remoteAddress || 'unknown'}`)
+    .digest('hex');
+  try {
+    const rateResponse = await supabaseStateRequest('rpc/reserve_public_evaluation_submission', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_key: rateKey, p_limit: 8, p_window_seconds: 900 })
+    });
+    const allowed = await rateResponse.json() as boolean;
+    if (!allowed) return res.status(429).json({ error: 'Too many submissions from this network. Please try again later.' });
+  } catch (error) {
+    console.error('Public survey rate-limit check failed:', error);
+    return res.status(503).json({ error: 'Submissions are temporarily unavailable. Please try again later.' });
+  }
+
+  const answersError = validateSurveyAnswers(survey, req.body?.answers);
+  if (answersError) return res.status(400).json({ error: answersError });
+  if (JSON.stringify(req.body.answers).length > 100_000) return res.status(400).json({ error: 'The answers are too large.' });
+  if (req.body?.consentAccepted !== true) return res.status(400).json({ error: 'Please confirm the privacy notice before submitting.' });
+  const respondent = readRespondent(survey, req.body);
+  if ('error' in respondent) return res.status(400).json({ error: respondent.error });
+
+  const row = {
+    id: responseId,
+    surveyId: survey.id,
+    respondentName: respondent.name ?? null,
+    respondentEmail: respondent.email ?? null,
+    isAnonymous: survey.isAnonymous !== false,
+    answers: req.body.answers,
+    submittedAt: new Date().toISOString(),
+    // Newest first: the app sorts by this number, and the next admin save renumbers it.
+    __position: -Math.floor((Date.now() - Date.UTC(2020, 0, 1)) / 1000)
+  };
+  try {
+    await supabaseStateRequest('survey_responses?on_conflict=id', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      body: JSON.stringify(row)
+    });
+    return res.status(201).json({ success: true, responseId });
+  } catch (error) {
+    console.error('Failed to save public survey response:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'The response could not be saved. Please try again.' });
+  }
 });
 
 // ==========================================
