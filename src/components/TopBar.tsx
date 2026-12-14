@@ -12,7 +12,6 @@ import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 
 export const TopBar: React.FC = () => {
   const { 
-    currentUser, 
     role, 
     currentView, 
     setMobileMenuOpen, 

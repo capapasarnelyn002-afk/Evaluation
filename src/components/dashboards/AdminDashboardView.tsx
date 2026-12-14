@@ -1,13 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { UserRole, ActivityType, EvaluationSubmission, AIExecutiveReport } from '../../types';
+import { UserRole, EvaluationSubmission, AIExecutiveReport } from '../../types';
 import { 
-  BarChart3, 
-  Users, 
   FileSpreadsheet, 
-  ShieldCheck, 
   Settings, 
-  TrendingUp, 
   Download, 
   Search, 
   Plus, 
@@ -15,30 +11,24 @@ import {
   CheckCircle2, 
   AlertTriangle, 
   ArrowUpDown, 
-  Building2, 
-  Calendar, 
   Save, 
   Eye, 
   EyeOff,
   Sparkles,
-  FileText,
   Send,
   RefreshCw,
   Printer,
-  MapPin,
   Trash2,
   KeyRound,
-  UserCheck,
-  Check,
   Palette
 } from 'lucide-react';
-import { TOPIC_LABELS, PARTICIPANT_CATEGORIES_DISPLAY } from '../../data/seedData';
+import { PARTICIPANT_CATEGORIES_DISPLAY } from '../../data/seedData';
 import { apiFetch } from '../../utils/api';
 import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { EvaluationActivityManager } from '../admin/EvaluationActivityManager';
 import { EvaluationFormBuilder } from '../admin/EvaluationFormBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
-import { WebsiteAppearanceManager } from '../admin/WebsiteAppearanceManager';
+const WebsiteAppearanceManager = lazy(() => import('../admin/WebsiteAppearanceManager').then(m => ({ default: m.WebsiteAppearanceManager })));
 import { AdminAccountView } from '../admin/AdminAccountView';
 
 type SortField = 'date' | 'rating' | 'control';
@@ -46,7 +36,6 @@ type SortOrder = 'asc' | 'desc';
 
 export const AdminDashboardView: React.FC = () => {
   const { 
-    currentUser, 
     currentView, 
     setCurrentView,
     users, 
@@ -56,7 +45,6 @@ export const AdminDashboardView: React.FC = () => {
     resetUserPassword,
     evaluations, 
     activities, 
-    createActivity,
     auditLogs, 
     maskPII, 
     setMaskPII, 
@@ -108,34 +96,7 @@ export const AdminDashboardView: React.FC = () => {
   const [quickAnswer, setQuickAnswer] = useState<string | null>(null);
   const [isAskingAi, setIsAskingAi] = useState(false);
 
-  // New Activity Modal State
-  const [showNewActivityModal, setShowNewActivityModal] = useState(false);
-  const [newActTitle, setNewActTitle] = useState('');
-  const [newActType, setNewActType] = useState<ActivityType>('training');
-  const [newActDescription, setNewActDescription] = useState('');
-  const [newActDate, setNewActDate] = useState(new Date().toISOString().split('T')[0]);
-  const [newActVenue, setNewActVenue] = useState('SLSU-Hinunangan Campus');
-  const [newActBeneficiaries, setNewActBeneficiaries] = useState('Local Farmers & Fisherfolk');
-  const [newActDept, setNewActDept] = useState('Faculty of Computer Studies and Information Technology (FCSIT)');
-  const [newActCoordinator, setNewActCoordinator] = useState('');
-  const [newActSpeaker, setNewActSpeaker] = useState('Faculty Extension Team');
-  const [newActTargetCount, setNewActTargetCount] = useState(40);
-
   // Metrics
-  const totalEvals = evaluations.length;
-  const ratedEvaluations = evaluations.filter(evaluation => evaluation.meanRating > 0);
-  const overallMean = ratedEvaluations.length > 0
-    ? Number((ratedEvaluations.reduce((a, b) => a + b.meanRating, 0) / ratedEvaluations.length).toFixed(2))
-    : 0;
-
-  const promoters = ratedEvaluations.filter(e => e.meanRating >= 4.5).length;
-  const detractors = ratedEvaluations.filter(e => e.meanRating < 3.5).length;
-  const netSatisfactionScore = ratedEvaluations.length > 0
-    ? Math.round(((promoters - detractors) / ratedEvaluations.length) * 100)
-    : null;
-
-  const offlineCount = evaluations.filter(e => e.submissionSource === 'offline_synced').length;
-  const onlineCount = evaluations.filter(e => e.submissionSource === 'online').length;
   const reportEvaluations = selectedActivityFilter === 'all'
     ? evaluations
     : evaluations.filter(evaluation => evaluation.activityId === selectedActivityFilter);
@@ -942,7 +903,9 @@ export const AdminDashboardView: React.FC = () => {
 
       {/* View 8: Website Appearance & Branding Customization */}
       {currentView === 'appearance' && (
-        <WebsiteAppearanceManager />
+        <Suspense fallback={<div className="flex min-h-[30vh] items-center justify-center text-sm text-slate-500" role="status">Loading appearance settings…</div>}>
+          <WebsiteAppearanceManager />
+        </Suspense>
       )}
 
       {/* View 9: Immutable Audit Logs */}

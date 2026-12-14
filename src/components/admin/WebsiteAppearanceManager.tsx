@@ -17,8 +17,6 @@ import {
   ShieldCheck,
   HelpCircle,
   LogOut,
-  Table,
-  CheckSquare,
   FileEdit,
   BarChart3,
   Calendar,
@@ -28,9 +26,7 @@ import {
   Landmark,
   BookOpen,
   Layout,
-  Layers,
   ChevronLeft,
-  ChevronRight,
   Maximize2,
   Minimize2,
   Upload,
@@ -38,10 +34,6 @@ import {
   Image as ImageIcon,
   History,
   Trash2,
-  ExternalLink,
-  FileText,
-  Clock,
-  AlertCircle
 } from 'lucide-react';
 
 interface PresetTheme {
@@ -856,18 +848,6 @@ export const WebsiteAppearanceManager: React.FC = () => {
         description: 'All historical logo imports have been cleared.'
       });
     }
-  };
-
-  const handleRevertToVectorIcon = () => {
-    setFormTheme(prev => ({
-      ...prev,
-      sidebarLogoType: 'icon'
-    }));
-    addToast({
-      type: 'info',
-      title: 'Switched to Vector Icon',
-      description: 'Sidebar now displays the university landmark vector icon.'
-    });
   };
 
   // Helper to render preview icon

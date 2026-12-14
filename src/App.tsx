@@ -1,18 +1,27 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { AdminDashboardView } from './components/dashboards/AdminDashboardView';
 import { EvaluationReceiptModal } from './components/EvaluationReceiptModal';
 import { OfflineSyncModal } from './components/OfflineSyncModal';
 import { CapstoneAboutModal } from './components/CapstoneAboutModal';
 import { LoginModal } from './components/LoginModal';
 import { PublicEvaluationView } from './components/PublicEvaluationView';
 import { ToastContainer } from './components/ui/Toast';
-import { ShieldCheck, Award, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { UniversityLogo } from './components/UniversityLogo';
 import { startAutoLabeling } from './utils/autoLabel';
 import { ErrorBoundary } from './components/ErrorBoundary';
+
+// Admin screens load on demand so participants opening a public form download far less code.
+const AdminDashboardView = lazy(() => import('./components/dashboards/AdminDashboardView').then(m => ({ default: m.AdminDashboardView })));
+
+const PageLoader: React.FC = () => (
+  <div className="flex min-h-[40vh] items-center justify-center text-slate-500" role="status" aria-live="polite">
+    <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden="true" />
+    <span className="sr-only">Loading</span>
+  </div>
+);
 
 const normalizeContentBlocks = (blocks?: any[]) => {
   if (!Array.isArray(blocks)) return [];
@@ -91,7 +100,11 @@ const MainLayout: React.FC = () => {
   const renderDashboardByRole = () => {
     switch (role) {
       case 'admin':
-        return <AdminDashboardView />;
+        return (
+          <Suspense fallback={<PageLoader />}>
+            <AdminDashboardView />
+          </Suspense>
+        );
       default:
         return null;
     }
@@ -99,6 +112,13 @@ const MainLayout: React.FC = () => {
 
   return (
     <div className="min-h-[100dvh] bg-[var(--bg-page)] text-slate-900 font-sans flex flex-col overflow-x-clip">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-900 focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Fixed Desktop Sidebar & Mobile Drawer */}
       <Sidebar />
 
@@ -112,7 +132,7 @@ const MainLayout: React.FC = () => {
         <TopBar />
 
         {/* Dashboard Content Container */}
-        <main className="flex-1 min-w-0 p-3 sm:p-5 lg:p-8 max-w-7xl w-full mx-auto pb-16">
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 outline-none p-3 sm:p-5 lg:p-8 max-w-7xl w-full mx-auto pb-16">
           {pageContentSections.length > 0 && (
             <div className="space-y-4 mb-6">
               {pageContentSections.map(([pageKey, blocks]) => (

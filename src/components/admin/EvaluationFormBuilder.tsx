@@ -14,15 +14,8 @@ import {
   ArrowDown, 
   CheckCircle2, 
   Layers, 
-  HelpCircle, 
-  Star, 
-  List, 
-  Type, 
   X,
-  FileText,
-  Sliders,
-  Sparkles
-  ,Printer,
+  Printer,
   FileUp
 } from 'lucide-react';
 

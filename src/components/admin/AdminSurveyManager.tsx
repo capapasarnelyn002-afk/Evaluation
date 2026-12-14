@@ -7,22 +7,13 @@ import {
   ClipboardList, 
   Plus, 
   Search, 
-  Filter, 
   Edit3, 
   Trash2, 
   Eye, 
-  CheckCircle2, 
-  Clock, 
-  AlertCircle, 
   Users, 
-  Calendar, 
-  Save, 
   X,
   Copy,
-  Layers,
-  FileText,
   BarChart2,
-  Check
 } from 'lucide-react';
 
 export const AdminSurveyManager: React.FC = () => {
@@ -31,8 +22,6 @@ export const AdminSurveyManager: React.FC = () => {
     createSurvey, 
     updateSurvey, 
     deleteSurvey, 
-    submitSurveyResponse,
-    theme,
     addToast 
   } = useApp();
 

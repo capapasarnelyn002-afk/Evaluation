@@ -1,8 +1,0 @@
-{
-  "version": 1,
-  "setup": "template",
-  "templateId": "typescript-node",
-  "language": "TypeScript",
-  "createdAt": "2026-11-19T01:10:42.001Z",
-  "tool": "xgrok"
-}

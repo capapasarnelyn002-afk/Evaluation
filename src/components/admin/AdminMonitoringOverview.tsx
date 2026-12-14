@@ -1,18 +1,11 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
-  BarChart3, 
   Users, 
-  Calendar, 
-  ClipboardList, 
-  CheckCircle2, 
   TrendingUp, 
   Clock, 
-  AlertCircle, 
   ShieldCheck, 
-  FileText, 
   Download, 
-  Layers, 
   Sparkles,
   ArrowRight
 } from 'lucide-react';
