@@ -456,7 +456,7 @@ export const EvaluationFormBuilder: React.FC = () => {
               className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <FileUp className="w-4 h-4" />
-              <span>Import Excel (.xlsx)</span>
+              <span>Import Excel or Word</span>
             </button>}
             <button
               type="button"
