@@ -6,7 +6,8 @@ import {
   WifiOff, 
   RefreshCw, 
   Award, 
-  ChevronRight
+  ChevronRight,
+  ArrowLeft
 } from 'lucide-react';
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
 
@@ -20,6 +21,8 @@ export const TopBar: React.FC = () => {
     offlineQueue, 
     setShowSyncModal, 
     setShowAboutModal,
+    canGoBack,
+    goBack,
     theme
   } = useApp();
 
@@ -110,6 +113,19 @@ export const TopBar: React.FC = () => {
           >
             <Menu className="w-5 h-5" />
           </button>
+
+          {canGoBack && (
+            <button
+              type="button"
+              onClick={goBack}
+              className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              aria-label="Go back to the previous page"
+              title="Back"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back</span>
+            </button>
+          )}
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1 text-xs text-slate-400 capitalize flex-wrap">

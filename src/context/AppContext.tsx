@@ -314,6 +314,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.history.back();
       return;
     }
+    // No earlier page in this visit (for example after a refresh): go to the dashboard and keep the address in step.
+    window.history.replaceState({ slsuView: 'overview' }, '', viewToUrl('overview'));
     currentViewRef.current = 'overview';
     setCurrentViewState('overview');
   };
