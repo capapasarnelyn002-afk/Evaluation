@@ -157,7 +157,7 @@ interface AppContextType {
   createActivity: (activityData: Partial<Activity>) => Promise<Activity>;
   importEvaluation: (payload: { requestId: string; title: string; formTitle: string; description: string; instructions: string; activityType: Activity['activityType']; sections: FormSection[] }) => Promise<void>;
   updateActivity: (id: string, activityData: Partial<Activity>) => Promise<Activity>;
-  deleteActivity: (id: string) => Promise<boolean>;
+  deleteActivity: (id: string, options?: { permanent?: boolean }) => Promise<boolean>;
   duplicateActivity: (id: string) => Promise<Activity>;
 
   // Domain Data: Forms Builder
@@ -165,7 +165,7 @@ interface AppContextType {
   importForm: (payload: { requestId: string; title: string; description: string; instructions: string; sections: FormSection[]; originalFileName?: string }) => Promise<EvaluationForm>;
   createForm: (formData: Partial<EvaluationForm>) => Promise<EvaluationForm>;
   updateForm: (id: string, formData: Partial<EvaluationForm>) => Promise<EvaluationForm>;
-  deleteForm: (id: string) => Promise<boolean>;
+  deleteForm: (id: string, options?: { permanent?: boolean }) => Promise<boolean>;
   duplicateForm: (id: string) => Promise<EvaluationForm>;
 
   // Domain Data: Surveys
@@ -758,13 +758,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return updated;
   };
 
-  const deleteActivity = async (id: string): Promise<boolean> => {
+  const deleteActivity = async (id: string, options: { permanent?: boolean } = {}): Promise<boolean> => {
+    const permanent = options.permanent === true;
     try {
-      const res = await apiFetch(`/api/activities/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/activities/${encodeURIComponent(id)}${permanent ? '?permanent=true' : ''}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(await getApiError(res, 'The activity could not be deleted.'));
+      const result = await res.json().catch(() => ({})) as { responsesDeleted?: number; formsDeleted?: number };
 
       setActivities(prev => prev.filter(a => a.id !== id));
-      addToast({ type: 'info', title: 'Activity Archived', description: 'Activity moved to archives.' });
+      if (permanent) {
+        setForms(prev => prev.filter(form => form.activityId !== id));
+        setEvaluations(prev => prev.filter(item => item.activityId !== id));
+        const count = Number(result.responsesDeleted) || 0;
+        addToast({ type: 'success', title: 'Activity Deleted', description: `The activity${count > 0 ? ` and its ${count} response${count === 1 ? '' : 's'}` : ''} were permanently removed.` });
+      } else {
+        addToast({ type: 'info', title: 'Activity Archived', description: 'Activity moved to archives.' });
+      }
       return true;
     } catch (error) {
       addToast({
@@ -834,13 +843,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return updated;
   };
 
-  const deleteForm = async (id: string): Promise<boolean> => {
+  const deleteForm = async (id: string, options: { permanent?: boolean } = {}): Promise<boolean> => {
+    const permanent = options.permanent === true;
     try {
-      const res = await apiFetch(`/api/forms/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/forms/${encodeURIComponent(id)}${permanent ? '?permanent=true' : ''}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(await getApiError(res, 'The evaluation form could not be deleted.'));
+      const result = await res.json().catch(() => ({})) as { responsesDeleted?: number };
 
       setForms(prev => prev.filter(f => f.id !== id));
-      addToast({ type: 'info', title: 'Form Deleted', description: 'Evaluation form removed.' });
+      if (permanent) {
+        setEvaluations(prev => prev.filter(item => item.formId !== id));
+        setActivities(prev => prev.map(activity => activity.assignedFormId === id ? { ...activity, assignedFormId: undefined } : activity));
+        const count = Number(result.responsesDeleted) || 0;
+        addToast({ type: 'success', title: 'Form Deleted', description: `The form${count > 0 ? ` and its ${count} response${count === 1 ? '' : 's'}` : ''} were permanently removed.` });
+      } else {
+        addToast({ type: 'info', title: 'Form Archived', description: 'Evaluation form archived.' });
+      }
       return true;
     } catch (error) {
       addToast({

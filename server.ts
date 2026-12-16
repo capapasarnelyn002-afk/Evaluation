@@ -1920,13 +1920,38 @@ app.put('/api/forms/:id', (req, res) => {
   res.json(evaluationForms[idx]);
 });
 
-app.delete('/api/forms/:id', (req, res) => {
+app.delete('/api/forms/:id', async (req, res) => {
   const idx = evaluationForms.findIndex(f => f.id === req.params.id);
   if (idx === -1) {
     res.status(404).json({ error: 'Form not found' });
     return;
   }
   const deleted = evaluationForms[idx];
+  // Permanent delete: remove the form and every response to it from the database (archiving is the default).
+  if (req.query.permanent === 'true') {
+    const formKey = encodeURIComponent(deleted.id);
+    const responseCount = evaluations.filter(item => item.formId === deleted.id).length;
+    try {
+      await supabaseStateRequest(`activities?assignedFormId=eq.${formKey}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ assignedFormId: null }) });
+      await supabaseStateRequest(`evaluations?formId=eq.${formKey}`, { method: 'DELETE' });
+      await supabaseStateRequest(`evaluation_forms?id=eq.${formKey}`, { method: 'DELETE' });
+    } catch (error) {
+      console.error('Failed to delete form from Supabase:', error);
+      return res.status(503).json({ error: 'The database could not delete this form. Nothing was removed. Please try again.' });
+    }
+    evaluationForms.splice(idx, 1);
+    for (let index = evaluations.length - 1; index >= 0; index -= 1) if (evaluations[index].formId === deleted.id) evaluations.splice(index, 1);
+    activities.forEach(activity => { if (activity.assignedFormId === deleted.id) activity.assignedFormId = undefined; });
+    auditLogs.unshift({
+      id: `log-${randomUUID()}`,
+      timestamp: new Date().toISOString(),
+      adminName: 'Administrator',
+      action: 'FORM_DELETED',
+      resourceId: req.params.id,
+      reason: `Permanently deleted evaluation form "${deleted.title}" and ${responseCount} response${responseCount === 1 ? '' : 's'}.`
+    });
+    return res.json({ success: true, deleted: true, id: req.params.id, responsesDeleted: responseCount });
+  }
   deleted.status = 'archived';
   deleted.publicEnabled = false;
   deleted.updatedAt = new Date().toISOString();
@@ -2599,13 +2624,42 @@ app.put('/api/activities/:id', (req, res) => {
   res.json({ activity: activities[idx], form });
 });
 
-app.delete('/api/activities/:id', (req, res) => {
+app.delete('/api/activities/:id', async (req, res) => {
   const idx = activities.findIndex(a => a.id === req.params.id);
   if (idx === -1) {
     res.status(404).json({ error: 'Activity not found' });
     return;
   }
   const deleted = activities[idx];
+  // Permanent delete: remove the activity, its forms and every response from the database (archiving is the default).
+  if (req.query.permanent === 'true') {
+    const formIds = evaluationForms.filter(form => form.activityId === deleted.id).map(form => form.id as string);
+    const isRemoved = (item: ServerEvaluation) => item.activityId === deleted.id || formIds.includes(item.formId as string);
+    const responseCount = evaluations.filter(isRemoved).length;
+    try {
+      await supabaseStateRequest(`evaluations?activityId=eq.${encodeURIComponent(deleted.id)}`, { method: 'DELETE' });
+      for (const formId of formIds) {
+        await supabaseStateRequest(`evaluations?formId=eq.${encodeURIComponent(formId)}`, { method: 'DELETE' });
+        await supabaseStateRequest(`evaluation_forms?id=eq.${encodeURIComponent(formId)}`, { method: 'DELETE' });
+      }
+      await supabaseStateRequest(`activities?id=eq.${encodeURIComponent(deleted.id)}`, { method: 'DELETE' });
+    } catch (error) {
+      console.error('Failed to delete activity from Supabase:', error);
+      return res.status(503).json({ error: 'The database could not delete this activity. Nothing was removed. Please try again.' });
+    }
+    for (let index = evaluations.length - 1; index >= 0; index -= 1) if (isRemoved(evaluations[index])) evaluations.splice(index, 1);
+    evaluationForms = evaluationForms.filter(form => !formIds.includes(form.id));
+    activities.splice(idx, 1);
+    auditLogs.unshift({
+      id: `log-${randomUUID()}`,
+      timestamp: new Date().toISOString(),
+      adminName: 'Administrator',
+      action: 'ACTIVITY_DELETED',
+      resourceId: req.params.id,
+      reason: `Permanently deleted activity "${deleted.title}", ${formIds.length} form${formIds.length === 1 ? '' : 's'} and ${responseCount} response${responseCount === 1 ? '' : 's'}.`
+    });
+    return res.json({ success: true, deleted: true, id: req.params.id, responsesDeleted: responseCount, formsDeleted: formIds.length });
+  }
   deleted.status = 'archived';
   auditLogs.unshift({
     id: `log-${randomUUID()}`,

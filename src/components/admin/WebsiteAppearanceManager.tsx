@@ -333,21 +333,6 @@ const LOGO_SHAPE_OPTIONS = [
   { id: 'square', label: 'Square Badge', class: 'rounded-xs' }
 ];
 
-// Sample Institutional Logo SVGs (encoded as Data URIs for offline portability)
-const SAMPLE_INSTITUTIONAL_LOGOS = [
-  {
-    name: 'SLSU Institutional Seal Crest',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="%23022c22" stroke="%23d97706" stroke-width="4"/><circle cx="50" cy="50" r="38" fill="none" stroke="%23d97706" stroke-width="1.5" stroke-dasharray="3,2"/><path d="M50 20 L68 45 L58 45 L58 75 L42 75 L42 45 L32 45 Z" fill="%23d97706"/><polygon points="50,26 55,38 45,38" fill="%23ffffff"/><circle cx="50" cy="58" r="5" fill="%23ffffff"/></svg>'
-  },
-  {
-    name: 'FCSIT IT Department Shield Emblem',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 10 L85 24 L85 55 Q85 80 50 95 Q15 80 15 55 L15 24 Z" fill="%230f172a" stroke="%2338bdf8" stroke-width="3"/><rect x="35" y="35" width="30" height="22" rx="3" fill="%2338bdf8"/><path d="M42 62 L58 62 M50 57 L50 65" stroke="%2338bdf8" stroke-width="3"/><circle cx="50" cy="46" r="4" fill="%230f172a"/></svg>'
-  },
-  {
-    name: 'Hinunangan Community Outreach Seal',
-    url: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="%2314532d" stroke="%2310b981" stroke-width="3"/><path d="M50 22 C65 22 75 35 75 50 C75 70 50 82 50 82 C50 82 25 70 25 50 C25 35 35 22 50 22 Z" fill="%2310b981"/><circle cx="50" cy="44" r="8" fill="%23ffffff"/><path d="M42 60 Q50 54 58 60" stroke="%23ffffff" stroke-width="3" fill="none"/></svg>'
-  }
-];
 
 export const WebsiteAppearanceManager: React.FC = () => {
   const { theme, updateTheme, resetTheme, addToast, role, currentUser, activities, forms } = useApp();
@@ -1348,31 +1333,6 @@ export const WebsiteAppearanceManager: React.FC = () => {
                       </button>
                     </div>
                   )}
-
-                  {/* Sample Institutional Links */}
-                  <div className="pt-2 border-t border-slate-100">
-                    <span className="text-xs font-semibold text-slate-600 block mb-1.5">
-                      1-Click Institutional Emblems:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {SAMPLE_INSTITUTIONAL_LOGOS.map((sample) => (
-                        <button
-                          key={sample.name}
-                          type="button"
-                          onClick={() => handleApplyUrlLogo(sample.url, sample.name)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-blue-700 text-xs font-semibold flex items-center gap-2 cursor-pointer shadow-2xs"
-                        >
-                          <div 
-                            className="w-5 h-5 rounded flex items-center justify-center p-0.5"
-                            style={{ backgroundColor: currentSidebarLogoBg }}
-                          >
-                            <img src={sample.url} alt="" className="w-full h-full object-contain" />
-                          </div>
-                          <span>{sample.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
                 </div>
               )}
 

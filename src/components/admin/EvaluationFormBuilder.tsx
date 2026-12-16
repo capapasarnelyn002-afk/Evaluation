@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { EvaluationForm, FormSection, FormQuestion, QuestionType } from '../../types';
+import { RemoveItemDialog } from './RemoveItemDialog';
 import { EvaluationPrintDocument, startEvaluationPrint } from '../EvaluationPrintDocument';
 import { EvaluationXlsxImportModal } from './EvaluationXlsxImportModal';
 import { 
@@ -20,10 +21,11 @@ import {
 } from 'lucide-react';
 
 export const EvaluationFormBuilder: React.FC = () => {
-  const { forms, activities, createForm, updateForm, deleteForm, duplicateForm, theme, systemSettings, role, isLoading, addToast } = useApp();
+  const { forms, activities, evaluations, createForm, updateForm, deleteForm, duplicateForm, theme, systemSettings, role, isLoading, addToast } = useApp();
 
   const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || '');
   const [editingForm, setEditingForm] = useState<EvaluationForm | null>(null);
+  const [removeForm, setRemoveForm] = useState<EvaluationForm | null>(null);
   const editingFormRef = React.useRef(editingForm);
   editingFormRef.current = editingForm;
   const [isCreatingNewForm, setIsCreatingNewForm] = useState(false);
@@ -683,9 +685,9 @@ export const EvaluationFormBuilder: React.FC = () => {
                   </button>
                   {forms.length > 1 && (
                     <button
-                      onClick={() => deleteForm(currentForm.id)}
+                      onClick={() => setRemoveForm(currentForm)}
                       className="p-2 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50"
-                      title="Delete Form"
+                      title="Archive or delete form"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1171,6 +1173,16 @@ export const EvaluationFormBuilder: React.FC = () => {
         }}
       />}
 
+      {removeForm && (
+        <RemoveItemDialog
+          kind="form"
+          title={removeForm.title}
+          responses={evaluations.filter(e => e.formId === removeForm.id).length}
+          onClose={() => setRemoveForm(null)}
+          onArchive={() => deleteForm(removeForm.id)}
+          onDelete={() => deleteForm(removeForm.id, { permanent: true })}
+        />
+      )}
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Activity, ActivityType, ActivityStatus, EvaluationSubmission, SurveyMode } from '../../types';
+import { RemoveItemDialog } from './RemoveItemDialog';
 import { EvaluationXlsxImportModal } from './EvaluationXlsxImportModal';
 import { EvaluationPrintDocument, EvaluationPrintMode, startEvaluationPrint } from '../EvaluationPrintDocument';
 import { 
@@ -38,6 +39,7 @@ export const EvaluationActivityManager: React.FC = () => {
     addToast
   } = useApp();
 
+  const [removeActivity, setRemoveActivity] = useState<Activity | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -388,9 +390,9 @@ export const EvaluationActivityManager: React.FC = () => {
                     <Copy className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => deleteActivity(act.id)}
+                    onClick={() => setRemoveActivity(act)}
                     className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
-                    title="Archive Activity"
+                    title="Archive or delete activity"
                   >
                     <Archive className="w-3.5 h-3.5" />
                   </button>
@@ -716,6 +718,16 @@ export const EvaluationActivityManager: React.FC = () => {
         showRespondent={!maskPII}
       />}
 
+      {removeActivity && (
+        <RemoveItemDialog
+          kind="activity"
+          title={removeActivity.title}
+          responses={evaluations.filter(e => e.activityId === removeActivity.id).length}
+          onClose={() => setRemoveActivity(null)}
+          onArchive={() => deleteActivity(removeActivity.id)}
+          onDelete={() => deleteActivity(removeActivity.id, { permanent: true })}
+        />
+      )}
     </div>
   );
 };
