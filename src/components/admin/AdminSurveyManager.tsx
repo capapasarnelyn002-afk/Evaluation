@@ -1,4 +1,6 @@
 import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { DownloadMenu } from './DownloadMenu';
+import { surveysTables, downloadTables } from '../../utils/exportData';
 import { RemoveSurveyDialog } from './RemoveSurveyDialog';
 import { SurveyShareLink } from './SurveyShareLink';
 import { useApp } from '../../context/AppContext';
@@ -274,6 +276,17 @@ export const AdminSurveyManager: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+          <DownloadMenu label="Download surveys" disabled={surveys.length === 0} onDownload={async format => {
+            const responsesBySurvey: Record<string, SurveyResponse[]> = {};
+            if (format === 'xlsx') {
+              for (const survey of surveys) {
+                const response = await apiFetch(`/api/surveys/${encodeURIComponent(survey.id)}/responses`);
+                if (!response.ok) throw new Error(`Responses for "${survey.title}" could not be loaded. Try again.`);
+                responsesBySurvey[survey.id] = await response.json();
+              }
+            }
+            await downloadTables(surveysTables(surveys, responsesBySurvey, window.location.origin), format, 'Surveys');
+          }} />
           <button
             onClick={openCreateModal}
             className="px-4 py-2.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"

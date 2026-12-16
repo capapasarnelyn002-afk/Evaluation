@@ -1,3 +1,5 @@
+import { DownloadMenu } from './DownloadMenu';
+import { activitiesTables, downloadTables } from '../../utils/exportData';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Activity, ActivityType, ActivityStatus, EvaluationSubmission, SurveyMode } from '../../types';
@@ -207,6 +209,7 @@ export const EvaluationActivityManager: React.FC = () => {
             <FileUp className="w-4 h-4" />
             <span>Import XLSX</span>
           </button>}
+          <DownloadMenu label="Download activities" disabled={activities.length === 0} onDownload={format => downloadTables(activitiesTables(activities, evaluations, forms, window.location.origin), format, 'Evaluation Activities')} />
           <button
             onClick={openCreateModal}
             className="px-4 py-2.5 rounded-lg text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 transition-opacity hover:opacity-90"
