@@ -1,3 +1,4 @@
+import type { QuestionLogic } from '../utils/formLogic';
 export type ActivityType = 'training' | 'livelihood' | 'seminar' | 'outreach' | 'community_service';
 
 export type UserRole = 'admin' | 'participant';
@@ -132,6 +133,8 @@ export interface FormQuestion {
   minSelections?: number;
   maxSelections?: number;
   weight?: number;
+  /** Show this question only when an earlier answer matches. See utils/formLogic.ts. */
+  showIf?: QuestionLogic;
 }
 
 export interface FormSection {

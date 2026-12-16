@@ -3,6 +3,7 @@
  * Pure functions, so they can be unit tested without a browser.
  */
 import type { EvaluationForm, FormQuestion } from '../types';
+import { visibleQuestionIds } from '../utils/formLogic';
 import { buildTemplate, type PaperItem, type PaperTemplate } from './template';
 import type { ItemReading } from './engine';
 
@@ -64,7 +65,9 @@ export interface ReviewFlag { key: string; reason: 'multiple' | 'uncertain' | 'l
 /** Items a person has to look at before the sheet may be confirmed. */
 export function reviewFlags(form: EvaluationForm, template: PaperTemplate, readings: Record<string, ItemReading>, sheet: SheetAnswers, pagesRead: number[]): ReviewFlag[] {
   const flags: ReviewFlag[] = [];
-  const required = new Map(questionsOf(form).map(question => [question.id, question.required]));
+  // A required question that the form's logic hides for this respondent may stay blank on the paper.
+  const shown = visibleQuestionIds(form.sections, buildApiAnswers(form, template, sheet));
+  const required = new Map(questionsOf(form).map(question => [question.id, question.required && shown.has(question.id)]));
   for (let page = 1; page <= template.pages; page++) {
     if (!pagesRead.includes(page)) flags.push({ key: `__page_${page}`, reason: 'unreadable_page' });
   }
@@ -85,8 +88,9 @@ export const templateFor = (form: EvaluationForm) => buildTemplate(form);
 
 /** Required text questions that are still empty (they cannot be read automatically). */
 export function missingRequiredText(form: EvaluationForm, template: PaperTemplate, sheet: SheetAnswers): string[] {
+  const shown = visibleQuestionIds(form.sections, buildApiAnswers(form, template, sheet));
   return questionsOf(form)
-    .filter(question => question.required)
+    .filter(question => question.required && shown.has(question.id))
     .flatMap(question => template.items.filter(item => item.questionId === question.id && item.kind === 'text'))
     .filter(item => !(sheet.texts[item.key] || '').trim())
     .map(item => item.label);

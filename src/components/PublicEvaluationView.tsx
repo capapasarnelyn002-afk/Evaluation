@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { stripHiddenAnswers, visibleQuestionIds } from '../utils/formLogic';
 import { OfflineBanner, SavedOnDevicePanel } from './OfflineBanner';
 import { DraftNotice } from './DraftNotice';
 import { usePersistentDraft } from '../utils/usePersistentDraft';
@@ -395,9 +396,13 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   const sections = bundle?.form.sections ?? [];
   const lastStep = sections.length;
 
+  // Questions with a "show only if" rule appear only when the earlier answer matches.
+  const shown = visibleQuestionIds(sections, answers);
+  const shownIn = (index: number) => (sections[index]?.questions ?? []).filter(question => shown.has(question.id));
+
   const sectionErrors = (index: number) => {
     const found: Record<string, string> = {};
-    for (const question of sections[index]?.questions ?? []) {
+    for (const question of shownIn(index)) {
       const message = questionError(question, answers[question.id]);
       if (message) found[question.id] = message;
     }
@@ -421,7 +426,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
 
   const handleNext = () => {
     const found = sectionErrors(step);
-    const firstId = sections[step]?.questions.find(question => found[question.id])?.id;
+    const firstId = shownIn(step).find(question => found[question.id])?.id;
     if (firstId) {
       setFieldErrors(found);
       focusQuestion(firstId);
@@ -453,7 +458,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
     }
     for (let index = 0; index < sections.length; index++) {
       const found = sectionErrors(index);
-      const firstId = sections[index].questions.find(question => found[question.id])?.id;
+      const firstId = shownIn(index).find(question => found[question.id])?.id;
       if (firstId) {
         setFieldErrors(found);
         goToStep(index);
@@ -468,7 +473,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       const response = await publicApi(`/api/public/forms/${encodeURIComponent(bundle.form.id)}/submissions`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey.current },
-        body: JSON.stringify({ answers, comments, consentAccepted }),
+        body: JSON.stringify({ answers: stripHiddenAnswers(sections, answers), comments, consentAccepted }),
         signal: AbortSignal.timeout(25_000)
       });
       if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('The submission service returned an invalid response.');
@@ -485,7 +490,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           targetId: bundle.form.id,
           title: bundle.activity.title,
           path: `/api/public/forms/${encodeURIComponent(bundle.form.id)}/submissions`,
-          body: JSON.stringify({ answers, comments, consentAccepted })
+          body: JSON.stringify({ answers: stripHiddenAnswers(sections, answers), comments, consentAccepted })
         });
         if (saved) {
           draft.clear();
@@ -702,9 +707,10 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                   <h2 className="text-lg font-bold text-[var(--brand-accent)]">{sections[step].title || `Section ${step + 1}`}</h2>
                   {sections[step].description && <p className="mt-1 text-sm text-slate-600">{sections[step].description}</p>}
                 </div>
-                {sections[step].questions.map((question, questionIndex) => (
+                {shownIn(step).map((question, questionIndex) => (
                   <QuestionField key={question.id} question={question} number={questionIndex + 1} value={answers[question.id]} error={fieldErrors[question.id]} onChange={value => updateAnswer(question.id, value)} />
                 ))}
+                {shownIn(step).length === 0 && <p className="text-sm text-slate-600">No questions in this section apply to your answers. Press Next to continue.</p>}
               </section>
             ) : (
               <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -714,7 +720,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                 </div>
                 <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
                   {sections.map((section, index) => {
-                    const questions = section.questions.filter(question => !isInfoQuestion(question));
+                    const questions = section.questions.filter(question => !isInfoQuestion(question) && shown.has(question.id));
                     const answered = questions.filter(question => !emptyAnswer(answers[question.id])).length;
                     return (
                       <li key={section.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">

@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
+import { stripHiddenAnswers, validateFormLogic, visibleQuestionIds } from './src/utils/formLogic.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
 import { createLoginThrottle } from './src/utils/loginThrottle.js';
 import { THEME_SCHEMA_VERSION, migrateLegacyTheme as migrateLegacyThemeColors } from './src/utils/legacyTheme.js';
@@ -1381,9 +1382,12 @@ export function validatePublicAnswers(form: PublicValidationForm, answers: unkno
   const questionIds = new Set(questions.map((question: any) => question.id));
   if (Object.keys(values).some(id => !questionIds.has(id))) return 'The submission contains answers for unknown questions.';
 
+  // A question hidden by its show-only-if rule is not required and any answer sent for it is ignored.
+  const shown = visibleQuestionIds(form.sections || [], values);
   for (const question of questions) {
     const answer = values[question.id];
     if (['instructions', 'section_title'].includes(question.type)) continue;
+    if (!shown.has(question.id)) continue;
     if (question.required && isEmptyAnswer(answer)) return `A response is required for "${question.label}".`;
     if (isEmptyAnswer(answer)) continue;
 
@@ -1578,7 +1582,7 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
   if (validationError) return res.status(400).json({ error: validationError });
   if (req.body?.consentAccepted !== true) return res.status(400).json({ error: 'Please confirm the privacy notice before submitting.' });
 
-  const answers = req.body.answers as Record<string, unknown>;
+  const answers = stripHiddenAnswers(bundle.form.sections || [], req.body.answers as Record<string, unknown>);
   const commentsInput = typeof req.body?.comments === 'string' ? req.body.comments : '';
   if (commentsInput.length > 5000) return res.status(400).json({ error: 'Comments must be 5,000 characters or fewer.' });
   const commentsText = commentsInput.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
@@ -1659,7 +1663,7 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
     const validationError = validatePublicAnswers(form, req.body?.answers);
     if (validationError) return res.status(400).json({ error: validationError });
     if (req.body?.consentOnPaper !== true) return res.status(400).json({ error: 'The respondent\'s consent tick on the paper must be confirmed.' });
-    const answers = req.body.answers as Record<string, unknown>;
+    const answers = stripHiddenAnswers(form.sections || [], req.body.answers as Record<string, unknown>);
     const commentsInput = typeof req.body?.comments === 'string' ? req.body.comments : '';
     if (commentsInput.length > 5000) return res.status(400).json({ error: 'Comments must be 5,000 characters or fewer.' });
     const commentsText = commentsInput.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
@@ -1890,6 +1894,8 @@ const validateFormDefinition = (form: any): string | null => {
     }
   }
   if (questionCount > 300) return 'A form cannot contain more than 300 questions.';
+  const logicError = validateFormLogic(form.sections);
+  if (logicError) return logicError;
   if (form.status === 'published' && questionCount === 0) return 'Add at least one question before publishing a form.';
   return null;
 };

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { LOGIC_OPERATORS, QuestionLogic, describeLogic, dropBrokenLogic, isLogicBroken, validateFormLogic } from '../../utils/formLogic';
 import { EvaluationForm, FormSection, FormQuestion, QuestionType } from '../../types';
 import { RemoveItemDialog } from './RemoveItemDialog';
 import { EvaluationPrintDocument, startEvaluationPrint } from '../EvaluationPrintDocument';
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react';
 
 export const EvaluationFormBuilder: React.FC = () => {
-  const { forms, activities, evaluations, createForm, updateForm, deleteForm, duplicateForm, theme, systemSettings, role, isLoading, addToast } = useApp();
+  const { forms, activities, evaluations, createForm, updateForm, updateActivity, deleteForm, duplicateForm, theme, systemSettings, role, isLoading, addToast } = useApp();
 
   const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || '');
   const [editingForm, setEditingForm] = useState<EvaluationForm | null>(null);
@@ -61,6 +62,7 @@ export const EvaluationFormBuilder: React.FC = () => {
   const [qDescription, setQDescription] = useState('');
   const [qType, setQType] = useState<QuestionType>('rating_scale');
   const [qRequired, setQRequired] = useState(true);
+  const [qLogic, setQLogic] = useState<QuestionLogic | null>(null);
   const [qOptionsText, setQOptionsText] = useState('Option 1\nOption 2\nOption 3');
   const [qCriteriaText, setQCriteriaText] = useState('Criterion 1\nCriterion 2');
   const [qScaleLabelsText, setQScaleLabelsText] = useState('Strongly Disagree\nDisagree\nNeutral\nAgree\nStrongly Agree');
@@ -135,7 +137,15 @@ export const EvaluationFormBuilder: React.FC = () => {
 
   const handleSaveForm = async (publish = false) => {
     if (!editingForm || isSavingForm) return;
-    const formToSave = publish ? { ...editingForm, status: 'published' as const } : editingForm;
+    const baseForm = publish ? { ...editingForm, status: 'published' as const } : editingForm;
+    // Rules that point at a deleted or moved question are removed so the saved form always works.
+    const formToSave = { ...baseForm, sections: dropBrokenLogic(baseForm.sections) };
+    const logicProblem = validateFormLogic(formToSave.sections);
+    if (logicProblem) {
+      setFormSaveError(logicProblem);
+      setSaveStatus('failed');
+      return;
+    }
     if (!formToSave.title.trim()) {
       setFormSaveError('Enter a form title before saving.');
       setSaveStatus('failed');
@@ -150,6 +160,31 @@ export const EvaluationFormBuilder: React.FC = () => {
       setFormSaveError('Assign this form to an extension activity before publishing it.');
       setSaveStatus('failed');
       return;
+    }
+
+    if (formToSave.status === 'published') {
+      // A form can only be published for an activity that is active or upcoming.
+      const linked = activities.find(activity => activity.id === formToSave.activityId) || activities.find(activity => activity.assignedFormId === formToSave.id);
+      if (linked && !['active', 'upcoming'].includes(linked.status)) {
+        if (linked.status === 'draft') {
+          if (!window.confirm(`The activity "${linked.title}" is still a draft, so its form cannot be published yet.\n\nMake the activity Active now and publish the form?`)) {
+            setFormSaveError(`Not published. The activity "${linked.title}" is still a draft. Make it Active in Evaluation Activities, or choose another activity.`);
+            setSaveStatus('failed');
+            return;
+          }
+          try {
+            await updateActivity(linked.id, { status: 'active' });
+          } catch (cause) {
+            setFormSaveError(cause instanceof Error ? `The activity could not be made Active: ${cause.message}` : 'The activity could not be made Active.');
+            setSaveStatus('failed');
+            return;
+          }
+        } else {
+          setFormSaveError(`The activity "${linked.title}" is ${linked.status}. Choose an Active or Upcoming activity for this form before publishing.`);
+          setSaveStatus('failed');
+          return;
+        }
+      }
     }
 
     setIsSavingForm(true);
@@ -177,12 +212,13 @@ export const EvaluationFormBuilder: React.FC = () => {
     const timer = window.setTimeout(() => {
       void (async () => {
         const formBeingSaved = editingForm;
+        const draftToSave = { ...formBeingSaved, sections: dropBrokenLogic(formBeingSaved.sections) };
         setSaveStatus('saving');
         setIsSavingForm(true);
         try {
           const savedForm = isCreatingNewForm
-            ? await createForm({ ...formBeingSaved, id: undefined })
-            : await updateForm(formBeingSaved.id, formBeingSaved);
+            ? await createForm({ ...draftToSave, id: undefined })
+            : await updateForm(draftToSave.id, draftToSave);
           setActiveFormId(savedForm.id);
           setIsCreatingNewForm(false);
           if (editingFormRef.current === formBeingSaved) {
@@ -248,6 +284,7 @@ export const EvaluationFormBuilder: React.FC = () => {
     setQDescription('');
     setQType('rating_scale');
     setQRequired(true);
+    setQLogic(null);
     setQOptionsText('Option 1\nOption 2\nOption 3');
     setQCriteriaText('Criterion 1\nCriterion 2');
     setQScaleLabelsText('Strongly Disagree\nDisagree\nNeutral\nAgree\nStrongly Agree');
@@ -269,6 +306,7 @@ export const EvaluationFormBuilder: React.FC = () => {
     setQDescription(q.description || '');
     setQType(q.type);
     setQRequired(q.required);
+    setQLogic(q.showIf || null);
     setQOptionsText((q.options || []).join('\n'));
     setQCriteriaText((q.criteria || []).join('\n'));
     setQScaleLabelsText((q.scaleLabels || []).join('\n'));
@@ -308,7 +346,8 @@ export const EvaluationFormBuilder: React.FC = () => {
       scaleMax: ['rating_scale', 'star_rating', 'likert_scale', 'rubric_table'].includes(qType) ? qScaleMax : undefined,
       scaleMinLabel: ['rating_scale', 'likert_scale'].includes(qType) ? qScaleMinLabel : undefined,
       scaleMaxLabel: ['rating_scale', 'likert_scale'].includes(qType) ? qScaleMaxLabel : undefined,
-      weight: qWeight
+      weight: qWeight,
+      showIf: qLogic && qLogic.questionId ? qLogic : undefined
     };
 
     const updatedSections = editingForm.sections.map(sec => {
@@ -561,7 +600,7 @@ export const EvaluationFormBuilder: React.FC = () => {
                     <label className="text-xs font-semibold text-slate-600">Associated activity
                       <select value={editingForm.activityId || ''} onChange={event => { setEditingForm({ ...editingForm, activityId: event.target.value }); setHasUnsavedChanges(true); setSaveStatus('saving'); }} className="mt-1 w-full rounded border border-slate-300 bg-white p-2 font-normal">
                         <option value="">Not assigned to one activity</option>
-                        {activities.map(activity => <option key={activity.id} value={activity.id}>{activity.title}</option>)}
+                        {activities.map(activity => <option key={activity.id} value={activity.id}>{activity.title} ({activity.status})</option>)}
                       </select>
                     </label>
                   </div>
@@ -781,6 +820,11 @@ export const EvaluationFormBuilder: React.FC = () => {
                               {q.type.replace('_', ' ')}
                             </span>
                           </div>
+                          {q.showIf && (() => {
+                            const sourceQuestion = editingForm?.sections.flatMap(item => item.questions).find(item => item.id === q.showIf!.questionId);
+                            const broken = !!editingForm && isLogicBroken(editingForm.sections, q.id);
+                            return <p className={`text-xs font-semibold ${broken ? 'text-rose-700' : 'text-indigo-700'}`}>{broken ? 'Logic needs attention: the question it depends on was removed or moved below this one. It will be removed when you save.' : describeLogic(q.showIf!, sourceQuestion?.label || 'an earlier question')}</p>;
+                          })()}
                           {q.criterionName && <p className="text-xs font-semibold text-blue-900">Criterion: {q.criterionName}</p>}
                           {q.description && (
                             <p className="text-xs text-slate-500">{q.description}</p>
@@ -1003,6 +1047,64 @@ export const EvaluationFormBuilder: React.FC = () => {
                   </div>
                 </div>
               )}
+
+              {(() => {
+                const sources: FormQuestion[] = [];
+                if (editingForm) {
+                  outer: for (const sec of editingForm.sections) {
+                    for (const item of sec.questions) {
+                      if (editingQuestion && item.id === editingQuestion.id) break outer;
+                      if (!['instructions', 'section_title'].includes(item.type)) sources.push(item);
+                    }
+                    if (!editingQuestion && sec.id === targetSectionId) break;
+                  }
+                }
+                const source = sources.find(item => item.id === qLogic?.questionId);
+                const choiceTypes = ['single_choice', 'dropdown', 'multiple_choice', 'yes_no'];
+                const scaleTypes = ['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'];
+                const operators = !source ? [] : choiceTypes.includes(source.type) ? ['equals', 'not_equals', 'answered'] : scaleTypes.includes(source.type) ? ['at_least', 'at_most', 'equals', 'answered'] : ['answered'];
+                const operatorText: Record<string, string> = { equals: 'is', not_equals: 'is not', at_least: 'is at least', at_most: 'is at most', answered: 'has been answered' };
+                const valueChoices = !source ? [] : source.type === 'yes_no' ? ['Yes', 'No'] : choiceTypes.includes(source.type) ? (source.options || []) : scaleTypes.includes(source.type) ? Array.from({ length: (source.scaleMax ?? 5) - (source.scaleMin ?? 1) + 1 }, (_, index) => String((source.scaleMin ?? 1) + index)) : [];
+                const pickSource = (id: string) => {
+                  if (!id) { setQLogic(null); return; }
+                  const next = sources.find(item => item.id === id);
+                  const first = !next ? 'answered' : choiceTypes.includes(next.type) ? 'equals' : scaleTypes.includes(next.type) ? 'at_least' : 'answered';
+                  const firstValue = next?.type === 'yes_no' ? 'No' : choiceTypes.includes(next?.type || '') ? (next?.options || [])[0] : scaleTypes.includes(next?.type || '') ? String(next?.scaleMin ?? 1) : undefined;
+                  setQLogic({ questionId: id, operator: first as QuestionLogic['operator'], value: first === 'answered' ? undefined : firstValue });
+                };
+                return (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+                    <p className="font-semibold text-slate-800">Logic (optional)</p>
+                    <p className="text-slate-600">Show this question only when an earlier answer matches. Leave it as "Always show" to show it to everyone.</p>
+                    {sources.length === 0 ? (
+                      <p className="text-slate-500">Add a question before this one to use logic.</p>
+                    ) : (
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <label className="block font-semibold text-slate-700">Show only if
+                          <select value={qLogic?.questionId || ''} onChange={event => pickSource(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal">
+                            <option value="">Always show</option>
+                            {sources.map(item => <option key={item.id} value={item.id}>{item.label.length > 60 ? `${item.label.slice(0, 57)}...` : item.label}</option>)}
+                          </select>
+                        </label>
+                        {qLogic && source && (
+                          <label className="block font-semibold text-slate-700">Condition
+                            <select value={qLogic.operator} onChange={event => { const operator = event.target.value as QuestionLogic['operator']; setQLogic({ ...qLogic, operator, value: operator === 'answered' ? undefined : (qLogic.value ?? valueChoices[0]) }); }} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal">
+                              {LOGIC_OPERATORS.filter(operator => operators.includes(operator)).map(operator => <option key={operator} value={operator}>{operatorText[operator]}</option>)}
+                            </select>
+                          </label>
+                        )}
+                        {qLogic && source && qLogic.operator !== 'answered' && (
+                          <label className="block font-semibold text-slate-700">Answer
+                            <select value={String(qLogic.value ?? '')} onChange={event => setQLogic({ ...qLogic, value: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 font-normal">
+                              {valueChoices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
                   <div className="flex items-center gap-2 pt-2">
                 <input
