@@ -97,3 +97,33 @@ export function reportToHtml(report: AIExecutiveReport, institution: string): st
     + `<p><i>${esc(report.policyNotice)}</i></p>`;
   return documentHtml(report.reportTitle, [`${institution}`, `Date generated: ${report.generatedDate}`], body);
 }
+
+/** The chosen program and the last generated report stay on this device, so they are still there after a refresh or a restart. */
+const REPORT_STATE_KEY = 'slsu_ext_report_state_v1';
+export interface SavedReportState {
+  program: string;
+  report: AIExecutiveReport | null;
+  source: 'ai' | 'data';
+  programName: string;
+}
+export const loadReportState = (): SavedReportState => {
+  const empty: SavedReportState = { program: 'all', report: null, source: 'data', programName: '' };
+  try {
+    const raw = JSON.parse(localStorage.getItem(REPORT_STATE_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return empty;
+    const report = raw.report && typeof raw.report === 'object' && Array.isArray(raw.report.keyPerformanceIndicators) ? raw.report : null;
+    return {
+      program: typeof raw.program === 'string' && raw.program ? raw.program : 'all',
+      report,
+      source: raw.source === 'ai' ? 'ai' : 'data',
+      programName: typeof raw.programName === 'string' ? raw.programName : ''
+    };
+  } catch { return empty; }
+};
+export const saveReportState = (state: SavedReportState) => {
+  try { localStorage.setItem(REPORT_STATE_KEY, JSON.stringify(state)); } catch { /* storage may be full or blocked */ }
+};
+/** Called when the user signs out or the session ends, because the report contains participant comments. */
+export const clearReportState = () => {
+  try { localStorage.removeItem(REPORT_STATE_KEY); } catch { /* ignore */ }
+};

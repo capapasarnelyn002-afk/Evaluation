@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { clearReportState } from '../utils/reportBuilder';
 import { 
   Activity, 
   EvaluationSubmission, 
@@ -253,7 +254,7 @@ async function getApiError(response: Response, fallback: string): Promise<string
 }
 
 class TemporaryAuthError extends Error {}
-const clearStoredSession = () => { localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY); clearRefreshToken(); };
+const clearStoredSession = () => { localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY); clearRefreshToken(); clearReportState(); };
 
 const KNOWN_VIEWS = ['overview', 'activities', 'form_builder', 'surveys', 'scanner', 'reports', 'submissions', 'users', 'audit', 'settings', 'appearance', 'login_page', 'account'];
 const isKnownView = (view: string) => KNOWN_VIEWS.includes(view);

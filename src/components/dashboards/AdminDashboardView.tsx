@@ -27,7 +27,7 @@ import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { EvaluationActivityManager } from '../admin/EvaluationActivityManager';
 import { EvaluationFormBuilder } from '../admin/EvaluationFormBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
-import { buildLocalReport, reportToHtml } from '../../utils/reportBuilder';
+import { buildLocalReport, reportToHtml, loadReportState, saveReportState } from '../../utils/reportBuilder';
 import { downloadQuestionnaire } from '../../utils/exportData';
 const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
@@ -64,7 +64,8 @@ export const AdminDashboardView: React.FC = () => {
   const [unmaskedIds, setUnmaskedIds] = useState<Record<string, boolean>>({});
 
   // Submissions filters
-  const [selectedActivityFilter, setSelectedActivityFilter] = useState<string>('all');
+  const [savedReport] = useState(loadReportState);
+  const [selectedActivityFilter, setSelectedActivityFilter] = useState<string>(savedReport.program);
   const [selectedSentimentFilter, setSelectedSentimentFilter] = useState<string>('all');
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
@@ -90,9 +91,9 @@ export const AdminDashboardView: React.FC = () => {
 
   // AI Executive Report State
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
-  const [aiReport, setAiReport] = useState<AIExecutiveReport | null>(null);
-  const [reportSource, setReportSource] = useState<'ai' | 'data'>('data');
-  const [reportProgram, setReportProgram] = useState('');
+  const [aiReport, setAiReport] = useState<AIExecutiveReport | null>(savedReport.report);
+  const [reportSource, setReportSource] = useState<'ai' | 'data'>(savedReport.source);
+  const [reportProgram, setReportProgram] = useState(savedReport.programName);
   
   // AI Quick Query State
   const [quickQuestion, setQuickQuestion] = useState('');
@@ -108,8 +109,11 @@ export const AdminDashboardView: React.FC = () => {
     .map(activity => ({ id: activity.id, title: activity.title, count: evaluations.filter(evaluation => evaluation.activityId === activity.id).length }))
     .filter(option => option.count > 0);
   useEffect(() => {
-    if (selectedActivityFilter !== 'all' && !programOptions.some(option => option.id === selectedActivityFilter)) setSelectedActivityFilter('all');
+    if (evaluations.length > 0 && selectedActivityFilter !== 'all' && !programOptions.some(option => option.id === selectedActivityFilter)) setSelectedActivityFilter('all');
   }, [selectedActivityFilter, programOptions.map(option => option.id).join('|')]);
+  useEffect(() => {
+    saveReportState({ program: selectedActivityFilter, report: aiReport, source: reportSource, programName: reportProgram });
+  }, [selectedActivityFilter, aiReport, reportSource, reportProgram]);
   const reportDimensions = [
     { label: 'Overall Satisfaction', key: 'satisfaction', match: 'satisfied' },
     { label: 'Attainment of Objectives', key: 'objectives', match: 'objectives' },
@@ -298,7 +302,7 @@ export const AdminDashboardView: React.FC = () => {
     }
   };
 
-  if ((currentView === 'reports' || currentView === 'analytics' || currentView === 'ai_reports') && reportEvaluations.length === 0) {
+  if ((currentView === 'reports' || currentView === 'analytics' || currentView === 'ai_reports') && evaluations.length === 0) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
         <FileSpreadsheet className="mx-auto h-10 w-10 text-slate-400" aria-hidden="true" />
