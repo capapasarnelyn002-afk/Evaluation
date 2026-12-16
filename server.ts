@@ -2576,7 +2576,7 @@ app.post('/api/theme', async (req, res) => {
     'primaryColor', 'secondaryColor', 'accentColor', 'pageBgColor', 'cardBgColor',
     'sidebarBgColor', 'sidebarTextColor', 'sidebarLogoColor', 'sidebarLogoBg',
     'sidebarLogoTextColor', 'sidebarActiveItemBg', 'sidebarActiveItemText',
-    'sidebarBorderColor', 'headerBackgroundColor', 'headerBgColor', 'headerTextColor',
+    'sidebarBorderColor', 'noticeBgColor', 'noticeTextColor', 'noticeBorderColor', 'choiceSelectedBgColor', 'choiceSelectedTextColor', 'headerBackgroundColor', 'headerBgColor', 'headerTextColor',
     'headerBorderColor', 'footerBackgroundColor', 'footerTextColor', 'footerBorderColor',
     'buttonPrimaryBg', 'buttonPrimaryText', 'linkTextColor', 'fontColorTitle',
     'fontColorHeading', 'fontColorBody', 'fontColorMuted', 'fontColorLabel',

@@ -184,7 +184,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
         <DatabaseStatusIndicator showHint />
       ))}
       {settings.showPublicFormsLink && (
-        <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--sidebar-border,#D9E4F0)] bg-white px-4 text-sm font-semibold text-[var(--brand-accent,#003366)] hover:bg-[var(--sidebar-active-bg,#EAF3FC)]">
+        <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--sidebar-border,#D9E4F0)] bg-white px-4 text-sm font-semibold text-[var(--brand-accent,#003366)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Public evaluation forms
         </a>
       )}

@@ -317,6 +317,12 @@ export interface WebsiteTheme {
   sidebarActiveItemBg?: string;
   sidebarActiveItemText?: string;
   sidebarBorderColor?: string;
+  /** Notice boxes (form instructions) and selected answer options on public forms. See utils/publicFormColors.ts. */
+  noticeBgColor?: string;
+  noticeTextColor?: string;
+  noticeBorderColor?: string;
+  choiceSelectedBgColor?: string;
+  choiceSelectedTextColor?: string;
   headerEnabled?: boolean;
   headerBackgroundColor?: string;
   headerBgColor: string;

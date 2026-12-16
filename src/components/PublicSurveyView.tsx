@@ -293,7 +293,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
               {(question.options || []).map(option => {
                 const selected = value === option;
                 return (
-                  <label key={option} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--brand-primary)] ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
+                  <label key={option} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--brand-primary)] ${selected ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
                     <input type="radio" className="sr-only" name={question.id} checked={selected} onChange={() => setAnswer(question.id, option)} />
                     <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]' : 'border-slate-400'}`}>{selected && <span className="h-2 w-2 rounded-full bg-white" />}</span>
                     <span className="min-w-0 break-words">{option}</span>
@@ -310,7 +310,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
                 const list = Array.isArray(value) ? (value as string[]) : [];
                 const selected = list.includes(option);
                 return (
-                  <label key={option} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--brand-primary)] ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
+                  <label key={option} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-base has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--brand-primary)] ${selected ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
                     <input type="checkbox" className="sr-only" checked={selected} onChange={() => setAnswer(question.id, selected ? list.filter(item => item !== option) : [...list, option])} />
                     <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white' : 'border-slate-400'}`}>{selected && <Check className="h-3.5 w-3.5" />}</span>
                     <span className="min-w-0 break-words">{option}</span>
@@ -346,7 +346,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
         <p role={problem?.retry ? 'alert' : 'status'} className="mx-auto mt-2 max-w-md text-sm text-slate-600">{problem?.message}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {problem?.retry && <button type="button" onClick={() => setReloadKey(current => current + 1)} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Try again</button>}
-          <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">See open evaluations and surveys</a>
+          <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">See open evaluations and surveys</a>
         </div>
       </section>
     );
@@ -413,7 +413,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
                 {survey.targetAudience && <div><dt className="inline font-semibold">For: </dt><dd className="inline">{survey.targetAudience}</dd></div>}
                 {survey.endDate && <div><dt className="inline font-semibold">Open until: </dt><dd className="inline">{formatDate(survey.endDate)}</dd></div>}
               </dl>
-              {survey.instructions && <p className="mt-4 rounded-lg bg-[var(--sidebar-active-bg)] px-3 py-2.5 text-sm text-slate-800">{survey.instructions}</p>}
+              {survey.instructions && <p className="mt-4 rounded-lg border border-[var(--notice-border,#BFD7EE)] bg-[var(--notice-bg,#EAF3FC)] px-3 py-2.5 text-sm text-[var(--notice-text,#1E293B)]">{survey.instructions}</p>}
               <p className="mt-4 flex items-start gap-2 text-sm text-slate-700">
                 {survey.isAnonymous ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" /> : <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />}
                 {survey.isAnonymous ? 'This survey is anonymous. Your name is not collected.' : 'This survey is not anonymous. Your name is saved with your answers.'}

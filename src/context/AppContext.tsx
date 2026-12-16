@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { clearReportState } from '../utils/reportBuilder';
+import { resolvePublicFormColors } from '../utils/publicFormColors';
 import { 
   Activity, 
   EvaluationSubmission, 
@@ -409,6 +410,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     root.style.setProperty('--sidebar-active-bg', t.sidebarActiveItemBg || t.primaryColor);
     root.style.setProperty('--sidebar-active-text', t.sidebarActiveItemText || '#ffffff');
     root.style.setProperty('--sidebar-border', t.sidebarBorderColor || '#D9E4F0');
+    const publicColors = resolvePublicFormColors(t);
+    root.style.setProperty('--notice-bg', publicColors.noticeBg);
+    root.style.setProperty('--notice-text', publicColors.noticeText);
+    root.style.setProperty('--notice-border', publicColors.noticeBorder);
+    root.style.setProperty('--choice-selected-bg', publicColors.selectedBg);
+    root.style.setProperty('--choice-selected-text', publicColors.selectedText);
     root.style.setProperty('--bg-header', t.headerBackgroundColor || t.headerBgColor || '#FFFFFF');
     root.style.setProperty('--text-header', t.headerTextColor || '#ffffff');
     root.style.setProperty('--header-bg', t.headerBackgroundColor || t.headerBgColor || '#FFFFFF');

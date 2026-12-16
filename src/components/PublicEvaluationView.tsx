@@ -147,7 +147,7 @@ const RatingChoices: React.FC<{
         const label = labels?.[index] || String(score);
         const selected = String(value ?? '') === String(score);
         return (
-          <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)] text-[var(--brand-accent)]' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+          <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
             <input className="sr-only" type="radio" name={name} value={score} required={question.required} checked={selected} onChange={() => onChange(score)} />
             <span className="inline-flex items-center gap-1.5 font-semibold">{selected && <Check className="h-4 w-4" aria-hidden="true" />}{label}</span>
           </label>
@@ -168,7 +168,7 @@ const QuestionField: React.FC<{
   const rows = question.criteria || [];
   const name = `question-${question.id}`;
   if (question.type === 'instructions' || question.type === 'section_title') {
-    return <p className="rounded-lg bg-[var(--sidebar-active-bg)] p-3 text-sm text-slate-700">{question.description || question.label}</p>;
+    return <p className="rounded-lg border border-[var(--notice-border,#BFD7EE)] bg-[var(--notice-bg,#EAF3FC)] p-3 text-sm text-[var(--notice-text,#1E293B)]">{question.description || question.label}</p>;
   }
 
   const choiceOptions = question.type === 'yes_no' ? ['Yes', 'No'] : options;
@@ -186,7 +186,7 @@ const QuestionField: React.FC<{
       {['single_choice', 'yes_no'].includes(question.type) && (
         <div className="grid gap-2 sm:grid-cols-2">
           {choiceOptions.map(option => (
-            <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${value === option ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-slate-200'}`}>
+            <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${value === option ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-200'}`}>
               <input type="radio" name={name} value={option} required={question.required} checked={value === option} onChange={() => onChange(option)} />
               <span className="flex-1">{option}</span>
               {value === option && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
@@ -207,7 +207,7 @@ const QuestionField: React.FC<{
           {options.map(option => {
             const selected = Array.isArray(value) && value.includes(option);
             return (
-              <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${selected ? 'border-[var(--brand-primary)] bg-[var(--sidebar-active-bg)]' : 'border-slate-200'}`}>
+              <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${selected ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-200'}`}>
                 <input type="checkbox" checked={selected} onChange={event => onChange(event.target.checked ? [...(Array.isArray(value) ? value : []), option] : (Array.isArray(value) ? value.filter(item => item !== option) : []))} />
                 <span className="flex-1">{option}</span>
                 {selected && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
@@ -670,7 +670,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">Your evaluation for {bundle.activity.title} has been saved. Your responses help improve SLSU extension services.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={goBack} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Return to evaluation</button>
-              <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Other active evaluations</a>
+              <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">Other active evaluations</a>
             </div>
           </section>
         ) : bundle ? (
@@ -696,7 +696,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                 <div className="mt-6 border-t border-slate-200 pt-5">
                   <h2 className="text-lg font-bold text-[var(--brand-accent)]">{bundle.form.title}</h2>
                   <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{bundle.form.description}</p>
-                  {bundle.form.instructions && <p className="mt-3 rounded-lg bg-[var(--sidebar-active-bg)] p-3 text-sm text-slate-700">{bundle.form.instructions}</p>}
+                  {bundle.form.instructions && <p className="mt-3 rounded-lg border border-[var(--notice-border,#BFD7EE)] bg-[var(--notice-bg,#EAF3FC)] p-3 text-sm text-[var(--notice-text,#1E293B)]">{bundle.form.instructions}</p>}
                 </div>
               </section>
             )}
@@ -728,7 +728,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                           <p className="truncate font-semibold text-slate-800">{section.title || `Section ${index + 1}`}</p>
                           <p className="text-slate-600">{answered} of {questions.length} answered</p>
                         </div>
-                        <button type="button" onClick={() => goToStep(index)} className="min-h-10 shrink-0 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]">Edit</button>
+                        <button type="button" onClick={() => goToStep(index)} className="min-h-10 shrink-0 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">Edit</button>
                       </li>
                     );
                   })}
@@ -747,7 +747,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
 
             <div className="flex items-center justify-between gap-3">
               {step > 0
-                ? <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]"><ArrowLeft className="h-4 w-4" />Back</button>
+                ? <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]"><ArrowLeft className="h-4 w-4" />Back</button>
                 : <span />}
               {step < lastStep ? (
                 <button type="submit" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-bold text-white hover:bg-[var(--brand-accent)]">

@@ -68,7 +68,7 @@ function Choice<T extends string>({ legend, name, value, options, onChange, disa
           <label
             key={option.value}
             className={`relative flex min-h-10 cursor-pointer items-center rounded-lg border px-3.5 text-sm font-semibold transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--brand-primary,#0056A6)] ${
-              value === option.value ? 'border-[var(--brand-primary,#0056A6)] bg-[var(--sidebar-active-bg,#EAF3FC)] text-[var(--brand-accent,#003366)]' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              value === option.value ? 'border-[var(--brand-primary,#0056A6)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--brand-accent,#003366)]' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
             } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
           >
             <input type="radio" className="sr-only" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { PublicFormColorSettings } from './PublicFormColorSettings';
 import { DEFAULT_THEME, useApp } from '../../context/AppContext';
 import { WebsiteTheme, TypographySettings, LogoHistoryItem, ManagedContentBlock } from '../../types';
 import { UniversityLogo } from '../UniversityLogo';
@@ -3126,6 +3127,7 @@ export const WebsiteAppearanceManager: React.FC = () => {
       {/* TAB 3: BRAND COLORS & SURFACES */}
       {activeTab === 'colors' && (
         <div className="space-y-6">
+          <PublicFormColorSettings theme={formTheme} onChange={(field, val) => updateField(field, val)} />
           {/* Preset Palettes */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">

@@ -41,7 +41,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             </button>
             <a
               href="/evaluate"
-              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--sidebar-border)] px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--sidebar-active-bg)]"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--sidebar-border)] px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]"
             >
               Public evaluation forms
             </a>
