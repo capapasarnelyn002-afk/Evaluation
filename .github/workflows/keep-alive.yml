@@ -1,0 +1,34 @@
+name: Keep alive
+
+# Calls the live /api/health endpoint every 6 hours. The endpoint queries Supabase,
+# so the free-plan project is not paused for inactivity, and a failure is emailed
+# to the repository owner by GitHub.
+#
+# One-time setup: Settings > Secrets and variables > Actions > Variables >
+# New repository variable APP_URL = https://<your-vercel-domain>   (no trailing slash)
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the live system
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::warning::Set the repository variable APP_URL (for example https://your-project.vercel.app) so this check can run."
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            code=$(curl -s -o health.json -w '%{http_code}' --max-time 30 "${APP_URL%/}/api/health" || echo 000)
+            echo "Attempt $attempt: HTTP $code"; cat health.json 2>/dev/null; echo
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::Live system is not healthy (last HTTP $code). Check Supabase (paused?) and the Vercel environment variables."
+          exit 1
