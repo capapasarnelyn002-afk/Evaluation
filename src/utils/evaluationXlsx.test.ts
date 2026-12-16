@@ -101,3 +101,12 @@ test('converts numeric rubric matrix rows into rating scales and rejects empty s
   ]);
   assert.ok(empty.errors.some(error => error.includes('non-empty worksheets')));
 });
+test('a workbook with one question table ignores an instructions sheet instead of failing', () => {
+  const draft = buildWorkbookEvaluationDraft({
+    'Evaluation Questions': [['Section', 'Question', 'Type', 'Options', 'Required'], ['Content', 'The topics were relevant.', 'rating_scale', '', 'yes']],
+    'How to import': [['How to import this file'], ['1. Sign in as administrator.'], ['2. Choose this file. The questions appear for review.']]
+  }, 'file');
+  assert.deepEqual(draft.errors, []);
+  assert.equal(draft.sections.reduce((total, section) => total + section.questions.length, 0), 1);
+  assert.ok(draft.warnings.some(message => message.includes('How to import')));
+});

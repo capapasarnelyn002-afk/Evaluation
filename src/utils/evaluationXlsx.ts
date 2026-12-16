@@ -319,11 +319,16 @@ export const buildWorkbookEvaluationDraft = (worksheets: Record<string, unknown[
   const drafts: ImportedEvaluationDraft[] = [];
   const unmappedSheets: string[] = [];
 
+  const hasQuestionTable = (rows: unknown[][]) => (rows[detectHeaderRow(rows)] || []).some(value => inferColumnRole(String(value ?? '')) === 'question');
+  const anyQuestionTable = Object.values(worksheets).some(rows => rows.some(row => row.some(value => String(value ?? '').trim())) && hasQuestionTable(rows));
+  const ignoredSheets: string[] = [];
   Object.entries(worksheets).forEach(([sheetName, rows], sheetIndex) => {
     if (!rows.some(row => row.some(value => String(value ?? '').trim()))) return;
     const headerRow = detectHeaderRow(rows);
     const mapping = (rows[headerRow] || []).map(value => inferColumnRole(String(value ?? '')));
     const hasQuestionColumn = mapping.includes('question');
+    // When one worksheet is a proper question table, notes or instruction sheets in the same file are not guessed at.
+    if (anyQuestionTable && !hasQuestionColumn) { ignoredSheets.push(sheetName); return; }
     const draft = hasQuestionColumn
       ? buildEvaluationDraft(rows, headerRow, mapping, fileTitle, sheetName)
       : buildLayoutEvaluationDraft(rows, fileTitle, sheetName);
@@ -343,6 +348,7 @@ export const buildWorkbookEvaluationDraft = (worksheets: Record<string, unknown[
     }));
   });
 
+  if (ignoredSheets.length) warnings.push(`Ignored worksheets without a question table: ${ignoredSheets.join(', ')}.`);
   if (unmappedSheets.length) warnings.push(`These non-empty worksheets could not be mapped automatically: ${unmappedSheets.join(', ')}. Review them individually or confirm they do not contain form content.`);
   if (!sections.length && !unmappedSheets.length) errors.push('The workbook contains no non-empty worksheets.');
   if (!sections.length && unmappedSheets.length) errors.push('No worksheet had recognizable question columns. Choose a worksheet and map its columns manually.');
