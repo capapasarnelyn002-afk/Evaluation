@@ -83,11 +83,14 @@ const saveBlob = (blob: Blob, filename: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
 };
 
-/** Excel keeps every table as a sheet; CSV can hold only one, so it gets the first table. */
-export async function downloadTables(tables: Table[], format: 'xlsx' | 'csv', baseName: string): Promise<void> {
+/** Excel keeps every table as a sheet; CSV can hold only one, so it gets the table at `csvSheet`. */
+export const fileSafe = (name: string) => name.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Download';
+
+export async function downloadTables(tables: Table[], format: 'xlsx' | 'csv', baseName: string, csvSheet = 0): Promise<void> {
   const stamp = fileStamp();
+  baseName = fileSafe(baseName);
   if (format === 'csv') {
-    saveBlob(new Blob([toCsv(tables[0])], { type: 'text/csv;charset=utf-8' }), `${baseName} ${stamp}.csv`);
+    saveBlob(new Blob([toCsv(tables[Math.min(csvSheet, tables.length - 1)])], { type: 'text/csv;charset=utf-8' }), `${baseName} ${stamp}.csv`);
     return;
   }
   const ExcelJS = (await import('exceljs')).default;

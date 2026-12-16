@@ -209,7 +209,6 @@ export const EvaluationActivityManager: React.FC = () => {
             <FileUp className="w-4 h-4" />
             <span>Import XLSX</span>
           </button>}
-          <DownloadMenu label="Download activities" disabled={activities.length === 0} onDownload={format => downloadTables(activitiesTables(activities, evaluations, forms, window.location.origin), format, 'Evaluation Activities')} />
           <button
             onClick={openCreateModal}
             className="px-4 py-2.5 rounded-lg text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0 transition-opacity hover:opacity-90"
@@ -392,6 +391,10 @@ export const EvaluationActivityManager: React.FC = () => {
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
+                  <DownloadMenu compact title={`Download activity ${act.title}`} csvLabel="CSV, evaluations only" onDownload={async format => {
+                    const tables = activitiesTables([act], evaluations.filter(entry => entry.activityId === act.id), forms, window.location.origin);
+                    await downloadTables(tables, format, `Activity ${act.title}`, 1);
+                  }} />
                   <button
                     onClick={() => setRemoveActivity(act)}
                     className="p-1.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
