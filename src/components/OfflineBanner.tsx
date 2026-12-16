@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, CloudOff, LoaderCircle, RefreshCw, TriangleAlert, WifiOff, X } from 'lucide-react';
 import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
-import { pendingCount } from '../utils/offlineQueue';
+import { MAX_QUEUED_SUBMISSIONS, pendingCount } from '../utils/offlineQueue';
 import { isStoredOffline } from '../utils/registerServiceWorker';
 
 const bar = 'mb-4 flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-sm';
@@ -53,6 +53,13 @@ export const OfflineBanner: React.FC<{ readyPaths?: string[] }> = ({ readyPaths 
         <div role="status" className={`${bar} border-emerald-200 bg-emerald-50 text-emerald-900`}>
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
           <p className="min-w-0 flex-1"><span className="font-semibold">{sentCount === 1 ? 'Your saved response was sent.' : `${sentCount} saved responses were sent.`}</span> Thank you!</p>
+        </div>
+      )}
+
+      {pending >= Math.floor(MAX_QUEUED_SUBMISSIONS * 0.8) && (
+        <div role="alert" className={`${bar} border-amber-300 bg-amber-50 text-amber-900`}>
+          <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1"><span className="font-semibold">This device is almost full ({pending} of {MAX_QUEUED_SUBMISSIONS} saved responses).</span> Connect to the internet soon so they can be sent. Do not clear this browser&apos;s data.</p>
         </div>
       )}
 

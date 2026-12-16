@@ -7,6 +7,7 @@ import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
+import { createLoginThrottle } from './src/utils/loginThrottle.js';
 import { THEME_SCHEMA_VERSION, migrateLegacyTheme as migrateLegacyThemeColors } from './src/utils/legacyTheme.js';
 import {
   SURVEY_ID_PATTERN, SURVEY_MESSAGES, readRespondent, surveyAvailability, toPublicSurvey, toPublicSurveyListing, todayInManila
@@ -19,6 +20,7 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 app.use(express.json({ limit: '10mb' }));
 app.set('trust proxy', 1);
+const loginThrottle = createLoginThrottle();
 
 const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL)?.replace(/\/+$/, '');
 const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_SECRET;
@@ -905,6 +907,12 @@ app.post('/api/auth/login', async (req, res) => {
   if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
   }
+  const loginIp = req.ip || 'unknown';
+  const waitSeconds = loginThrottle.retryAfterSeconds(loginIp, email);
+  if (waitSeconds > 0) {
+    res.setHeader('Retry-After', String(waitSeconds));
+    return res.status(429).json({ error: `Too many failed sign-in attempts. Please try again in ${Math.ceil(waitSeconds / 60)} minute(s).` });
+  }
   if (!supabaseUrl || !supabasePublishableKey) {
     return res.status(503).json({ error: 'Supabase authentication is not configured on the server.' });
   }
@@ -925,6 +933,7 @@ app.post('/api/auth/login', async (req, res) => {
         console.error(`Supabase sign-in service returned HTTP ${authResponse.status}.`);
         return res.status(502).json({ error: 'The authentication service is unavailable. Check the Supabase server configuration.' });
       }
+      loginThrottle.recordFailure(loginIp, email);
       return res.status(401).json({ error: 'Could not sign in. Please check your credentials and try again.' });
     }
 
@@ -935,6 +944,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (user.role !== 'admin') return res.status(403).json({ error: 'Only administrator accounts can access the system dashboard.' });
     if (!authData.access_token) throw new Error('Supabase authentication response did not include an access token.');
 
+    loginThrottle.recordSuccess(loginIp, email);
     const lastLogin = new Date().toISOString();
     await supabaseStateRequest(`users?id=eq.${encodeURIComponent(user.id)}`, {
       method: 'PATCH',

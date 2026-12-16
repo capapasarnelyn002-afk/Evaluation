@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
-    "test": "tsx --test src/utils/evaluationXlsx.test.ts src/utils/publicEvaluation.test.ts src/utils/publicEvaluationApi.test.ts src/utils/systemTestingSurvey.test.ts src/utils/surveyPersistence.test.ts src/utils/loginPage.test.ts src/utils/legacyTheme.test.ts src/utils/publicSurvey.test.ts src/utils/publicSurveyApi.test.ts src/utils/surveyDelete.test.ts src/utils/offlineQueue.test.ts",
+    "test": "tsx --test src/utils/evaluationXlsx.test.ts src/utils/publicEvaluation.test.ts src/utils/publicEvaluationApi.test.ts src/utils/systemTestingSurvey.test.ts src/utils/surveyPersistence.test.ts src/utils/loginPage.test.ts src/utils/legacyTheme.test.ts src/utils/publicSurvey.test.ts src/utils/publicSurveyApi.test.ts src/utils/surveyDelete.test.ts src/utils/offlineQueue.test.ts src/utils/loginThrottle.test.ts",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
