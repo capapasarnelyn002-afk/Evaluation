@@ -262,6 +262,15 @@ const viewFromLocation = (): string => {
   const name = decodeURIComponent(window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || '');
   return isKnownView(name) ? name : 'overview';
 };
+const TRAIL_KEY = 'slsu_ext_view_trail_v1';
+/** The pages visited before this one are remembered on the device, so Back still works after a reload or a restart. */
+const loadTrail = (): string[] => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TRAIL_KEY) || '[]');
+    return Array.isArray(saved) ? saved.filter((view): view is string => typeof view === 'string' && isKnownView(view)).slice(-20) : [];
+  } catch { return []; }
+};
+const saveTrail = (trail: string[]) => { try { localStorage.setItem(TRAIL_KEY, JSON.stringify(trail.slice(-20))); } catch { /* storage unavailable */ } };
 const historyIndex = (): number => (typeof window.history.state?.slsuIdx === 'number' ? window.history.state.slsuIdx : 0);
 const viewToUrl = (view: string) => `${window.location.pathname}${window.location.search}#/${view}`;
 
@@ -299,12 +308,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Navigation layout state
   const [currentView, setCurrentViewState] = useState<string>(() => viewFromLocation());
   const currentViewRef = React.useRef(currentView);
-  const viewHistory = React.useRef<string[]>([]);
+  const viewHistory = React.useRef<string[]>(loadTrail());
+  const [trailLength, setTrailLength] = useState<number>(() => viewHistory.current.length);
+  const syncTrail = () => { saveTrail(viewHistory.current); setTrailLength(viewHistory.current.length); };
   // Position of this page in the browser history of the visit; it survives a refresh, unlike memory.
   const [historyPosition, setHistoryPosition] = useState<number>(() => historyIndex());
   const setCurrentView = (view: string) => {
     if (currentViewRef.current !== view) {
       viewHistory.current.push(currentViewRef.current);
+      viewHistory.current = viewHistory.current.slice(-20);
+      syncTrail();
       // The page is kept in the address (#/activities), so a refresh stays on the same page.
       const position = historyIndex() + 1;
       window.history.pushState({ slsuView: view, slsuIdx: position }, '', viewToUrl(view));
@@ -313,13 +326,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     currentViewRef.current = view;
     setCurrentViewState(view);
   };
-  const canGoBack = historyPosition > 0 || currentView !== 'overview';
+  const canGoBack = historyPosition > 0 || trailLength > 0 || currentView !== 'overview';
   const goBack = () => {
     // Earlier page in this visit (also after a refresh): go to exactly that page.
     if (historyIndex() > 0) {
       window.history.back();
       return;
     }
+    // After a reload or restart the browser history is gone, but the pages visited before are remembered on the device.
+    const previous = viewHistory.current.pop();
+    if (previous && previous !== currentViewRef.current) {
+      syncTrail();
+      window.history.replaceState({ slsuView: previous, slsuIdx: 0 }, '', viewToUrl(previous));
+      currentViewRef.current = previous;
+      setCurrentViewState(previous);
+      setHistoryPosition(0);
+      return;
+    }
+    syncTrail();
     // Nothing earlier (for example the page was opened from a link): go to the dashboard and keep the address in step.
     window.history.replaceState({ slsuView: 'overview', slsuIdx: 0 }, '', viewToUrl('overview'));
     currentViewRef.current = 'overview';
@@ -449,11 +473,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentViewRef.current = previousView;
         setCurrentViewState(previousView);
         viewHistory.current.pop();
+        syncTrail();
       } else {
         const fromAddress = viewFromLocation();
         currentViewRef.current = fromAddress;
         setCurrentViewState(fromAddress);
         viewHistory.current = [];
+        syncTrail();
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -593,6 +619,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditLogs([]);
     setSystemMetrics(null);
     viewHistory.current = [];
+    syncTrail();
     currentViewRef.current = 'overview';
     setCurrentViewState('overview');
     window.history.replaceState({ slsuView: 'overview', slsuIdx: 0 }, '', viewToUrl('overview'));
@@ -1255,6 +1282,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ]);
       const [actRes, evalRes, formsRes, surveysRes] = commonResults;
       const [metricsRes, usersRes, logsRes] = adminResults;
+
+      // The server rejected the sign-in even after it was renewed: the session is over. Go to the sign-in page
+      // (the current page stays in the address, so signing in again returns here) instead of showing empty data.
+      if ([actRes, evalRes, formsRes, surveysRes].some(result => result.status === 'fulfilled' && result.value.status === 401)) {
+        clearStoredSession();
+        setIsAuthenticated(false);
+        addToast({ type: 'info', title: 'Sign In Required', description: 'Your session has expired. Sign in again to continue where you left off.' });
+        return;
+      }
 
       if (actRes.status === 'fulfilled' && actRes.value.ok) {
         setActivities(await actRes.value.json());
