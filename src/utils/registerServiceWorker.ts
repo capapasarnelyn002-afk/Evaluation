@@ -22,6 +22,8 @@ export const warmOfflineCache = async (): Promise<void> => {
   try {
     const registration = await navigator.serviceWorker.ready;
     registration.active?.postMessage({ type: 'CACHE_URLS', urls: warmableUrls() });
+    // Also keep every other open form and survey, so no page has to be opened first.
+    if (navigator.onLine) registration.active?.postMessage({ type: 'WARM_PUBLIC' });
   } catch { /* offline support is optional */ }
 };
 
@@ -34,6 +36,8 @@ export const registerServiceWorker = (): void => {
       console.warn('Offline support could not be enabled.', error);
     });
   };
+  // Whenever the internet comes back, refresh the saved copies in the background.
+  window.addEventListener('online', () => { void warmOfflineCache(); });
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start, { once: true });
 };

@@ -66,6 +66,31 @@ self.addEventListener('message', (event) => {
   })());
 });
 
+/* Keeps EVERY open form and survey on the device, so nothing has to be opened first: the page asks for this
+ * each time it starts and whenever the internet comes back. Quietly does nothing when offline. */
+const MAX_WARM_ITEMS = 40;
+async function warmPublicData() {
+  const cache = await caches.open(DATA_CACHE);
+  const keep = async (path) => {
+    const response = await fetch(path, { cache: 'no-store' });
+    if (!response.ok) { if (response.status === 404 || response.status === 410) await cache.delete(path); return null; }
+    await cache.put(path, response.clone());
+    return response.json();
+  };
+  const [forms, surveys] = await Promise.all([
+    keep('/api/public/forms').catch(() => null),
+    keep('/api/public/surveys').catch(() => null)
+  ]);
+  const jobs = [];
+  for (const item of (Array.isArray(forms) ? forms : []).slice(0, MAX_WARM_ITEMS)) if (item && item.id) jobs.push('/api/public/forms/' + encodeURIComponent(item.id));
+  for (const item of (Array.isArray(surveys) ? surveys : []).slice(0, MAX_WARM_ITEMS)) if (item && item.id) jobs.push('/api/public/surveys/' + encodeURIComponent(item.id));
+  await Promise.all(jobs.map((path) => keep(path).catch(() => null)));
+}
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'WARM_PUBLIC') event.waitUntil(warmPublicData().catch(() => undefined));
+});
+
 const isHtml = (response) => (response.headers.get('Content-Type') || '').includes('text/html');
 
 async function networkFirst(request, cacheName, cacheKey, shouldStore) {
