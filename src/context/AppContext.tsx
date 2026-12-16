@@ -262,6 +262,7 @@ const viewFromLocation = (): string => {
   const name = decodeURIComponent(window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || '');
   return isKnownView(name) ? name : 'overview';
 };
+const historyIndex = (): number => (typeof window.history.state?.slsuIdx === 'number' ? window.history.state.slsuIdx : 0);
 const viewToUrl = (view: string) => `${window.location.pathname}${window.location.search}#/${view}`;
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -299,25 +300,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentView, setCurrentViewState] = useState<string>(() => viewFromLocation());
   const currentViewRef = React.useRef(currentView);
   const viewHistory = React.useRef<string[]>([]);
+  // Position of this page in the browser history of the visit; it survives a refresh, unlike memory.
+  const [historyPosition, setHistoryPosition] = useState<number>(() => historyIndex());
   const setCurrentView = (view: string) => {
     if (currentViewRef.current !== view) {
       viewHistory.current.push(currentViewRef.current);
       // The page is kept in the address (#/activities), so a refresh stays on the same page.
-      window.history.pushState({ slsuView: view }, '', viewToUrl(view));
+      const position = historyIndex() + 1;
+      window.history.pushState({ slsuView: view, slsuIdx: position }, '', viewToUrl(view));
+      setHistoryPosition(position);
     }
     currentViewRef.current = view;
     setCurrentViewState(view);
   };
-  const canGoBack = viewHistory.current.length > 0 || currentView !== 'overview';
+  const canGoBack = historyPosition > 0 || currentView !== 'overview';
   const goBack = () => {
-    if (viewHistory.current.length > 0) {
+    // Earlier page in this visit (also after a refresh): go to exactly that page.
+    if (historyIndex() > 0) {
       window.history.back();
       return;
     }
-    // No earlier page in this visit (for example after a refresh): go to the dashboard and keep the address in step.
-    window.history.replaceState({ slsuView: 'overview' }, '', viewToUrl('overview'));
+    // Nothing earlier (for example the page was opened from a link): go to the dashboard and keep the address in step.
+    window.history.replaceState({ slsuView: 'overview', slsuIdx: 0 }, '', viewToUrl('overview'));
     currentViewRef.current = 'overview';
     setCurrentViewState('overview');
+    setHistoryPosition(0);
   };
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -433,9 +440,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!window.history.state?.slsuView) {
-      window.history.replaceState({ ...(window.history.state || {}), slsuView: currentViewRef.current }, '', viewToUrl(currentViewRef.current));
+      window.history.replaceState({ ...(window.history.state || {}), slsuView: currentViewRef.current, slsuIdx: historyIndex() }, '', viewToUrl(currentViewRef.current));
     }
     const handlePopState = (event: PopStateEvent) => {
+      setHistoryPosition(typeof event.state?.slsuIdx === 'number' ? event.state.slsuIdx : 0);
       const previousView = event.state?.slsuView;
       if (typeof previousView === 'string' && isKnownView(previousView)) {
         currentViewRef.current = previousView;
@@ -587,7 +595,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     viewHistory.current = [];
     currentViewRef.current = 'overview';
     setCurrentViewState('overview');
-    window.history.replaceState({ slsuView: 'overview' }, '', viewToUrl('overview'));
+    window.history.replaceState({ slsuView: 'overview', slsuIdx: 0 }, '', viewToUrl('overview'));
+    setHistoryPosition(0);
     addToast({ type: 'info', title: 'Signed Out', description: 'Your session has ended.' });
   };
 
