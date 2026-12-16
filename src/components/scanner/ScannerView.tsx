@@ -16,6 +16,7 @@ const STATUS_STYLE: Record<ScanStatus, string> = {
   SYNCED: 'bg-emerald-600 text-white', FAILED: 'bg-red-100 text-red-800'
 };
 const id = () => crypto.randomUUID();
+const evaluationLink = (formId: string) => `${window.location.origin}/evaluate/${encodeURIComponent(formId)}`;
 
 export const ScannerView: React.FC = () => {
   const { forms, evaluations } = useApp();
@@ -88,6 +89,8 @@ export const ScannerView: React.FC = () => {
         }
       }
     } finally { setBusy(false); setProgress(''); }
+    const linked = Array.from(new Set(sheetsRef.current.filter(entry => entry.formId).map(entry => entry.formId as string))).slice(-3);
+    if (linked.length) setMessage(`Imported. Evaluation link${linked.length > 1 ? 's' : ''}: ${linked.map(formId => `${forms.find(entry => entry.id === formId)?.title || formId} → ${evaluationLink(formId)}`).join('  |  ')}`);
   };
 
   const mutate = (sheetId: string, change: (sheet: ScanSheet) => ScanSheet) => {
@@ -266,6 +269,12 @@ export const ScannerView: React.FC = () => {
                 <span className="block text-xs text-slate-500">{form ? form.title : 'Form not recognised'} · confidence {Math.round(sheetConfidence(sheet) * 100)}% · {new Date(sheet.createdAt).toLocaleString()}</span>
                 {sheet.error && <span className="block text-xs text-red-700 mt-0.5">{sheet.error}</span>}
               </button>
+              {sheet.formId && (
+                <span className="flex items-center gap-1.5 text-xs">
+                  <a href={evaluationLink(sheet.formId)} target="_blank" rel="noreferrer" className="text-blue-700 underline">Evaluation link</a>
+                  <button onClick={() => { void navigator.clipboard?.writeText(evaluationLink(sheet.formId!)).then(() => setMessage('Evaluation link copied.')).catch(() => setMessage(evaluationLink(sheet.formId!))); }} className="px-2 py-0.5 border rounded bg-white">Copy</button>
+                </span>
+              )}
               <span className={`text-xs px-2 py-1 rounded-full ${STATUS_STYLE[sheet.status]}`}>{STATUS_LABEL[sheet.status]}</span>
               <button onClick={() => void deleteSheet(sheet)} className="p-1.5 text-slate-500 hover:text-red-700" aria-label="Remove scan"><Trash2 className="w-4 h-4" /></button>
             </div>
