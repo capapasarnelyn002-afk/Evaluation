@@ -274,7 +274,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status: 'inactive'
   });
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+  // A saved sign-in is being checked on start-up: show a loading screen, never the login page, until it is known.
+  const [isAuthLoading, setIsAuthLoading] = useState(() => {
+    try { return Boolean(localStorage.getItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY) || sessionStorage.getItem('slsu_google_oauth_pending')); } catch { return false; }
+  });
   const [isConfigurationLoading, setIsConfigurationLoading] = useState(false);
   const [configurationError, setConfigurationError] = useState('');
   const configurationLoaded = React.useRef(Boolean(cachedConfiguration));

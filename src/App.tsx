@@ -78,6 +78,7 @@ const MainLayout: React.FC = () => {
   const { 
     role, 
     isAuthenticated,
+    isAuthLoading,
     sidebarCollapsed,
     lastSubmittedEvaluation, 
     setLastSubmittedEvaluation, 
@@ -86,6 +87,15 @@ const MainLayout: React.FC = () => {
     dismissToast,
     theme
   } = useApp();
+
+  if (!isAuthenticated && isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-[#F5F8FC] flex flex-col items-center justify-center gap-3 text-slate-600" role="status" aria-live="polite">
+        <LoaderCircle className="h-8 w-8 animate-spin" aria-hidden="true" />
+        <p className="text-sm font-medium">Restoring your session…</p>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
