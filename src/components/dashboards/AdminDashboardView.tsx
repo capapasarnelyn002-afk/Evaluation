@@ -89,7 +89,6 @@ export const AdminDashboardView: React.FC = () => {
   // AI Executive Report State
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [aiReport, setAiReport] = useState<AIExecutiveReport | null>(null);
-  const [reportFocus, setReportFocus] = useState('Comprehensive Quality & Outcomes Audit');
   
   // AI Quick Query State
   const [quickQuestion, setQuickQuestion] = useState('');
@@ -241,7 +240,6 @@ export const AdminDashboardView: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           activityId: selectedActivityFilter === 'all' ? undefined : selectedActivityFilter,
-          focusAreas: reportFocus,
           timeFrame: 'Academic Year 2025-2026'
         })
       });
@@ -358,7 +356,7 @@ export const AdminDashboardView: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 text-xs">
+            <div className="grid grid-cols-1 gap-4 mt-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Filter Program Target:</label>
                 <select
@@ -373,20 +371,6 @@ export const AdminDashboardView: React.FC = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Focus Strategic Audit Area:</label>
-                <select
-                  value={reportFocus}
-                  onChange={(e) => setReportFocus(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg p-2 text-xs text-slate-900"
-                >
-                  <option value="Comprehensive Quality & Outcomes Audit">Comprehensive Quality & Outcomes Audit</option>
-                  <option value="Curriculum & Practical Hands-on Exercises">Curriculum & Practical Hands-on Exercises</option>
-                  <option value="Facilities, Equipment & Venue Readiness">Facilities, Equipment & Venue Readiness</option>
-                  <option value="Resource Speaker & Instruction Efficacy">Resource Speaker & Instruction Efficacy</option>
-                  <option value="Community Livelihood Impact & Adoption">Community Livelihood Impact & Adoption</option>
-                </select>
-              </div>
             </div>
           </div>
 
