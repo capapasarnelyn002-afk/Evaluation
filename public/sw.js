@@ -14,7 +14,7 @@ const SHELL_CACHE = 'slsu-shell-' + BUILD;
 const DATA_CACHE = 'slsu-data-' + BUILD;
 const SHELL_KEY = '/index.html';
 const NETWORK_TIMEOUT_MS = 4000;
-const PRECACHE = [SHELL_KEY, '/manifest.webmanifest', '/images/slsu-logo.png', '/images/slsu-mascots.png'];
+const PRECACHE = [SHELL_KEY, '/manifest.webmanifest', '/images/slsu-logo.png', '/images/slsu-mascots.png', '/templates/SLSU_Blank_Letterhead.docx'];
 
 const isSameOrigin = (url) => url.origin === self.location.origin;
 const isStaticAsset = (url) => url.pathname.startsWith('/assets/') || url.pathname.startsWith('/images/');

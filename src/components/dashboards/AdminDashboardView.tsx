@@ -263,11 +263,11 @@ export const AdminDashboardView: React.FC = () => {
 
       if (aiResult?.report) {
         setAiReport(aiResult.report); setReportSource('ai'); setReportProgram(program);
-        addToast({ type: 'success', title: 'Executive Report Generated', description: 'Written by the AI service from the recorded submissions. Use Download report (Word) to save it.' });
+        addToast({ type: 'success', title: 'Executive Report Generated', description: 'Written by the AI service from the recorded submissions. Use Download report (Word, SLSU letterhead) to save it.' });
       } else {
         const report = buildLocalReport(reportEvaluations, reportDimensions, program, systemSettings.institutionName, today);
         setAiReport(report); setReportSource('data'); setReportProgram(program);
-        addToast({ type: 'success', title: 'Executive Report Generated', description: 'Built from the recorded ratings and comments. Use Download report (Word) to save it.' });
+        addToast({ type: 'success', title: 'Executive Report Generated', description: 'Built from the recorded ratings and comments. Use Download report (Word, SLSU letterhead) to save it.' });
       }
       window.setTimeout(() => document.getElementById('executive-report')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (err) {
@@ -402,7 +402,7 @@ export const AdminDashboardView: React.FC = () => {
                     className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    <span>Download report (Word)</span>
+                    <span>Download report (Word, SLSU letterhead)</span>
                   </button>
                   <button
                     onClick={() => window.print()}

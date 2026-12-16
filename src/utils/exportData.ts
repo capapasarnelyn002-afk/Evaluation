@@ -148,7 +148,16 @@ export function surveyQuestionnaireHtml(survey: Survey): string {
   return documentHtml(survey.title, [survey.description, survey.instructions, survey.targetAudience ? `Audience: ${survey.targetAudience}` : ''], body);
 }
 
-/** Saves the questionnaire as a .doc file that Word (and LibreOffice) open and edit. */
-export function downloadQuestionnaire(html: string, baseName: string): void {
-  saveBlob(new Blob(['﻿', html], { type: 'application/msword' }), `${fileSafe(baseName)} ${fileStamp()}.doc`);
+/**
+ * Saves a Word document on the official SLSU letterhead (.docx).
+ * If the letterhead cannot be loaded (for example offline), a plain .doc is saved instead so the download never fails.
+ */
+export async function downloadQuestionnaire(html: string, baseName: string): Promise<void> {
+  try {
+    const { buildLetterheadDocx, fetchLetterhead } = await import('./wordLetterhead');
+    const blob = await buildLetterheadDocx(html, await fetchLetterhead());
+    saveBlob(blob, `${fileSafe(baseName)} ${fileStamp()}.docx`);
+  } catch {
+    saveBlob(new Blob(['\uFEFF', html], { type: 'application/msword' }), `${fileSafe(baseName)} ${fileStamp()}.doc`);
+  }
 }
