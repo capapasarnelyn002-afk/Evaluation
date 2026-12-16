@@ -13,7 +13,7 @@ import {
   SystemMetrics
 } from '../types';
 import { ToastMessage } from '../components/ui/Toast';
-import { apiFetch } from '../utils/api';
+import { apiFetch, clearRefreshToken, storeRefreshToken } from '../utils/api';
 import { supabase } from '../utils/supabase';
 
 export interface SystemSettings {
@@ -252,6 +252,18 @@ async function getApiError(response: Response, fallback: string): Promise<string
   return typeof body?.error === 'string' ? body.error : fallback;
 }
 
+class TemporaryAuthError extends Error {}
+const clearStoredSession = () => { localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY); clearRefreshToken(); };
+
+const KNOWN_VIEWS = ['overview', 'activities', 'form_builder', 'surveys', 'reports', 'submissions', 'users', 'audit', 'settings', 'appearance', 'login_page', 'account'];
+const isKnownView = (view: string) => KNOWN_VIEWS.includes(view);
+/** The page the address points to, for example /#/activities. Unknown or empty addresses mean the dashboard. */
+const viewFromLocation = (): string => {
+  const name = decodeURIComponent(window.location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || '');
+  return isKnownView(name) ? name : 'overview';
+};
+const viewToUrl = (view: string) => `${window.location.pathname}${window.location.search}#/${view}`;
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const cachedConfiguration = React.useMemo(readCachedConfiguration, []);
   const [currentUser, setCurrentUser] = useState<UserAccount>({
@@ -281,13 +293,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   isAuthenticatedRef.current = isAuthenticated;
 
   // Navigation layout state
-  const [currentView, setCurrentViewState] = useState<string>('overview');
-  const currentViewRef = React.useRef('overview');
+  const [currentView, setCurrentViewState] = useState<string>(() => viewFromLocation());
+  const currentViewRef = React.useRef(currentView);
   const viewHistory = React.useRef<string[]>([]);
   const setCurrentView = (view: string) => {
     if (currentViewRef.current !== view) {
       viewHistory.current.push(currentViewRef.current);
-      window.history.pushState({ slsuView: view }, '', window.location.href);
+      // The page is kept in the address (#/activities), so a refresh stays on the same page.
+      window.history.pushState({ slsuView: view }, '', viewToUrl(view));
     }
     currentViewRef.current = view;
     setCurrentViewState(view);
@@ -415,17 +428,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!window.history.state?.slsuView) {
-      window.history.replaceState({ ...(window.history.state || {}), slsuView: 'overview' }, '', window.location.href);
+      window.history.replaceState({ ...(window.history.state || {}), slsuView: currentViewRef.current }, '', viewToUrl(currentViewRef.current));
     }
     const handlePopState = (event: PopStateEvent) => {
       const previousView = event.state?.slsuView;
-      if (typeof previousView === 'string') {
+      if (typeof previousView === 'string' && isKnownView(previousView)) {
         currentViewRef.current = previousView;
         setCurrentViewState(previousView);
         viewHistory.current.pop();
       } else {
-        currentViewRef.current = 'overview';
-        setCurrentViewState('overview');
+        const fromAddress = viewFromLocation();
+        currentViewRef.current = fromAddress;
+        setCurrentViewState(fromAddress);
         viewHistory.current = [];
       }
     };
@@ -464,8 +478,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (attemptId !== authAttempt.current) return false;
         setCurrentUser(data.user);
         localStorage.setItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY, data.token);
+        if (data.refreshToken) storeRefreshToken(data.refreshToken);
         setIsAuthenticated(true);
-        setCurrentView('overview');
+        if (!isKnownView(currentViewRef.current)) setCurrentView('overview');
         addToast({
           type: 'success',
           title: 'Sign In Successful',
@@ -502,7 +517,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return message;
     }
 
-    localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+    clearStoredSession();
     sessionStorage.setItem('slsu_google_oauth_pending', 'true');
     try {
       const { error } = await supabase.auth.signInWithOAuth({
@@ -527,7 +542,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = async () => {
     authAttempt.current += 1;
     const token = localStorage.getItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
-    localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+    clearStoredSession();
     sessionStorage.removeItem('slsu_google_oauth_pending');
     setCurrentUser({ id: '', name: '', email: '', role: 'participant', status: 'inactive' });
     setIsAuthenticated(false);
@@ -554,7 +569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         addToast({ type: 'error', title: 'Sign Out Failed', description: 'Could not contact the authentication service.' });
       }
     }
-    localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+    clearStoredSession();
     setCurrentUser({ id: '', name: '', email: '', role: 'participant', status: 'inactive' });
     setIsAuthenticated(false);
     setUsers([]);
@@ -567,6 +582,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     viewHistory.current = [];
     currentViewRef.current = 'overview';
     setCurrentViewState('overview');
+    window.history.replaceState({ slsuView: 'overview' }, '', viewToUrl('overview'));
     addToast({ type: 'info', title: 'Signed Out', description: 'Your session has ended.' });
   };
 
@@ -1274,6 +1290,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
         .then(async res => {
           if (attemptId !== authAttempt.current) return;
+          if (res.status >= 500 || res.status === 429) throw new TemporaryAuthError('The server is busy. Your session is kept; reload the page to try again.');
           if (!res.ok) throw new Error('Stored sign-in session is no longer valid.');
           const data = await res.json();
           if (attemptId !== authAttempt.current) return;
@@ -1282,7 +1299,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })
         .catch((error: unknown) => {
           if (attemptId !== authAttempt.current) return;
-          localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+          // A slow network or a busy server must not sign the user out: only a rejected session does.
+          if (error instanceof TemporaryAuthError || (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError' || error instanceof TypeError))) {
+            addToast({ type: 'info', title: 'Connection Problem', description: 'Could not reach the server. Your sign-in is kept; reload the page to try again.' });
+            return;
+          }
+          clearStoredSession();
           if (error instanceof Error) {
             addToast({ type: 'info', title: 'Sign In Required', description: error.message });
           }
@@ -1301,7 +1323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (session?.access_token) {
         localStorage.setItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY, session.access_token);
       } else if (event === 'SIGNED_OUT') {
-        localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+        clearStoredSession();
       }
     });
     return () => subscription.unsubscribe();
@@ -1330,7 +1352,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const result = await response.json() as { user?: UserAccount; error?: string };
         if (attemptId !== authAttempt.current) return;
         if (!response.ok || !result.user) {
-          localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+          clearStoredSession();
           await authClient.auth.signOut();
           throw new Error(result.error || 'This Google account is not authorized for the application.');
         }
@@ -1342,7 +1364,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setLoginError('');
       } catch (error) {
         if (active && attemptId === authAttempt.current) {
-          localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY);
+          clearStoredSession();
           setLoginError(error instanceof Error ? error.message : 'Google sign-in failed. Please try again.');
         }
       } finally {
@@ -1370,14 +1392,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     if (!isAuthenticated || role !== 'admin') return;
+    // Live data: refresh every 10 seconds while the tab is open, and right away when the tab is shown again,
+    // focused, or the internet returns. A refresh that is still running is never started twice.
+    let running = false;
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') void refreshAllData(true);
+      if (running || document.visibilityState !== 'visible' || !navigator.onLine) return;
+      running = true;
+      void refreshAllData(true).finally(() => { running = false; });
     };
-    const timer = window.setInterval(refreshWhenVisible, 30_000);
+    const timer = window.setInterval(refreshWhenVisible, 10_000);
     window.addEventListener('focus', refreshWhenVisible);
+    window.addEventListener('online', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', refreshWhenVisible);
+      window.removeEventListener('online', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [isAuthenticated, role]);
 

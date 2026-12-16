@@ -244,7 +244,7 @@ app.use('/api', async (req, res, next) => {
     isPublicSubmission ||
     isPublicSurveyRead ||
     isPublicSurveySubmission ||
-    ['/public/config', '/auth/login', '/auth/me', '/auth/logout', '/database/status', '/health'].includes(req.path)
+    ['/public/config', '/auth/login', '/auth/refresh', '/auth/me', '/auth/logout', '/database/status', '/health'].includes(req.path)
   ) return next();
 
   const accessToken = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -937,7 +937,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Could not sign in. Please check your credentials and try again.' });
     }
 
-    const authData = await authResponse.json() as { access_token?: string; user?: { id?: string } };
+    const authData = await authResponse.json() as { access_token?: string; refresh_token?: string; user?: { id?: string } };
     const user = users.find(account => account.id === authData.user?.id);
     if (!user) return res.status(403).json({ error: 'Your Supabase account does not have an application profile yet.' });
     if (user.status !== 'active') return res.status(403).json({ error: 'This account has been deactivated.' });
@@ -955,9 +955,39 @@ app.post('/api/auth/login', async (req, res) => {
       body: JSON.stringify({ lastLogin })
     });
     user.lastLogin = lastLogin;
-    return res.json({ token: authData.access_token, user });
+    return res.json({ token: authData.access_token, refreshToken: authData.refresh_token, user });
   } catch (error) {
     console.error('Supabase sign-in failed:', error);
+    return res.status(502).json({ error: 'The authentication service is unavailable.' });
+  }
+});
+
+app.post('/api/auth/refresh', async (req, res) => {
+  const { refreshToken } = req.body || {};
+  if (typeof refreshToken !== 'string' || !refreshToken || refreshToken.length > 2048) {
+    return res.status(400).json({ error: 'A refresh token is required.' });
+  }
+  if (!supabaseUrl || !supabasePublishableKey) {
+    return res.status(503).json({ error: 'Supabase authentication is not configured on the server.' });
+  }
+  try {
+    const authResponse = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { apikey: supabasePublishableKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken })
+    });
+    if (!authResponse.ok) {
+      if (authResponse.status >= 500 || authResponse.status === 429) return res.status(502).json({ error: 'The authentication service is unavailable.' });
+      return res.status(401).json({ error: 'Your sign-in session has expired. Please sign in again.' });
+    }
+    const data = await authResponse.json() as { access_token?: string; refresh_token?: string; user?: { id?: string } };
+    const user = users.find(account => account.id === data.user?.id);
+    if (!data.access_token || !user || user.status !== 'active' || user.role !== 'admin') {
+      return res.status(401).json({ error: 'Your sign-in session has expired. Please sign in again.' });
+    }
+    return res.json({ token: data.access_token, refreshToken: data.refresh_token });
+  } catch (error) {
+    console.error('Supabase token refresh failed:', error);
     return res.status(502).json({ error: 'The authentication service is unavailable.' });
   }
 });
