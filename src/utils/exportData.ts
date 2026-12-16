@@ -108,3 +108,47 @@ export async function downloadTables(tables: Table[], format: 'xlsx' | 'csv', ba
   const buffer = await workbook.xlsx.writeBuffer();
   saveBlob(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${baseName} ${stamp}.xlsx`);
 }
+
+// ---------- Questionnaire document (opens in Word) ----------
+const esc = (text: unknown) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const lines = (count: number) => Array.from({ length: count }, () => '<p class="line">&nbsp;</p>').join('');
+const BOX = '&#9744;'; // ☐
+const RADIO = '&#9675;'; // ○
+
+interface PaperQuestion { title: string; type: string; required?: boolean; options?: string[]; min?: number; max?: number; criteria?: string[]; description?: string }
+
+function questionHtml(question: PaperQuestion, number: number): string {
+  const head = `<p class="q"><b>${number}. ${esc(question.title)}${question.required ? ' *' : ''}</b>${question.description ? `<br><i>${esc(question.description)}</i>` : ''}</p>`;
+  const choices = (items: string[], mark: string) => items.map(item => `<p class="o">${mark} ${esc(item)}</p>`).join('');
+  const scale = () => { const min = question.min ?? 1, max = question.max ?? 5; return `<p class="o">${Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => `${RADIO} ${min + i}`).join('&nbsp;&nbsp;&nbsp;&nbsp;')}</p>`; };
+  switch (question.type) {
+    case 'section_title': return `<h2>${esc(question.title)}</h2>`;
+    case 'instructions': return `<p><i>${esc(question.title)}</i></p>`;
+    case 'single_choice': case 'dropdown': return head + choices(question.options || [], RADIO);
+    case 'yes_no': return head + choices(['Yes', 'No'], RADIO);
+    case 'multiple_choice': return head + choices(question.options || [], BOX);
+    case 'rating_scale': case 'star_rating': case 'likert_scale': case 'linear_scale': return head + scale();
+    case 'rubric_table': return head + `<table><tr><th></th>${Array.from({ length: Math.max(0, (question.max ?? 4) - (question.min ?? 1) + 1) }, (_, i) => `<th>${(question.min ?? 1) + i}</th>`).join('')}</tr>${(question.criteria || []).map(criterion => `<tr><td>${esc(criterion)}</td>${Array.from({ length: Math.max(0, (question.max ?? 4) - (question.min ?? 1) + 1) }, () => `<td>${RADIO}</td>`).join('')}</tr>`).join('')}</table>`;
+    case 'paragraph': case 'long_text': case 'text': return head + lines(4);
+    default: return head + lines(1);
+  }
+}
+
+const documentHtml = (title: string, intro: Array<string | undefined>, body: string) => `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt}h1{font-size:16pt;color:#0b2e5c}h2{font-size:13pt;color:#0b2e5c;margin-top:16pt}p{margin:2pt 0}.q{margin-top:9pt}.o{margin-left:18pt}.line{border-bottom:1px solid #777;height:16pt}table{border-collapse:collapse;margin-top:4pt}td,th{border:1px solid #777;padding:3pt 8pt;text-align:center}td:first-child{text-align:left}</style></head><body><h1>${esc(title)}</h1>${intro.filter((text): text is string => Boolean(text)).map(text => `<p>${esc(text)}</p>`).join('')}${body}</body></html>`;
+
+export function evaluationQuestionnaireHtml(form: EvaluationForm, activity?: Activity): string {
+  let n = 0;
+  const intro = [activity ? `Activity: ${activity.title}${activity.date ? ` (${activity.date})` : ''}${activity.venue ? `, ${activity.venue}` : ''}` : '', form.description, form.instructions];
+  const body = (form.sections || []).map(section => `<h2>${esc(section.title)}</h2>${(section.questions || []).map(question => questionHtml({ title: question.label, type: question.type, required: question.required, options: question.options, min: question.scaleMin, max: question.scaleMax, criteria: question.criteria }, ['section_title', 'instructions'].includes(question.type) ? n : ++n)).join('')}`).join('');
+  return documentHtml(form.title, intro, body);
+}
+
+export function surveyQuestionnaireHtml(survey: Survey): string {
+  const body = (survey.questions || []).map((question, index) => questionHtml({ title: question.title, type: question.type === 'rating_scale' ? 'rating_scale' : question.type, required: question.required, options: question.options, description: question.description }, index + 1)).join('');
+  return documentHtml(survey.title, [survey.description, survey.instructions, survey.targetAudience ? `Audience: ${survey.targetAudience}` : ''], body);
+}
+
+/** Saves the questionnaire as a .doc file that Word (and LibreOffice) open and edit. */
+export function downloadQuestionnaire(html: string, baseName: string): void {
+  saveBlob(new Blob(['﻿', html], { type: 'application/msword' }), `${fileSafe(baseName)} ${fileStamp()}.doc`);
+}

@@ -1,5 +1,5 @@
 import { DownloadMenu } from './DownloadMenu';
-import { activitiesTables, downloadTables } from '../../utils/exportData';
+import { activitiesTables, downloadQuestionnaire, downloadTables, evaluationQuestionnaireHtml } from '../../utils/exportData';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Activity, ActivityType, ActivityStatus, EvaluationSubmission, SurveyMode } from '../../types';
@@ -391,7 +391,7 @@ export const EvaluationActivityManager: React.FC = () => {
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
-                  <DownloadMenu compact title={`Download activity ${act.title}`} csvLabel="CSV, evaluations only" onDownload={async format => {
+                  <DownloadMenu compact bordered title={`Download activity ${act.title}`} csvLabel="CSV, evaluations only" extras={assignedForm ? [{ label: 'Questionnaire form (Word)', run: () => downloadQuestionnaire(evaluationQuestionnaireHtml(assignedForm, act), `Evaluation form ${assignedForm.title}`) }] : []} onDownload={async format => {
                     const tables = activitiesTables([act], evaluations.filter(entry => entry.activityId === act.id), forms, window.location.origin);
                     await downloadTables(tables, format, `Activity ${act.title}`, 1);
                   }} />

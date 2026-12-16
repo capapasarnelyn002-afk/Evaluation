@@ -42,3 +42,18 @@ test('survey export lists every survey and puts each survey\'s answers on its ow
   assert.ok(!/[\\/?*[\]:]/.test(tables[1].name));
   assert.deepEqual(tables[1].rows[0].slice(1), ['Anonymous', 'A; B', '=cmd']);
 });
+
+import { evaluationQuestionnaireHtml, surveyQuestionnaireHtml } from './exportData.ts';
+test('the questionnaire document lists every question with its choices and escapes markup', () => {
+  const form = { id: 'f', title: 'Seminar <Eval>', description: 'Please answer', sections: [{ id: 's', title: 'Part 1', questions: [
+    { id: 'a', label: 'Rate it', type: 'rating_scale', required: true, scaleMin: 1, scaleMax: 5 },
+    { id: 'b', label: 'Role', type: 'single_choice', required: false, options: ['Farmer', 'Student'] },
+    { id: 'c', label: 'Topics', type: 'multiple_choice', required: false, options: ['A', 'B'] },
+    { id: 'd', label: 'Comment', type: 'paragraph', required: false }] }] } as never;
+  const html = evaluationQuestionnaireHtml(form);
+  assert.ok(html.includes('Seminar &lt;Eval&gt;'));
+  assert.ok(html.includes('1. Rate it *') && html.includes('2. Role') && html.includes('4. Comment'));
+  assert.ok(html.includes('Farmer') && html.includes('&#9744; A'));
+  const survey = { id: 's', title: 'S', description: '', status: 'draft', isAnonymous: true, targetAudience: 'All', startDate: '', endDate: '', createdAt: '', questions: [{ id: 'q', title: 'Why?', type: 'text', required: true }] } as never;
+  assert.ok(surveyQuestionnaireHtml(survey).includes('1. Why? *'));
+});

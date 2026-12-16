@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { DownloadMenu } from './DownloadMenu';
-import { surveysTables, downloadTables } from '../../utils/exportData';
+import { surveysTables, downloadTables, downloadQuestionnaire, surveyQuestionnaireHtml } from '../../utils/exportData';
 import { RemoveSurveyDialog } from './RemoveSurveyDialog';
 import { SurveyShareLink } from './SurveyShareLink';
 import { useApp } from '../../context/AppContext';
@@ -427,7 +427,7 @@ export const AdminSurveyManager: React.FC = () => {
                   >
                     <Copy className="w-4 h-4" />
                   </button>
-                  <DownloadMenu compact title={`Download survey ${survey.title}`} csvLabel="CSV, responses only" onDownload={async format => {
+                  <DownloadMenu compact title={`Download survey ${survey.title}`} csvLabel="CSV, responses only" extras={[{ label: 'Survey questionnaire (Word)', run: () => downloadQuestionnaire(surveyQuestionnaireHtml(survey), `Survey form ${survey.title}`) }]} onDownload={async format => {
                     const responsesBySurvey: Record<string, SurveyResponse[]> = {};
                     {
                       const response = await apiFetch(`/api/surveys/${encodeURIComponent(survey.id)}/responses`);
