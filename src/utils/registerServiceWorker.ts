@@ -32,6 +32,8 @@ export const registerServiceWorker = (): void => {
   const secure = window.location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
   if (!secure) return;
   const start = () => {
+    // Ask the browser not to clear saved responses and answers when the phone is low on space.
+    void navigator.storage?.persist?.().catch(() => undefined);
     navigator.serviceWorker.register('/sw.js').then(() => warmOfflineCache()).catch(error => {
       console.warn('Offline support could not be enabled.', error);
     });

@@ -94,6 +94,21 @@ test('public API reads published forms and persists one response per submission 
     assert.equal(retry.status, 200);
     assert.equal((await retry.json() as { submissionId: string }).submissionId, firstResult.submissionId);
     assert.equal(savedEvaluations.length, 1);
+
+    // A response that waited on the device is recorded as an offline-synced one. The server's clock is the
+    // official receipt time and the device's own time is kept only as information.
+    const queued = await originalFetch(submissionUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': '6ba7b810-9dad-41d1-80b4-00c04fd430c8', 'X-Queued-At': '2026-01-02T03:04:05.000Z' },
+      body
+    });
+    assert.equal(queued.status, 201);
+    const row = savedEvaluations.at(-1) as unknown as { submissionSource: string; submittedAt: string; syncedAt: string; deviceInfo: string };
+    assert.equal(row.submissionSource, 'offline_synced');
+    assert.notEqual(row.submittedAt, '2026-01-02T03:04:05.000Z');
+    assert.equal(row.syncedAt, row.submittedAt);
+    assert.match(row.deviceInfo, /saved on the device at 2026-01-02T03:04:05.000Z/);
+    assert.equal(savedEvaluations.length, 2);
   } finally {
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     globalThis.fetch = originalFetch;

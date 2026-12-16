@@ -68,7 +68,7 @@ export const OfflineBanner: React.FC<{ readyPaths?: string[] }> = ({ readyPaths 
           {sending ? <LoaderCircle className="mt-0.5 h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <CloudOff className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />}
           <p className="min-w-0 flex-1">
             <span className="font-semibold">{pending === 1 ? '1 response is saved on this device.' : `${pending} responses are saved on this device.`}</span>{' '}
-            {online ? (sending ? 'Sending now…' : 'It will be sent automatically.') : 'It will be sent automatically when the internet is back. Please keep this browser and do not clear its data.'}
+            {online ? (sending ? 'Sending now…' : items.some(item => item.status === 'pending' && item.attempts > 0) ? 'The last attempt did not reach the server. It is still safe on this device and will be tried again automatically.' : 'It will be sent automatically.') : 'It will be sent automatically when the internet is back. Please keep this browser and do not clear its data.'}
           </p>
           {online && !sending && (
             <button type="button" onClick={() => void offlineQueue.flush()} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-3 text-sm font-semibold text-sky-900 hover:bg-sky-100">

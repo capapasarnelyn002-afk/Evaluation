@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { OfflineBanner, SavedOnDevicePanel } from './OfflineBanner';
+import { DraftNotice } from './DraftNotice';
+import { usePersistentDraft } from '../utils/usePersistentDraft';
 import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
 import { isNetworkFailure } from '../utils/offlineQueue';
 import { ArrowLeft, Check, CheckCircle2, ClockAlert, LoaderCircle, Lock, Send, ShieldCheck, SearchX } from 'lucide-react';
@@ -63,6 +65,13 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
   const [previewChecked, setPreviewChecked] = useState(false);
   const idempotencyKey = useRef('');
   const [queuedId, setQueuedId] = useState<string | null>(null);
+  // Unfinished answers (not the name, email or consent) are kept on this device and restored after a refresh.
+  const draft = usePersistentDraft<{ answers: Record<string, unknown> }>(
+    survey && !isPreview && !submitted ? `survey:${survey.id}` : null,
+    { answers },
+    saved => setAnswers(saved.answers && typeof saved.answers === 'object' ? saved.answers : {}),
+    value => Object.values(value.answers || {}).some(item => !(item === undefined || item === null || item === '' || (Array.isArray(item) && item.length === 0)))
+  );
   const offline = useOfflineQueue();
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
 
@@ -181,6 +190,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
       });
       const data = response.headers.get('Content-Type')?.includes('application/json') ? await response.json() : null;
       if (response.ok) {
+        draft.clear();
         try { window.sessionStorage.removeItem(`slsu_public_survey_${survey.id}`); } catch { /* optional */ }
         setSubmitted(true);
         window.scrollTo({ top: 0 });
@@ -205,6 +215,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
           body: submissionBody
         });
         if (saved) {
+          draft.clear();
           try { window.sessionStorage.removeItem(`slsu_public_survey_${survey.id}`); } catch { /* optional */ }
           setQueuedId(idempotencyKey.current);
           window.scrollTo({ top: 0 });
@@ -345,6 +356,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
     <div className={isPreview ? 'min-h-full px-3 py-5 text-slate-800 sm:px-6' : 'min-h-[100dvh] px-3 py-6 text-slate-800 sm:px-6 sm:py-10'} style={{ backgroundColor: theme.pageBgColor }}>
       <div className="mx-auto max-w-3xl">
         {!isPreview && <OfflineBanner readyPaths={[`/api/public/surveys/${encodeURIComponent(surveyId)}`]} />}
+        {!isPreview && <DraftNotice restored={draft.restored} savedAt={draft.savedAt} onStartOver={() => { draft.clear(); setAnswers({}); setErrors({}); }} />}
         {isPreview && (
           <p role="note" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-900">
             Preview: this is exactly what participants will see. You can try it, but nothing is sent or saved.

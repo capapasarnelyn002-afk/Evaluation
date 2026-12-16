@@ -165,7 +165,7 @@ const runFlush = async ({ storage, fetchFn, onChange }: FlushOptions): Promise<F
     try {
       response = await fetchFn(item.path, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': item.id },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': item.id, 'X-Queued-At': item.createdAt },
         body: item.body,
         cache: 'no-store',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { OfflineBanner, SavedOnDevicePanel } from './OfflineBanner';
+import { DraftNotice } from './DraftNotice';
+import { usePersistentDraft } from '../utils/usePersistentDraft';
 import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
 import { isNetworkFailure } from '../utils/offlineQueue';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock, ExternalLink, Inbox, ListChecks, LoaderCircle, MapPin, Search, Send } from 'lucide-react';
@@ -295,6 +297,17 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   const idempotencyKey = useRef<string>(crypto.randomUUID());
   const [queuedId, setQueuedId] = useState<string | null>(null);
   const offline = useOfflineQueue();
+  // Unfinished answers are kept on this device and restored after a refresh or a closed browser.
+  const draft = usePersistentDraft<{ answers: Record<string, unknown>; comments: string; step: number }>(
+    bundle && !submitted ? `evaluation:${bundle.form.id}` : null,
+    { answers, comments, step },
+    saved => {
+      setAnswers(saved.answers && typeof saved.answers === 'object' ? saved.answers : {});
+      setComments(typeof saved.comments === 'string' ? saved.comments : '');
+      setStep(Math.min(Math.max(0, Number(saved.step) || 0), bundle?.form.sections.length ?? 0));
+    },
+    value => Object.keys(value.answers || {}).length > 0 || Boolean((value.comments || '').trim())
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -461,6 +474,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('The submission service returned an invalid response.');
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'The evaluation could not be submitted.');
+      draft.clear();
       setSubmitted(true);
     } catch (cause) {
       if (isNetworkFailure(cause) || !navigator.onLine) {
@@ -474,6 +488,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           body: JSON.stringify({ answers, comments, consentAccepted })
         });
         if (saved) {
+          draft.clear();
           try { window.sessionStorage.removeItem(`slsu_public_submission_${bundle.form.id}`); } catch { /* optional */ }
           setQueuedId(idempotencyKey.current);
           window.scrollTo({ top: 0 });
@@ -508,6 +523,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
     >
       <div className="mx-auto max-w-3xl">
         <OfflineBanner readyPaths={formId ? [`/api/public/forms/${encodeURIComponent(formId)}`] : ['/api/public/forms']} />
+        <DraftNotice restored={draft.restored} savedAt={draft.savedAt} onStartOver={() => { draft.clear(); setAnswers({}); setComments(''); setStep(0); setFieldErrors({}); }} />
         <header
           className="mb-5 flex items-center justify-between gap-3 rounded-xl border bg-white px-4 py-4 shadow-sm sm:px-6"
           style={{

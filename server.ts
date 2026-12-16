@@ -1580,6 +1580,9 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
   }
   const meanRating = totalWeight > 0 ? Number((weightedScoreTotal / totalWeight).toFixed(2)) : 0;
   const sentiments = analyzeSentimentAndTopics(commentsText);
+  const receivedAt = new Date().toISOString();
+  const queuedHeader = req.get('X-Queued-At') || '';
+  const queuedAtOnDevice = queuedHeader && !Number.isNaN(Date.parse(queuedHeader)) && queuedHeader.length <= 40 ? new Date(queuedHeader).toISOString() : '';
   const submission: ServerEvaluation = {
     id: `eval-${randomUUID()}`,
     activityId: bundle.activity.id,
@@ -1596,9 +1599,11 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
     meanRating,
     comments: { strengths: '', improvements: '', suggestions: commentsText },
     sentiment: sentiments,
-    submissionSource: 'online',
-    submittedAt: new Date().toISOString(),
-    deviceInfo: 'Public evaluation form',
+    submissionSource: queuedAtOnDevice ? 'offline_synced' : 'online',
+    // The server's clock is the official time of receipt; the device's own clock is only recorded for information.
+    submittedAt: receivedAt,
+    syncedAt: queuedAtOnDevice ? receivedAt : undefined,
+    deviceInfo: queuedAtOnDevice ? `Public evaluation form (saved on the device at ${queuedAtOnDevice}, received ${receivedAt})` : 'Public evaluation form',
     verified: false,
     consentAccepted: true,
     adminFollowUpStatus: 'none'
