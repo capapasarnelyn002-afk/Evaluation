@@ -24,8 +24,7 @@ import {
 import { PARTICIPANT_CATEGORIES_DISPLAY } from '../../data/seedData';
 import { apiFetch } from '../../utils/api';
 import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
-import { EvaluationActivityManager } from '../admin/EvaluationActivityManager';
-import { EvaluationFormBuilder } from '../admin/EvaluationFormBuilder';
+import { ActivitiesWithBuilder } from '../admin/ActivitiesWithBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
 import { buildLocalReport, reportToHtml, loadReportState, saveReportState } from '../../utils/reportBuilder';
 import { downloadQuestionnaire } from '../../utils/exportData';
@@ -324,14 +323,9 @@ export const AdminDashboardView: React.FC = () => {
         <AdminMonitoringOverview />
       )}
 
-      {/* View 2: Complete Evaluation Activity Management */}
-      {currentView === 'activities' && (
-        <EvaluationActivityManager />
-      )}
-
-      {/* View 3: Evaluation Form Builder */}
-      {currentView === 'form_builder' && (
-        <EvaluationFormBuilder />
+      {/* View 2: Evaluation Activities, with the Form Builder merged in as a tab */}
+      {(currentView === 'activities' || currentView === 'form_builder') && (
+        <ActivitiesWithBuilder startOnBuilder={currentView === 'form_builder'} />
       )}
 
       {/* View 4: Surveys & Questionnaires */}

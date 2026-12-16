@@ -18,7 +18,6 @@ import {
   X,
   UserCheck,
   HelpCircle,
-  FileEdit,
   ClipboardList,
 } from 'lucide-react';
 import { UniversityLogo } from './UniversityLogo';
@@ -57,7 +56,6 @@ export const Sidebar: React.FC = () => {
     logout,
     evaluations,
     activities,
-    forms,
     surveys,
     theme
   } = useApp();
@@ -90,7 +88,6 @@ export const Sidebar: React.FC = () => {
       label: 'Manage',
       items: [
         { id: 'activities', label: 'Evaluation Activities', icon: <Calendar className={icon} />, badge: activities.length },
-        { id: 'form_builder', label: 'Evaluation Form Builder', icon: <FileEdit className={icon} />, badge: forms.length },
         { id: 'surveys', label: 'Surveys', icon: <ClipboardList className={icon} />, badge: surveys.length },
         { id: 'scanner', label: 'OCR Document Scanner', icon: <ScanLine className={icon} /> },
       ],

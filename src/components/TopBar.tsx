@@ -31,8 +31,8 @@ export const TopBar: React.FC = () => {
       case 'overview':
         if (role === 'admin') return 'Executive Dashboard & Live System Monitoring';
         return 'Participant Portal';
-      case 'activities': return 'Evaluation Activity Management';
-      case 'form_builder': return 'Evaluation Form Builder & Rubrics';
+      case 'activities': return 'Evaluation Activities & Forms';
+      case 'form_builder': return 'Evaluation Activities & Forms';
       case 'surveys': return 'Survey Management & Stakeholder Assessments';
       case 'scanner': return 'OCR Document Scanner: Paper Questionnaires';
       case 'reports': return 'Evaluation Results, AI Synthesis & Analytics';
