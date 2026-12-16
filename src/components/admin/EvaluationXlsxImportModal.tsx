@@ -85,12 +85,35 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
     setSections([]);
     setSkipConfirmed(false);
     setShowRespondentPreview(false);
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      setError('Choose an .xlsx workbook. Legacy .xls files are not supported.');
+    const isDocx = file.name.toLowerCase().endsWith('.docx');
+    if (!isDocx && !file.name.toLowerCase().endsWith('.xlsx')) {
+      setError('Choose an Excel (.xlsx) workbook or a Word (.docx) form. Older .xls and .doc files are not supported; save them as .xlsx or .docx first.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
       setError('The workbook exceeds the 5 MB import limit.');
+      return;
+    }
+    if (isDocx) {
+      try {
+        const { parseDocxBlocks, buildDocxEvaluationDraft } = await import('../../utils/evaluationDocx');
+        const blocks = await parseDocxBlocks(await file.arrayBuffer());
+        if (!blocks.length) throw new Error('The document is empty.');
+        const detectedTitle = file.name.replace(/\.docx$/i, '').replace(/^[0-9a-f]{8}-/i, '').replace(/[_-]+/g, ' ').trim();
+        const generated = buildDocxEvaluationDraft(blocks, detectedTitle);
+        setFileName(detectedTitle);
+        setOriginalFileName(file.name);
+        setSheetName(ALL_WORKSHEETS);
+        setDraft(generated);
+        setTitle(generated.title);
+        setFormTitle(generated.title);
+        setDescription(generated.description);
+        setInstructions(generated.instructions);
+        setSections(JSON.parse(JSON.stringify(generated.sections)) as FormSection[]);
+        setShowRespondentPreview(true);
+      } catch (cause) {
+        setError(cause instanceof Error ? `Could not read the Word document: ${cause.message}` : 'Could not read this Word document.');
+      }
       return;
     }
     try {
@@ -320,7 +343,7 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
       <section role="dialog" aria-modal="true" aria-labelledby="xlsx-import-title" className="w-full max-w-5xl max-h-[94vh] overflow-hidden rounded-lg bg-white shadow-2xl flex flex-col">
         <header className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200">
           <div>
-            <h2 id="xlsx-import-title" className="text-base font-bold text-slate-900">Import evaluation workbook</h2>
+            <h2 id="xlsx-import-title" className="text-base font-bold text-slate-900">Import evaluation form (Excel or Word)</h2>
             <p className="mt-1 text-xs text-slate-500">Review the detected questions and save the generated form as a draft.</p>
           </div>
           <button type="button" aria-label="Close import" onClick={onClose} disabled={isSaving} className="p-1 text-slate-500 hover:text-slate-900"><X className="w-5 h-5" /></button>
@@ -331,13 +354,13 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex cursor-pointer items-center gap-2 rounded bg-blue-900 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800">
               <Upload className="w-4 h-4" />
-              <span>{fileName ? 'Choose another workbook' : 'Choose .xlsx workbook'}</span>
-              <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={event => void handleUpload(event.target.files?.[0])} />
+              <span>{fileName ? 'Choose another file' : 'Choose Excel (.xlsx) or Word (.docx)'}</span>
+              <input type="file" accept=".xlsx,.docx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" onChange={event => void handleUpload(event.target.files?.[0])} />
             </label>
             <button type="button" onClick={() => void handleTemplateDownload()} className="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
               <FileSpreadsheet className="w-4 h-4" /> Download template
             </button>
-            {fileName && <span className="text-xs text-slate-600">{fileName}.xlsx</span>}
+            {fileName && <span className="text-xs text-slate-600">{originalFileName || fileName}</span>}
           </div>
 
           {Object.keys(rowsBySheet).length > 0 && !draft && (
@@ -383,7 +406,7 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
           {draft && (
             <div className="space-y-5">
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <button type="button" onClick={() => setDraft(null)} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700"><ArrowLeft className="w-4 h-4" /> Back to mapping</button>
+                {Object.keys(rowsBySheet).length > 0 ? <button type="button" onClick={() => setDraft(null)} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700"><ArrowLeft className="w-4 h-4" /> Back to mapping</button> : <span />}
                 <div className="flex items-center gap-3">
                   <span className="text-right text-xs text-slate-500">{sections.length} sections · {questions} fields · draft{fieldTypeSummary && <span className="block max-w-xl">{fieldTypeSummary}</span>}</span>
                   <button type="button" onClick={() => setShowRespondentPreview(value => !value)} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />{showRespondentPreview ? 'Hide preview' : 'Preview as respondent'}</button>
