@@ -207,7 +207,7 @@ export const EvaluationActivityManager: React.FC = () => {
             className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 hover:bg-slate-50"
           >
             <FileUp className="w-4 h-4" />
-            <span>Import XLSX</span>
+            <span>Import Excel or Word</span>
           </button>}
           <button
             onClick={openCreateModal}
