@@ -27,6 +27,8 @@ import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { EvaluationActivityManager } from '../admin/EvaluationActivityManager';
 import { EvaluationFormBuilder } from '../admin/EvaluationFormBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
+import { buildLocalReport, reportToHtml } from '../../utils/reportBuilder';
+import { downloadQuestionnaire } from '../../utils/exportData';
 const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
 const WebsiteAppearanceManager = lazy(() => import('../admin/WebsiteAppearanceManager').then(m => ({ default: m.WebsiteAppearanceManager })));
@@ -89,6 +91,8 @@ export const AdminDashboardView: React.FC = () => {
   // AI Executive Report State
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [aiReport, setAiReport] = useState<AIExecutiveReport | null>(null);
+  const [reportSource, setReportSource] = useState<'ai' | 'data'>('data');
+  const [reportProgram, setReportProgram] = useState('');
   
   // AI Quick Query State
   const [quickQuestion, setQuickQuestion] = useState('');
@@ -99,6 +103,13 @@ export const AdminDashboardView: React.FC = () => {
   const reportEvaluations = selectedActivityFilter === 'all'
     ? evaluations
     : evaluations.filter(evaluation => evaluation.activityId === selectedActivityFilter);
+  // Only programs that have submissions can be reported on, so the list shows those programs with their counts.
+  const programOptions = activities
+    .map(activity => ({ id: activity.id, title: activity.title, count: evaluations.filter(evaluation => evaluation.activityId === activity.id).length }))
+    .filter(option => option.count > 0);
+  useEffect(() => {
+    if (selectedActivityFilter !== 'all' && !programOptions.some(option => option.id === selectedActivityFilter)) setSelectedActivityFilter('all');
+  }, [selectedActivityFilter, programOptions.map(option => option.id).join('|')]);
   const reportDimensions = [
     { label: 'Overall Satisfaction', key: 'satisfaction', match: 'satisfied' },
     { label: 'Attainment of Objectives', key: 'objectives', match: 'objectives' },
@@ -234,32 +245,31 @@ export const AdminDashboardView: React.FC = () => {
   const handleGenerateReport = async () => {
     if (reportEvaluations.length === 0) return;
     setIsGeneratingReport(true);
+    const program = selectedActivityFilter === 'all' ? 'All programs with submissions' : (activities.find(activity => activity.id === selectedActivityFilter)?.title || 'Selected program');
+    const today = new Date().toISOString().slice(0, 10);
     try {
-      const res = await apiFetch('/api/ai/executive-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          activityId: selectedActivityFilter === 'all' ? undefined : selectedActivityFilter,
-          timeFrame: 'Academic Year 2025-2026'
-        })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setAiReport(data.report);
-        addToast({
-          type: 'success',
-          title: 'Executive Report Synthesized',
-          description: `Generated via ${data.source === 'gemini-3.8-flash' ? 'Gemini 3.8 Flash' : 'NLP Analytics Engine'}`
+      let aiResult: { report: AIExecutiveReport; source?: string } | null = null;
+      try {
+        const res = await apiFetch('/api/ai/executive-report', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ activityId: selectedActivityFilter === 'all' ? undefined : selectedActivityFilter, timeFrame: 'Academic Year 2025-2026' })
         });
+        if (res.ok) aiResult = await res.json();
+      } catch { /* the report is then built from the recorded data */ }
+
+      if (aiResult?.report) {
+        setAiReport(aiResult.report); setReportSource('ai'); setReportProgram(program);
+        addToast({ type: 'success', title: 'Executive Report Generated', description: 'Written by the AI service from the recorded submissions. Use Download report (Word) to save it.' });
+      } else {
+        const report = buildLocalReport(reportEvaluations, reportDimensions, program, systemSettings.institutionName, today);
+        setAiReport(report); setReportSource('data'); setReportProgram(program);
+        addToast({ type: 'success', title: 'Executive Report Generated', description: 'Built from the recorded ratings and comments. Use Download report (Word) to save it.' });
       }
+      window.setTimeout(() => document.getElementById('executive-report')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (err) {
       console.error('Failed to generate report:', err);
-      addToast({
-        type: 'error',
-        title: 'Report Generation Error',
-        description: 'Unable to communicate with reporting API'
-      });
+      addToast({ type: 'error', title: 'Report Generation Error', description: 'The report could not be created. Try again.' });
     } finally {
       setIsGeneratingReport(false);
     }
@@ -352,7 +362,7 @@ export const AdminDashboardView: React.FC = () => {
                 className="px-5 py-2.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50 shrink-0"
               >
                 {isGeneratingReport ? <RefreshCw className="w-4 h-4 animate-spin text-amber-300" /> : <Sparkles className="w-4 h-4 text-amber-300" />}
-                <span>{isGeneratingReport ? 'Synthesizing with Gemini...' : 'Generate Executive Report'}</span>
+                <span>{isGeneratingReport ? 'Generating report…' : 'Generate Executive Report'}</span>
               </button>
             </div>
 
@@ -364,9 +374,9 @@ export const AdminDashboardView: React.FC = () => {
                   onChange={(e) => setSelectedActivityFilter(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg p-2 text-xs text-slate-900"
                 >
-                  <option value="all">All Extension Activities (Comprehensive)</option>
-                  {activities.map(a => (
-                    <option key={a.id} value={a.id}>{a.title}</option>
+                  <option value="all">All programs with submissions ({evaluations.length})</option>
+                  {programOptions.map(option => (
+                    <option key={option.id} value={option.id}>{option.title} ({option.count} submission{option.count === 1 ? '' : 's'})</option>
                   ))}
                 </select>
               </div>
@@ -376,7 +386,7 @@ export const AdminDashboardView: React.FC = () => {
 
           {/* AI Executive Report Result */}
           {aiReport && (
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6 print:border-none print:shadow-none">
+            <div id="executive-report" className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6 print:border-none print:shadow-none">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
                 <div>
                   <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-900">
@@ -384,17 +394,26 @@ export const AdminDashboardView: React.FC = () => {
                   </span>
                   <h2 className="text-xl font-bold text-slate-900 mt-2">{aiReport.reportTitle}</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Date Generated: {aiReport.generatedDate} · Governed by {systemSettings.institutionName}
+                    Program: {reportProgram || 'All programs'} · Date Generated: {aiReport.generatedDate} · {reportSource === 'ai' ? 'Written by the AI service' : 'Built from the recorded data'} · {systemSettings.institutionName}
                   </p>
                 </div>
 
-                <button
-                  onClick={() => window.print()}
-                  className="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 print:hidden"
-                >
-                  <Printer className="w-4 h-4 text-slate-500" />
-                  <span>Print Formal Report</span>
-                </button>
+                <div className="flex flex-wrap gap-2 shrink-0 print:hidden">
+                  <button
+                    onClick={() => downloadQuestionnaire(reportToHtml(aiReport, systemSettings.institutionName), `Executive Report ${reportProgram}`)}
+                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download report (Word)</span>
+                  </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="px-4 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4 text-slate-500" />
+                    <span>Print / Save as PDF</span>
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
@@ -515,7 +534,7 @@ export const AdminDashboardView: React.FC = () => {
                     </div>
                   );
                 }
-                const diff = (dim.score - dim.benchmark).toFixed(2);
+                const gap = Number((dim.score - dim.benchmark).toFixed(2));
                 return (
                   <div key={dim.key} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                     <div className="flex items-center justify-between text-xs">
@@ -530,7 +549,7 @@ export const AdminDashboardView: React.FC = () => {
                     </div>
                     <div className="flex items-center justify-between text-xs text-slate-400">
                       <span>Benchmark: {dim.benchmark}</span>
-                      <span className="text-blue-700 font-bold">+{diff} above target</span>
+                      <span className={`font-bold ${gap < 0 ? 'text-amber-700' : 'text-blue-700'}`}>{gap === 0 ? 'On target' : gap > 0 ? `+${gap.toFixed(2)} above target` : `${Math.abs(gap).toFixed(2)} below target`}</span>
                     </div>
                   </div>
                 );
@@ -732,9 +751,9 @@ export const AdminDashboardView: React.FC = () => {
                   onChange={(e) => setSelectedActivityFilter(e.target.value)}
                   className="w-full border border-slate-300 rounded-lg p-1.5 text-slate-800"
                 >
-                  <option value="all">All Extension Activities</option>
-                  {activities.map(a => (
-                    <option key={a.id} value={a.id}>{a.title}</option>
+                  <option value="all">All programs with submissions</option>
+                  {programOptions.map(option => (
+                    <option key={option.id} value={option.id}>{option.title} ({option.count})</option>
                   ))}
                 </select>
               </div>

@@ -1,0 +1,99 @@
+/**
+ * Executive report built from the recorded evaluation data (ratings, sentiment, topics and comments).
+ * It is rule-based: every number is computed from the submissions and nothing is invented. It is used when the AI
+ * service is not available, and it also makes the downloadable document.
+ */
+import type { AIExecutiveReport, EvaluationSubmission, KPIItem } from '../types';
+import { documentHtml } from './exportData';
+
+export interface DimensionScore { label: string; key: string; score: number | null }
+export const BENCHMARK = 4;
+
+const round = (value: number, digits = 2) => Number(value.toFixed(digits));
+const status = (score: number): KPIItem['status'] => (score >= 4.5 ? 'Excellent' : score >= BENCHMARK ? 'Good' : 'Needs Attention');
+const TOPIC_LABEL: Record<string, string> = { facilities: 'Facilities and venue', speaker_mastery: 'Resource speaker and instruction', logistics: 'Logistics and time management', curriculum: 'Curriculum and content', community_impact: 'Community impact' };
+const topicLabel = (topic: string) => TOPIC_LABEL[topic] || topic.replace(/_/g, ' ');
+const CATEGORY: Record<string, AIExecutiveReport['aiActionableRecommendations'][number]['category']> = {
+  satisfaction: 'Curriculum & Content', objectives: 'Curriculum & Content', relevance: 'Curriculum & Content',
+  facilities: 'Logistics & Facilities', timeManagement: 'Logistics & Facilities', organization: 'Logistics & Facilities'
+};
+
+export function buildLocalReport(evaluations: EvaluationSubmission[], dimensions: DimensionScore[], programTitle: string, institution: string, generatedDate: string): AIExecutiveReport {
+  const total = evaluations.length;
+  const rated = evaluations.filter(entry => entry.meanRating > 0);
+  const mean = rated.length ? round(rated.reduce((sum, entry) => sum + entry.meanRating, 0) / rated.length) : 0;
+  const count = (kind: string) => evaluations.filter(entry => entry.sentiment?.overall === kind).length;
+  const positive = count('positive'), neutral = count('neutral'), negative = count('negative');
+  const scored = dimensions.filter((entry): entry is DimensionScore & { score: number } => entry.score !== null);
+  const best = [...scored].sort((a, b) => b.score - a.score)[0];
+  const worst = [...scored].sort((a, b) => a.score - b.score)[0];
+  const byCategory = new Map<string, number>();
+  for (const entry of evaluations) byCategory.set(entry.participantCategory, (byCategory.get(entry.participantCategory) || 0) + 1);
+  const categories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name.replace(/_/g, ' ')} (${n})`).join(', ');
+
+  const summary = [
+    `${total} evaluation submission${total === 1 ? '' : 's'} ${total === 1 ? 'was' : 'were'} recorded for ${programTitle}.`,
+    rated.length ? `The mean rating is ${mean.toFixed(2)} out of 5.00 (${status(mean)}; target ${BENCHMARK.toFixed(1)}).` : 'No numeric ratings were recorded.',
+    `Comment sentiment: ${positive} positive, ${neutral} neutral, ${negative} negative.`,
+    best && worst && best.key !== worst.key ? `The highest-rated area is ${best.label} (${best.score.toFixed(2)}) and the lowest is ${worst.label} (${worst.score.toFixed(2)}).` : '',
+    categories ? `Respondents: ${categories}.` : ''
+  ].filter(Boolean).join(' ');
+
+  const kpis: KPIItem[] = [];
+  if (rated.length) kpis.push({ metric: 'Overall mean rating', value: `${mean.toFixed(2)} / 5`, status: status(mean), benchmark: `Target ${BENCHMARK.toFixed(1)}` });
+  kpis.push({ metric: 'Submissions', value: String(total), status: total >= 30 ? 'Excellent' : total >= 10 ? 'Good' : 'Needs Attention', benchmark: '30 or more' });
+  if (total) kpis.push({ metric: 'Positive comments', value: `${Math.round((positive / total) * 100)}%`, status: positive / total >= 0.8 ? 'Excellent' : positive / total >= 0.6 ? 'Good' : 'Needs Attention', benchmark: '60% or more' });
+  for (const entry of scored) kpis.push({ metric: entry.label, value: `${entry.score.toFixed(2)} / 5`, status: status(entry.score), benchmark: `Target ${BENCHMARK.toFixed(1)}` });
+
+  const topicCount = (kind: 'positive' | 'negative') => {
+    const counts = new Map<string, number>();
+    for (const entry of evaluations.filter(item => item.sentiment?.overall === kind)) for (const topic of entry.sentiment?.topics || []) counts.set(topic, (counts.get(topic) || 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  };
+  const strengths = [
+    ...scored.filter(entry => entry.score >= BENCHMARK).sort((a, b) => b.score - a.score).slice(0, 3).map(entry => ({ topic: entry.label, summary: `Rated ${entry.score.toFixed(2)} out of 5, ${(entry.score - BENCHMARK).toFixed(2)} above the ${BENCHMARK.toFixed(1)} target.`, sentimentRatio: `${entry.score.toFixed(2)} / 5` })),
+    ...topicCount('positive').map(([topic, n]) => ({ topic: topicLabel(topic), summary: `Mentioned in ${n} positive comment${n === 1 ? '' : 's'}.`, sentimentRatio: `${n} of ${positive} positive` }))
+  ];
+  const weaknesses = [
+    ...scored.filter(entry => entry.score < BENCHMARK).sort((a, b) => a.score - b.score).map(entry => ({ topic: entry.label, summary: `Rated ${entry.score.toFixed(2)} out of 5, ${(BENCHMARK - entry.score).toFixed(2)} below the ${BENCHMARK.toFixed(1)} target.`, severity: (entry.score < 3 ? 'High' : entry.score < 3.5 ? 'Medium' : 'Low') as 'High' | 'Medium' | 'Low' })),
+    ...topicCount('negative').map(([topic, n]) => ({ topic: topicLabel(topic), summary: `Mentioned in ${n} negative comment${n === 1 ? '' : 's'}.`, severity: (n >= 3 ? 'High' : n === 2 ? 'Medium' : 'Low') as 'High' | 'Medium' | 'Low' }))
+  ];
+
+  const recommendations = scored.filter(entry => entry.score < BENCHMARK).sort((a, b) => a.score - b.score).map(entry => ({
+    category: CATEGORY[entry.key] || 'Curriculum & Content',
+    recommendation: `Review ${entry.label}: it scored ${entry.score.toFixed(2)} against the ${BENCHMARK.toFixed(1)} target. Read the written comments for this activity and agree on one concrete change before the next run.`,
+    expectedImpact: `Move ${entry.label} toward the ${BENCHMARK.toFixed(1)} target.`,
+    responsibleUnit: 'Extension Services Office (assign a person)',
+    priority: (entry.score < 3 ? 'High' : entry.score < 3.5 ? 'Medium' : 'Low') as 'High' | 'Medium' | 'Low'
+  }));
+  if (!recommendations.length) recommendations.push({ category: 'Community Partnership', recommendation: 'All measured areas meet the target. Keep the current approach and keep collecting evaluations to confirm the results hold.', expectedImpact: 'Sustain current satisfaction levels.', responsibleUnit: 'Extension Services Office', priority: 'Low' });
+
+  const quotes = evaluations.flatMap(entry => [entry.comments?.strengths, entry.comments?.improvements, entry.comments?.suggestions].filter((text): text is string => !!text && text.trim().length > 3).map(text => ({ quote: text.trim().slice(0, 240), theme: topicLabel(entry.sentiment?.topics?.[0] || 'general') }))).slice(0, 5);
+
+  return {
+    reportTitle: `Executive Evaluation Report: ${programTitle}`,
+    generatedDate,
+    executiveSummary: summary,
+    keyPerformanceIndicators: kpis,
+    recurringStrengths: strengths,
+    criticalWeaknesses: weaknesses,
+    aiActionableRecommendations: recommendations,
+    evidenceQuotes: quotes,
+    policyNotice: `Built from ${total} recorded submission${total === 1 ? '' : 's'} using rule-based analysis of the ratings and comments (no AI service). Participant names and contacts are not included, in line with the Data Privacy Act of 2012 (RA 10173). ${institution}. Check the findings before official use.`
+  };
+}
+
+const esc = (text: unknown) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const table = (head: string[], rows: string[][]) => rows.length ? `<table><tr>${head.map(cell => `<th>${esc(cell)}</th>`).join('')}</tr>${rows.map(row => `<tr>${row.map(cell => `<td style="text-align:left">${esc(cell)}</td>`).join('')}</tr>`).join('')}</table>` : '<p><i>None recorded.</i></p>';
+
+/** The report as a document that Word and LibreOffice open. */
+export function reportToHtml(report: AIExecutiveReport, institution: string): string {
+  const body = `<h2>I. Executive Summary</h2><p>${esc(report.executiveSummary)}</p>`
+    + `<h2>II. Key Performance Indicators</h2>${table(['Indicator', 'Value', 'Status', 'Benchmark'], report.keyPerformanceIndicators.map(kpi => [kpi.metric, kpi.value, kpi.status, kpi.benchmark]))}`
+    + `<h2>III. Recurring Strengths</h2>${table(['Area', 'Finding', 'Evidence'], report.recurringStrengths.map(item => [item.topic, item.summary, item.sentimentRatio]))}`
+    + `<h2>IV. Areas Needing Attention</h2>${table(['Area', 'Finding', 'Severity'], report.criticalWeaknesses.map(item => [item.topic, item.summary, item.severity]))}`
+    + `<h2>V. Recommendations</h2>${table(['Priority', 'Category', 'Recommendation', 'Expected impact', 'Responsible unit'], report.aiActionableRecommendations.map(item => [item.priority, item.category, item.recommendation, item.expectedImpact, item.responsibleUnit]))}`
+    + `<h2>VI. Evidence from Participant Comments</h2>${table(['Theme', 'Comment'], report.evidenceQuotes.map(item => [item.theme, `"${item.quote}"`]))}`
+    + `<p><i>${esc(report.policyNotice)}</i></p>`;
+  return documentHtml(report.reportTitle, [`${institution}`, `Date generated: ${report.generatedDate}`], body);
+}
