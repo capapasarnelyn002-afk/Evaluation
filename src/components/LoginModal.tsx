@@ -143,9 +143,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ settings, preview = fa
               type={showPassword ? 'text' : 'password'}
               required
               autoComplete="current-password"
+              placeholder="Enter your password"
               value={inputPassword}
               onChange={event => { setInputPassword(event.target.value); setErrorMessage(''); onClearError?.(); }}
-              className="min-h-12 w-full rounded-lg border border-slate-300 bg-white py-0 pl-3.5 pr-12 text-base text-slate-900 outline-none transition focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
+              className="min-h-12 w-full rounded-lg border border-slate-300 bg-white py-0 pl-3.5 pr-12 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--brand-primary,#0056A6)] focus:ring-2 focus:ring-[var(--brand-primary,#0056A6)]/20"
             />
             <button
               type="button"
