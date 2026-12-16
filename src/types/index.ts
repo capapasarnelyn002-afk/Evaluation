@@ -59,7 +59,7 @@ export interface EvaluationSubmission {
   participantPhone?: string;
   participantCategory: ParticipantCategory;
   controlNumber: string;
-  verificationMethod: 'student_id' | 'sms_code' | 'signed_attendance' | 'offline_form' | 'public_link';
+  verificationMethod: 'student_id' | 'sms_code' | 'signed_attendance' | 'offline_form' | 'public_link' | 'scanned_questionnaire';
   coreRatings: {
     satisfaction: number;
     objectives: number;

@@ -1499,6 +1499,39 @@ app.get('/api/public/forms/:id', async (req, res) => {
   }
 });
 
+function scoreAnswers(questions: any[], answers: Record<string, unknown>): { specificRatings: Record<string, number>; meanRating: number } {
+  const specificRatings = Object.fromEntries(questions.flatMap((question: any) => {
+    const answer = answers[question.id];
+    if (['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type) && Number.isInteger(answer)) return [[question.id, answer]];
+    if (question.type === 'rubric_table' && answer && typeof answer === 'object') {
+      return Object.entries(answer as Record<string, number>).map(([criterion, score]) => [`${question.id}:${criterion}`, score]);
+    }
+    return [];
+  }));
+  let weightedScoreTotal = 0;
+  let totalWeight = 0;
+  for (const question of questions) {
+    const answer = answers[question.id];
+    if (['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type) && Number.isInteger(answer)) {
+      const weight = question.weight ?? 1;
+      weightedScoreTotal += Number(answer) * weight;
+      totalWeight += weight;
+    } else if (question.type === 'rubric_table' && answer && typeof answer === 'object') {
+      const criteria: string[] = question.criteria || [];
+      const weightPerCriterion = (question.weight ?? criteria.length) / Math.max(criteria.length, 1);
+      for (const criterion of criteria) {
+        const score = (answer as Record<string, unknown>)[criterion];
+        if (Number.isInteger(score)) {
+          weightedScoreTotal += Number(score) * weightPerCriterion;
+          totalWeight += weightPerCriterion;
+        }
+      }
+    }
+  }
+  const meanRating = totalWeight > 0 ? Number((weightedScoreTotal / totalWeight).toFixed(2)) : 0;
+  return { specificRatings, meanRating };
+}
+
 app.post('/api/public/forms/:id/submissions', async (req, res) => {
   let bundle: { form: any; activity: ServerActivity };
   try {
@@ -1550,35 +1583,7 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
   if (commentsInput.length > 5000) return res.status(400).json({ error: 'Comments must be 5,000 characters or fewer.' });
   const commentsText = commentsInput.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
   const questions = (bundle.form.sections || []).flatMap((section: any) => section.questions || []);
-  const specificRatings = Object.fromEntries(questions.flatMap((question: any) => {
-    const answer = answers[question.id];
-    if (['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type) && Number.isInteger(answer)) return [[question.id, answer]];
-    if (question.type === 'rubric_table' && answer && typeof answer === 'object') {
-      return Object.entries(answer as Record<string, number>).map(([criterion, score]) => [`${question.id}:${criterion}`, score]);
-    }
-    return [];
-  }));
-  let weightedScoreTotal = 0;
-  let totalWeight = 0;
-  for (const question of questions) {
-    const answer = answers[question.id];
-    if (['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type) && Number.isInteger(answer)) {
-      const weight = question.weight ?? 1;
-      weightedScoreTotal += Number(answer) * weight;
-      totalWeight += weight;
-    } else if (question.type === 'rubric_table' && answer && typeof answer === 'object') {
-      const criteria: string[] = question.criteria || [];
-      const weightPerCriterion = (question.weight ?? criteria.length) / Math.max(criteria.length, 1);
-      for (const criterion of criteria) {
-        const score = (answer as Record<string, unknown>)[criterion];
-        if (Number.isInteger(score)) {
-          weightedScoreTotal += Number(score) * weightPerCriterion;
-          totalWeight += weightPerCriterion;
-        }
-      }
-    }
-  }
-  const meanRating = totalWeight > 0 ? Number((weightedScoreTotal / totalWeight).toFixed(2)) : 0;
+  const { specificRatings, meanRating } = scoreAnswers(questions, answers);
   const sentiments = analyzeSentimentAndTopics(commentsText);
   const receivedAt = new Date().toISOString();
   const queuedHeader = req.get('X-Queued-At') || '';
@@ -1627,6 +1632,90 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
   } catch (error) {
     console.error('Failed to persist public evaluation to Supabase:', error);
     return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'Your evaluation could not be saved. Please try again.' });
+  }
+});
+
+// Answers read from a scanned paper questionnaire and confirmed by an admin on the review screen.
+app.post('/api/admin/scanned-evaluations', async (req, res) => {
+  const account = res.locals.user as ServerUser;
+  const idempotencyKey = req.get('Idempotency-Key') || '';
+  if (!/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(idempotencyKey)) return res.status(400).json({ error: 'A valid submission token is required.' });
+  const formId = typeof req.body?.formId === 'string' ? req.body.formId : '';
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId)) return res.status(400).json({ error: 'Choose the evaluation form this paper belongs to.' });
+  const controlNumber = `SCAN-${idempotencyKey}`;
+  try {
+    const priorResponse = await supabaseStateRequest(`evaluations?controlNumber=eq.${encodeURIComponent(controlNumber)}&select=id&limit=1`);
+    const priorRows = await priorResponse.json() as Array<{ id: string }>;
+    if (Array.isArray(priorRows) && priorRows[0]) return res.status(200).json({ success: true, submissionId: priorRows[0].id, duplicate: true });
+    const formResponse = await supabaseStateRequest(`evaluation_forms?id=eq.${encodeURIComponent(formId)}&select=*&limit=1`);
+    const formRows = await formResponse.json() as any[];
+    const form = Array.isArray(formRows) ? formRows[0] : null;
+    if (!form) return res.status(404).json({ error: 'That evaluation form no longer exists.' });
+    const activityResponse = await supabaseStateRequest(form.activityId ? `activities?id=eq.${encodeURIComponent(form.activityId)}&select=*&limit=1` : `activities?assignedFormId=eq.${encodeURIComponent(formId)}&select=*&limit=1`);
+    const activityRows = await activityResponse.json() as ServerActivity[];
+    const activity = Array.isArray(activityRows) ? activityRows[0] : null;
+    if (!activity) return res.status(409).json({ error: 'This form is not linked to an activity yet.' });
+
+    const validationError = validatePublicAnswers(form, req.body?.answers);
+    if (validationError) return res.status(400).json({ error: validationError });
+    if (req.body?.consentOnPaper !== true) return res.status(400).json({ error: 'The respondent\'s consent tick on the paper must be confirmed.' });
+    const answers = req.body.answers as Record<string, unknown>;
+    const commentsInput = typeof req.body?.comments === 'string' ? req.body.comments : '';
+    if (commentsInput.length > 5000) return res.status(400).json({ error: 'Comments must be 5,000 characters or fewer.' });
+    const commentsText = commentsInput.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
+    const scan = req.body?.scan && typeof req.body.scan === 'object' ? req.body.scan : {};
+    const clean = (value: unknown, max: number) => String(value ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').slice(0, max);
+    const confidence = Number.isFinite(Number(scan.confidence)) ? Math.round(Math.max(0, Math.min(1, Number(scan.confidence))) * 100) : 0;
+    const corrected = Number.isInteger(scan.correctedCount) ? scan.correctedCount : 0;
+    const questions = (form.sections || []).flatMap((section: any) => section.questions || []);
+    const { specificRatings, meanRating } = scoreAnswers(questions, answers);
+    const receivedAt = new Date().toISOString();
+    const evaluation: ServerEvaluation = {
+      id: `eval-${randomUUID()}`,
+      activityId: activity.id,
+      formId: form.id,
+      formSnapshot: structuredClone(form),
+      customAnswers: structuredClone(answers),
+      participantName: 'Anonymous Participant',
+      participantEmail: '',
+      participantCategory: 'community_member',
+      controlNumber,
+      verificationMethod: 'scanned_questionnaire',
+      coreRatings: {},
+      specificRatings,
+      meanRating,
+      comments: { strengths: '', improvements: '', suggestions: commentsText },
+      sentiment: analyzeSentimentAndTopics(commentsText),
+      submissionSource: 'offline_synced',
+      submittedAt: receivedAt,
+      syncedAt: receivedAt,
+      deviceInfo: `Scanned paper questionnaire: file "${clean(scan.fileName, 120)}", page ${clean(scan.pages, 20)}; read automatically (average confidence ${confidence}%), ${corrected} answer(s) corrected, confirmed by ${account.name}${scan.scannedAt ? `; scanned ${clean(scan.scannedAt, 40)}` : ''}`,
+      verified: true,
+      consentAccepted: true,
+      adminFollowUpStatus: 'none'
+    };
+    const insertResponse = await supabaseStateRequest('evaluations?on_conflict=controlNumber&select=id', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=representation' },
+      body: JSON.stringify(evaluation)
+    });
+    const insertedRows = await insertResponse.json() as Array<{ id: string }>;
+    if (!Array.isArray(insertedRows)) throw new Error('Supabase returned invalid scanned submission insert JSON.');
+    if (!insertedRows[0]) return res.status(200).json({ success: true, duplicate: true });
+    auditLogs.unshift({
+      id: `log-${randomUUID()}`,
+      timestamp: receivedAt,
+      adminName: account.name,
+      action: 'SCANNED_EVALUATION_IMPORTED',
+      resourceId: insertedRows[0].id,
+      participantControlNumber: controlNumber,
+      reason: `Imported a scanned questionnaire (${clean(scan.fileName, 120)}, confidence ${confidence}%, ${corrected} corrected)`
+    });
+    lastSnapshotHydratedAt = 0;
+    return res.status(201).json({ success: true, submissionId: insertedRows[0].id });
+  } catch (error) {
+    console.error('Failed to save scanned evaluation:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'The scanned evaluation could not be saved. It stays on this device; try again.' });
   }
 });
 

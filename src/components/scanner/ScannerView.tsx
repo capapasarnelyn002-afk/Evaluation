@@ -1,0 +1,290 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CheckCircle2, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
+import { useApp } from '../../context/AppContext';
+import { apiFetch } from '../../utils/api';
+import { ACCEPTED, OmrClient, fileToPages, rotateBlob, type WorkerReading } from '../../omr/pipeline';
+import { STATUS_LABEL, loadSheets, removeSheet, saveSheet, type ScanSheet, type ScanStatus } from '../../omr/scanStore';
+import { answersFromReadings, buildApiAnswers, emptyAnswers } from '../../omr/answers';
+import { groupPages } from '../../omr/group';
+import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi } from './ScanReview';
+import { PaperSheetSvg } from './PaperSheetSvg';
+
+const STATUS_STYLE: Record<ScanStatus, string> = {
+  UPLOADED: 'bg-slate-100 text-slate-700', PROCESSING: 'bg-blue-100 text-blue-800', REVIEW_REQUIRED: 'bg-amber-100 text-amber-900',
+  VERIFIED: 'bg-emerald-100 text-emerald-800', PENDING_SYNC: 'bg-indigo-100 text-indigo-800', SYNCING: 'bg-blue-100 text-blue-800',
+  SYNCED: 'bg-emerald-600 text-white', FAILED: 'bg-red-100 text-red-800'
+};
+const id = () => crypto.randomUUID();
+
+export const ScannerView: React.FC = () => {
+  const { forms, evaluations } = useApp();
+  const client = useRef<OmrClient | null>(null);
+  const [sheets, setSheets] = useState<ScanSheet[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ScanStatus | 'ALL'>('ALL');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [online, setOnline] = useState(navigator.onLine);
+  const [printForm, setPrintForm] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const sheetsRef = useRef<ScanSheet[]>([]);
+  sheetsRef.current = sheets;
+  const syncing = useRef(false);
+  const waiting = sheets.filter(entry => entry.status === 'VERIFIED').length;
+
+  const usableForms = useMemo(() => forms.filter(form => (form.sections || []).length > 0), [forms]);
+  const getClient = () => {
+    if (!client.current) client.current = new OmrClient();
+    client.current.setForms(usableForms);
+    return client.current;
+  };
+  useEffect(() => () => { client.current?.dispose(); client.current = null; }, []);
+  useEffect(() => { client.current?.setForms(usableForms); }, [usableForms]);
+
+  const persist = useCallback(async (sheet: ScanSheet) => {
+    setSheets(current => current.some(entry => entry.id === sheet.id) ? current.map(entry => entry.id === sheet.id ? sheet : entry) : [...current, sheet]);
+    try { await saveSheet(sheet); } catch { setMessage('This browser could not save the scan on the device (storage may be full or blocked). Keep this page open until the answers are sent.'); }
+  }, []);
+
+  useEffect(() => { loadSheets().then(stored => setSheets(stored.map(sheet => (sheet.status === 'PROCESSING' || sheet.status === 'UPLOADED') ? { ...sheet, status: 'REVIEW_REQUIRED' } : sheet.status === 'SYNCING' ? { ...sheet, status: 'PENDING_SYNC' } : sheet))).catch(() => setMessage('Saved scans could not be loaded from this device.')); }, []);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+
+  const templateOf = (formId: string | null) => (formId ? getClient().template(formId) : null);
+
+  const importFiles = async (files: FileList | File[]) => {
+    const list = Array.from(files);
+    if (!list.length) return;
+    if (!usableForms.length) { setMessage('Create an evaluation form first: the scanner recognises sheets printed from your forms.'); return; }
+    setBusy(true); setMessage('');
+    const omr = getClient();
+    try {
+      for (const file of list) {
+        let blobs: Blob[];
+        try { blobs = await fileToPages(file, (done, total) => setProgress(`${file.name}: preparing page ${done} of ${total}`)); }
+        catch (error) { setMessage(error instanceof Error ? error.message : `"${file.name}" could not be opened.`); continue; }
+        const pages: ScanSheet['pages'] = [];
+        for (let index = 0; index < blobs.length; index++) {
+          setProgress(`${file.name}: reading page ${index + 1} of ${blobs.length}`);
+          let reading: WorkerReading;
+          try { reading = await omr.read(blobs[index]); } catch { reading = { ok: false, reason: 'marks_not_found', baseline: 0, items: {} }; }
+          pages.push({ id: id(), blob: blobs[index], reading });
+        }
+        const groups = groupPages(pages.map(page => ({ ok: !!page.reading?.ok, code: page.reading?.code, page: page.reading?.page, total: page.reading?.total })));
+        for (const group of groups) {
+          const groupPagesList = group.map(index => pages[index]);
+          const first = groupPagesList.find(page => page.reading?.ok);
+          const sheet: ScanSheet = {
+            id: id(), createdAt: new Date().toISOString(), fileName: file.name, formId: first?.reading?.formId ?? null, status: 'REVIEW_REQUIRED',
+            pages: groupPagesList, answers: emptyAnswers(), reviewed: {}, corrected: {}, comments: ''
+          };
+          sheet.answers = answersFromReadings(mergedReadings(sheet));
+          await persist(sheet);
+        }
+      }
+    } finally { setBusy(false); setProgress(''); }
+  };
+
+  const mutate = (sheetId: string, change: (sheet: ScanSheet) => ScanSheet) => {
+    const current = sheetsRef.current.find(entry => entry.id === sheetId);
+    if (current) void persist(change(current));
+  };
+
+  const rereadPage = async (sheetId: string, pageId: string, forced?: { formId: string; page: number }, blobOverride?: Blob) => {
+    const sheet = sheetsRef.current.find(entry => entry.id === sheetId);
+    const page = sheet?.pages.find(entry => entry.id === pageId);
+    if (!sheet || !page) return;
+    setBusy(true);
+    try {
+      const blob = blobOverride ?? page.blob;
+      const reading = await getClient().read(blob, forced);
+      const pages = sheet.pages.map(entry => entry.id === pageId ? { ...entry, blob, reading } : entry);
+      const next: ScanSheet = { ...sheet, pages, formId: sheet.formId ?? reading.formId ?? forced?.formId ?? null };
+      const incoming = reading.ok ? reading.items : {};
+      const answers = { ...next.answers, choices: { ...next.answers.choices }, consent: next.answers.consent };
+      for (const [key, value] of Object.entries(incoming)) { if (key === '__consent__') answers.consent = value.selected.length > 0; else answers.choices[key] = [...value.selected]; }
+      const corrected = { ...next.corrected }, reviewed = { ...next.reviewed };
+      for (const key of Object.keys(incoming)) { delete corrected[key]; delete reviewed[key]; }
+      await persist({ ...next, answers, corrected, reviewed });
+    } finally { setBusy(false); }
+  };
+
+  const syncOne = useCallback(async (sheet: ScanSheet) => {
+    const form = forms.find(entry => entry.id === sheet.formId);
+    const template = form ? getClient().template(form.id) : null;
+    if (!form || !template) { await persist({ ...sheet, status: 'FAILED', error: 'The evaluation form for this sheet no longer exists.' }); return; }
+    await persist({ ...sheet, status: 'SYNCING', error: undefined });
+    const readings = Object.values(sheet.pages.map(page => page.reading?.ok ? page.reading.items : {}));
+    const confidenceValues = readings.flatMap(items => Object.values(items)).filter(reading => reading.status === 'marked').map(reading => reading.confidence);
+    const confidence = confidenceValues.length ? confidenceValues.reduce((a, b) => a + b, 0) / confidenceValues.length : 0;
+    try {
+      const response = await apiFetch('/api/admin/scanned-evaluations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': sheet.id },
+        body: JSON.stringify({
+          formId: form.id, answers: buildApiAnswers(form, template, sheet.answers), comments: sheet.answers.texts['__comments__'] || '', consentOnPaper: sheet.answers.consent,
+          scan: { fileName: sheet.fileName, pages: sheet.pages.length, scannedAt: sheet.createdAt, confidence, correctedCount: Object.values(sheet.corrected).filter(Boolean).length }
+        })
+      });
+      if (response.ok) { await persist({ ...sheet, status: 'SYNCED', syncedAt: new Date().toISOString(), error: undefined }); return; }
+      const body = await response.json().catch(() => ({})) as { error?: string };
+      if ([400, 404, 409, 413, 422].includes(response.status)) await persist({ ...sheet, status: 'FAILED', error: body.error || 'The server rejected these answers.' });
+      else await persist({ ...sheet, status: 'PENDING_SYNC', error: response.status === 401 || response.status === 403 ? 'Sign in again to send this sheet. It is kept on this device.' : 'The server could not be reached. It will be sent again automatically.' });
+    } catch {
+      await persist({ ...sheet, status: 'PENDING_SYNC', error: 'No connection. It is kept on this device and will be sent automatically.' });
+    }
+  }, [forms, persist]);
+
+  const syncAll = useCallback(async () => {
+    if (syncing.current || !navigator.onLine) return;
+    syncing.current = true;
+    try {
+      for (const sheet of sheetsRef.current.filter(entry => entry.status === 'VERIFIED' || entry.status === 'PENDING_SYNC')) {
+        const latest = sheetsRef.current.find(entry => entry.id === sheet.id) || sheet;
+        await syncOne(latest);
+      }
+    } finally { syncing.current = false; }
+  }, [syncOne]);
+  useEffect(() => {
+    void syncAll();
+    const timer = window.setInterval(() => void syncAll(), 15000);
+    window.addEventListener('online', syncAll);
+    return () => { window.clearInterval(timer); window.removeEventListener('online', syncAll); };
+  }, [syncAll, waiting]);
+
+  const confirmSheet = (sheetId: string) => mutate(sheetId, sheet => ({ ...sheet, status: 'VERIFIED', verifiedAt: new Date().toISOString(), error: undefined }));
+  const confirmClean = () => {
+    for (const sheet of sheets.filter(entry => entry.status === 'REVIEW_REQUIRED')) {
+      const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId);
+      if (!form || !template) continue;
+      const flags = sheetFlags(sheet, form, template);
+      if (flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent) confirmSheet(sheet.id);
+    }
+  };
+  const deleteSheet = async (sheet: ScanSheet) => {
+    if (['PENDING_SYNC', 'SYNCING', 'VERIFIED'].includes(sheet.status)) { setMessage('This sheet has not reached the server yet, so it cannot be removed.'); return; }
+    if (!window.confirm('Remove this scan from this device? This cannot be undone.')) return;
+    setSheets(current => current.filter(entry => entry.id !== sheet.id)); setSelected(null);
+    await removeSheet(sheet.id).catch(() => undefined);
+  };
+
+  const counts = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const sheet of sheets) result[sheet.status] = (result[sheet.status] || 0) + 1;
+    return result;
+  }, [sheets]);
+  const scannedInSystem = useMemo(() => evaluations.filter(entry => entry.verificationMethod === 'scanned_questionnaire').length, [evaluations]);
+  const shown = sheets.filter(sheet => filter === 'ALL' || sheet.status === filter);
+  const current = sheets.find(sheet => sheet.id === selected) || null;
+  const cleanCount = sheets.filter(sheet => {
+    if (sheet.status !== 'REVIEW_REQUIRED') return false;
+    const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId);
+    if (!form || !template) return false;
+    const flags = sheetFlags(sheet, form, template);
+    return flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent;
+  }).length;
+
+  const reviewApi: ReviewApi | null = current ? {
+    busy,
+    change: sheet => void persist(sheet),
+    rotate: async (pageId, degrees) => { const page = current.pages.find(entry => entry.id === pageId); if (page) await rereadPage(current.id, pageId, undefined, await rotateBlob(page.blob, degrees)); },
+    removePage: pageId => mutate(current.id, sheet => ({ ...sheet, pages: sheet.pages.filter(entry => entry.id !== pageId) })),
+    movePage: (pageId, direction) => mutate(current.id, sheet => {
+      const index = sheet.pages.findIndex(entry => entry.id === pageId), target = index + direction;
+      if (index < 0 || target < 0 || target >= sheet.pages.length) return sheet;
+      const pages = [...sheet.pages]; [pages[index], pages[target]] = [pages[target], pages[index]];
+      return { ...sheet, pages };
+    }),
+    reread: (pageId, forced) => void rereadPage(current.id, pageId, forced),
+    confirm: () => confirmSheet(current.id)
+  } : null;
+
+  const printTemplate = printForm ? templateOf(printForm) : null;
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-xl border border-slate-200 bg-white p-4 md:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><ScanLine className="w-5 h-5" />OCR Document Scanner</h2>
+            <p className="text-sm text-slate-600 mt-1 max-w-3xl">Import scans of paper questionnaires printed from this system. Marked circles and boxes are read automatically; you check every sheet before it is saved. Handwritten text is shown as a picture for you to type in.</p>
+          </div>
+          <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full ${online ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>{online ? 'Online: confirmed sheets are sent automatically' : <><WifiOff className="w-3.5 h-3.5" />Offline: scans are kept on this device</>}</span>
+        </div>
+
+        <div
+          onDragOver={event => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+          onDrop={event => { event.preventDefault(); setDragging(false); void importFiles(event.dataTransfer.files); }}
+          className={`mt-4 rounded-xl border-2 border-dashed p-6 text-center ${dragging ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50'}`}>
+          <FileUp className="w-7 h-7 mx-auto text-slate-500" />
+          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG or PNG files here, or</p>
+          <label className="mt-2 inline-block px-4 py-2 rounded-lg bg-slate-900 text-white text-sm cursor-pointer">
+            Choose files<input type="file" multiple accept={ACCEPTED} className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
+          </label>
+          <p className="mt-2 text-xs text-slate-500">Scan from the IRIScan Express software, save as PDF, JPG or PNG (300 dpi, upright, whole page), then import the file. TIFF is not supported by browsers.</p>
+          {busy && <p className="mt-2 text-sm text-blue-700 inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" />{progress || 'Working…'}</p>}
+        </div>
+        {message && <p role="status" className="mt-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{message}</p>}
+
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-medium text-slate-800">Print a blank scannable questionnaire</summary>
+          <div className="mt-2 flex flex-wrap gap-2 items-center">
+            <select value={printForm} onChange={event => setPrintForm(event.target.value)} className="border rounded px-2 py-1.5 bg-white max-w-sm">
+              <option value="">Choose an evaluation form…</option>
+              {usableForms.map(form => <option key={form.id} value={form.id}>{form.title}</option>)}
+            </select>
+            <button disabled={!printTemplate} onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-900 text-white disabled:opacity-40"><Printer className="w-4 h-4" />Print</button>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">Print at 100% (actual size, no “fit to page”) on A4, with a pen or black ink. Only sheets printed here carry the corner squares and form code the reader needs.</p>
+        </details>
+      </section>
+
+      <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 gap-2">
+        {([['ALL', 'All scans', sheets.length], ...(Object.keys(STATUS_LABEL) as ScanStatus[]).map(status => [status, STATUS_LABEL[status], counts[status] || 0])] as Array<[string, string, number]>).map(([key, label, count]) => (
+          <button key={key} onClick={() => setFilter(key as ScanStatus | 'ALL')} className={`rounded-lg border px-2.5 py-2 text-left ${filter === key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white'}`}>
+            <span className="block text-xl font-bold leading-none">{count}</span><span className="block text-xs mt-1 opacity-80">{label}</span>
+          </button>
+        ))}
+        <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2"><span className="block text-xl font-bold leading-none text-emerald-900">{scannedInSystem}</span><span className="block text-xs mt-1 text-emerald-900">Scanned records in the system</span></div>
+      </section>
+
+      {cleanCount > 0 && <button onClick={confirmClean} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Confirm {cleanCount} sheet(s) with no flagged items</button>}
+
+      <section className="rounded-xl border border-slate-200 bg-white divide-y">
+        {shown.length === 0 && <p className="p-5 text-sm text-slate-500">No scans here yet.</p>}
+        {shown.map(sheet => {
+          const form = forms.find(entry => entry.id === sheet.formId);
+          return (
+            <div key={sheet.id} className={`p-3 flex flex-wrap items-center gap-3 ${selected === sheet.id ? 'bg-slate-50' : ''}`}>
+              <button onClick={() => setSelected(selected === sheet.id ? null : sheet.id)} className="text-left flex-1 min-w-[12rem]">
+                <span className="block text-sm font-medium text-slate-900">{sheet.fileName} · {sheet.pages.length} page(s)</span>
+                <span className="block text-xs text-slate-500">{form ? form.title : 'Form not recognised'} · confidence {Math.round(sheetConfidence(sheet) * 100)}% · {new Date(sheet.createdAt).toLocaleString()}</span>
+                {sheet.error && <span className="block text-xs text-red-700 mt-0.5">{sheet.error}</span>}
+              </button>
+              <span className={`text-xs px-2 py-1 rounded-full ${STATUS_STYLE[sheet.status]}`}>{STATUS_LABEL[sheet.status]}</span>
+              <button onClick={() => void deleteSheet(sheet)} className="p-1.5 text-slate-500 hover:text-red-700" aria-label="Remove scan"><Trash2 className="w-4 h-4" /></button>
+            </div>
+          );
+        })}
+      </section>
+
+      {current && reviewApi && (
+        <section className="rounded-xl border border-slate-300 bg-slate-50 p-4">
+          <h3 className="font-semibold text-slate-900 mb-3">Review: {current.fileName}</h3>
+          <ScanReview sheet={current} forms={usableForms} template={templateOf(current.formId)} api={reviewApi} />
+        </section>
+      )}
+
+      {printTemplate && createPortal(
+        <div id="omr-print-root">
+          <style>{`#omr-print-root{display:none}@media print{@page{size:A4;margin:0}body>*:not(#omr-print-root){display:none!important}#omr-print-root{display:block}#omr-print-root svg{page-break-after:always}}`}</style>
+          {Array.from({ length: printTemplate.pages }, (_, index) => <PaperSheetSvg key={index} template={printTemplate} page={index + 1} />)}
+        </div>, document.body)}
+    </div>
+  );
+};

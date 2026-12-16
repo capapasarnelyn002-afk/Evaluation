@@ -27,6 +27,7 @@ import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { EvaluationActivityManager } from '../admin/EvaluationActivityManager';
 import { EvaluationFormBuilder } from '../admin/EvaluationFormBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
+const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
 const WebsiteAppearanceManager = lazy(() => import('../admin/WebsiteAppearanceManager').then(m => ({ default: m.WebsiteAppearanceManager })));
 import { AdminAccountView } from '../admin/AdminAccountView';
@@ -324,6 +325,10 @@ export const AdminDashboardView: React.FC = () => {
       {/* View 4: Surveys & Questionnaires */}
       {currentView === 'surveys' && (
         <AdminSurveyManager />
+      )}
+
+      {currentView === 'scanner' && (
+        <Suspense fallback={<p className="p-6 text-sm text-slate-500">Loading the scanner…</p>}><ScannerView /></Suspense>
       )}
 
       {/* View 5: Results & Reports (AI Executive Reports & Analytics) */}
@@ -816,6 +821,7 @@ export const AdminDashboardView: React.FC = () => {
                     <tr key={sub.id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-5 py-3.5 font-mono text-blue-900 font-bold">
                         {sub.controlNumber}
+                        {sub.verificationMethod === 'scanned_questionnaire' && <span className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">Scanned</span>}
                       </td>
 
                       <td className="px-4 py-3.5">

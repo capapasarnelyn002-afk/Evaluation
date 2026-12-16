@@ -31,6 +31,7 @@ export const TopBar: React.FC = () => {
       case 'activities': return 'Evaluation Activity Management';
       case 'form_builder': return 'Evaluation Form Builder & Rubrics';
       case 'surveys': return 'Survey Management & Stakeholder Assessments';
+      case 'scanner': return 'OCR Document Scanner: Paper Questionnaires';
       case 'reports': return 'Evaluation Results, AI Synthesis & Analytics';
       case 'submissions': return 'Participant Evaluation Submissions Feed';
       case 'users': return 'User Management & Role Permissions';

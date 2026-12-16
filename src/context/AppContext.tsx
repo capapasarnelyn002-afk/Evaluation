@@ -255,7 +255,7 @@ async function getApiError(response: Response, fallback: string): Promise<string
 class TemporaryAuthError extends Error {}
 const clearStoredSession = () => { localStorage.removeItem(LOCAL_STORAGE_ACCESS_TOKEN_KEY); clearRefreshToken(); };
 
-const KNOWN_VIEWS = ['overview', 'activities', 'form_builder', 'surveys', 'reports', 'submissions', 'users', 'audit', 'settings', 'appearance', 'login_page', 'account'];
+const KNOWN_VIEWS = ['overview', 'activities', 'form_builder', 'surveys', 'scanner', 'reports', 'submissions', 'users', 'audit', 'settings', 'appearance', 'login_page', 'account'];
 const isKnownView = (view: string) => KNOWN_VIEWS.includes(view);
 /** The page the address points to, for example /#/activities. Unknown or empty addresses mean the dashboard. */
 const viewFromLocation = (): string => {

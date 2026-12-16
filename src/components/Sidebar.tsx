@@ -10,6 +10,7 @@ import {
   Palette,
   LogIn,
   Calendar,
+  ScanLine,
   Sparkles,
   LogOut,
   ChevronLeft,
@@ -91,6 +92,7 @@ export const Sidebar: React.FC = () => {
         { id: 'activities', label: 'Evaluation Activities', icon: <Calendar className={icon} />, badge: activities.length },
         { id: 'form_builder', label: 'Evaluation Form Builder', icon: <FileEdit className={icon} />, badge: forms.length },
         { id: 'surveys', label: 'Surveys', icon: <ClipboardList className={icon} />, badge: surveys.length },
+        { id: 'scanner', label: 'OCR Document Scanner', icon: <ScanLine className={icon} /> },
       ],
     },
     {
