@@ -135,7 +135,7 @@ export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; a
     : null;
 
   return (
-    <div className="grid lg:grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0 max-w-full">
       {banner && <p role="status" className={`lg:col-span-2 rounded-lg border px-3 py-2 text-sm ${banner.tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : banner.tone === 'amber' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-300 bg-emerald-50 text-emerald-900'}`}>{banner.text}</p>}
       <div>
         <div className="flex flex-wrap items-center gap-2 mb-2 text-sm">
@@ -158,16 +158,16 @@ export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; a
         <p className="text-xs text-slate-500 mt-2">Green rings: answers as they stand now. Amber rings: marks the reader was not sure about.</p>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-3 min-w-0">
         {page && !page.reading?.ok && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm space-y-2">
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm space-y-2 break-words">
             <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" />This page could not be read automatically</p>
             <p>{page.reading?.reason === 'marks_not_found' ? 'The four black corner squares were not all found. This scanner reads sheets printed from this system. If this is a Word questionnaire, upload the Word file (.docx), or save it as a PDF from Word and upload that PDF: both are read by their text. A photo or screenshot of a Word form cannot be read. Otherwise rotate or rescan the page so that none of the corners are cut off.'
               : page.reading?.reason === 'layout_unreadable' ? 'The sheet number strip under the form code is damaged or unclear, so the layout of this paper could not be confirmed. Rescan it flat, in even light, with the whole top edge visible.'
               : page.reading?.reason === 'unknown_form' ? 'The printed code does not match any evaluation form in this system.'
               : 'The form code at the top could not be read. Choose the form and page number below, and make sure the page is upright.'}</p>
             <div className="flex flex-wrap gap-2 items-center">
-              <select value={manualForm} onChange={event => setManualForm(event.target.value)} className="border rounded px-2 py-1 bg-white max-w-[16rem]">
+              <select value={manualForm} onChange={event => setManualForm(event.target.value)} className="border rounded px-2 py-1 bg-white w-full sm:w-auto max-w-full sm:max-w-[16rem]">
                 <option value="">Choose the form…</option>
                 {forms.map(entry => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
               </select>
