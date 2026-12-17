@@ -45,3 +45,20 @@ The repository exposes `npm run build`, `npm run lint` (`tsc --noEmit`), `npm te
 ## Release gate
 
 **BLOCKED — REQUIRES PRODUCTION ACCESS AND P0 VERIFICATION.** Build and local tests pass, but no test has established that the deployed application reaches the intended Supabase project, loads a real published evaluation, persists a real response, or updates analytics. A release reviewer must not approve production on the present evidence.
+
+## OMR scanner changes (December 2026)
+
+Executed in the development workspace with `npm test`, `npm run lint` and `npm run build` after each step. These are **synthetic** tests: pictures drawn by the app's own code, not real paper, pens, phones or webcams. They show that the code does what it says; they say nothing about accuracy on real scans (see `docs/OMR_FIELD_TEST.md`).
+
+| Area | What the automated tests check | Where |
+| --- | --- | --- |
+| Layout 1 (old) | The geometry of the 2.5 mm layout is byte-for-byte unchanged (SHA-256 of items and drawing), so printed sheets keep matching. | `src/omr/omr.test.ts` |
+| Layout 2 (new) | 7.5 mm bubbles, at least 1 mm gap between neighbours, inside the printable area, no overlap between questions, on every page. | `omr.test.ts` |
+| Both layouts | Clean read, tilt/shift, sideways and upside-down, noise, multi-page, double mark, faint mark, missing corners, unknown form, shadow. | `omr.test.ts` |
+| Layout choice | Old and new sheets of the same form are each read with their own positions; a damaged version strip goes to review (`layout_unreadable`). | `omr.test.ts` |
+| Sheet serial | Strip round trip, damage and cross-form rejection, serial survives tilt/noise/rotation, same paper twice reads the same serial. | `omr.test.ts`, `sheetInfo.test.ts` |
+| Grouping | Pages with different serials never join; mixed-paper scans are detected. | `group.test.ts`, `sheetInfo.test.ts` |
+| Duplicate rule | New / retry / duplicate decision, control number per form, who-saved mark that a file name cannot forge. | `src/utils/sheetSerial.test.ts` |
+| Review flags | Flags for multiple, uncertain, low confidence, required blank and unreadable pages on both layouts. | `answers.test.ts` |
+
+A browser run with a mocked API (Playwright, not part of the repository) uploaded printed-sheet PDFs and checked the review banners: new sheet, already saved (Confirm disabled), old sheet without a number, same paper twice in the list. **Not tested**: the live server route against the real database (the duplicate rule rests on the existing unique index on `controlNumber`, which was confirmed in the live schema with a read-only query), real paper, real cameras.
