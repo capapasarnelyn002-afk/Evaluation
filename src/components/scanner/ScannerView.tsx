@@ -10,6 +10,7 @@ import { groupPages } from '../../omr/group';
 import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi } from './ScanReview';
 import { PaperSheetSvg } from './PaperSheetSvg';
 import { WordFormImport } from './WordFormImport';
+import { CameraScanMode } from './CameraScanMode';
 
 const STATUS_STYLE: Record<ScanStatus, string> = {
   UPLOADED: 'bg-slate-100 text-slate-700', PROCESSING: 'bg-blue-100 text-blue-800', REVIEW_REQUIRED: 'bg-amber-100 text-amber-900',
@@ -60,6 +61,7 @@ export const ScannerView: React.FC = () => {
 
   const templateOf = (formId: string | null) => (formId ? getClient().template(formId) : null);
 
+  const [scanMode, setScanMode] = useState(false);
   const importFiles = async (files: FileList | File[]) => {
     const all = Array.from(files);
     // Word files go to the Word import, which reads typed answers and ticked boxes directly.
@@ -245,7 +247,9 @@ export const ScannerView: React.FC = () => {
                   onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
               </label>
             ))}
+            <button type="button" disabled={busy} onClick={() => setScanMode(true)} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer bg-teal-700 ${busy ? 'opacity-60' : ''}`}><ScanLine className="w-4 h-4" />Scan mode (live camera)</button>
           </div>
+          {scanMode && <CameraScanMode onClose={() => setScanMode(false)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files); }} />}
           <p className="mt-2 text-xs text-slate-500"><strong>Scanner (IRIScan):</strong> scan with the scanner software, save as PDF, JPG or PNG, then choose "PDF file" or "Image".</p>
           <p className="mt-2 text-xs text-slate-500">On a phone, "Camera" opens the camera: place the paper flat in good light, keep it upright and take the whole page. Add one photo per page.</p>
           <p className="mt-2 text-xs text-slate-500">Scanner files: 300 dpi, upright, whole page. TIFF is not supported by browsers.</p>
