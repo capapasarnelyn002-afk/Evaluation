@@ -36,7 +36,9 @@ const priorityStyle = (priority: string) => (priority === 'High' ? 'bg-red-100 t
 export const ResultsReportsView: React.FC = () => {
   const { evaluations, activities, systemSettings, addToast } = useApp();
   const [saved] = useState(loadReportState);
-  const [programId, setProgramId] = useState(saved.program);
+  const [selectedId, setSelectedId] = useState(saved.program);
+  // The program whose results are on the page; set only when the report is generated.
+  const [programId, setProgramId] = useState<string | null>(saved.report ? saved.program : null);
   const [report, setReport] = useState<AIExecutiveReport | null>(saved.report);
   const [source, setSource] = useState<'ai' | 'data'>(saved.source);
   const [reportProgram, setReportProgram] = useState(saved.programName);
@@ -45,30 +47,36 @@ export const ResultsReportsView: React.FC = () => {
   // Only programs that have submissions can be reported on; the list shows each with its count.
   const programs = useMemo(() => activities.map(activity => ({ id: activity.id, title: activity.title, count: evaluations.filter(entry => entry.activityId === activity.id).length })).filter(option => option.count > 0), [activities, evaluations]);
   useEffect(() => {
-    if (evaluations.length > 0 && programId !== 'all' && !programs.some(option => option.id === programId)) setProgramId('all');
-  }, [programId, programs, evaluations.length]);
-  useEffect(() => { saveReportState({ program: programId, report, source, programName: reportProgram }); }, [programId, report, source, reportProgram]);
+    if (evaluations.length > 0 && selectedId !== 'all' && !programs.some(option => option.id === selectedId)) { setSelectedId('all'); setProgramId(null); }
+  }, [selectedId, programs, evaluations.length]);
+  useEffect(() => { saveReportState({ program: programId ?? selectedId, report, source, programName: reportProgram }); }, [programId, selectedId, report, source, reportProgram]);
 
-  const programTitle = programId === 'all' ? 'All programs with submissions' : activities.find(activity => activity.id === programId)?.title || 'Selected program';
-  const scoped = useMemo(() => (programId === 'all' ? evaluations : evaluations.filter(entry => entry.activityId === programId)), [evaluations, programId]);
-  const model = useMemo(() => buildResultsModel({ evaluations, activities, programId, programTitle }), [evaluations, activities, programId, programTitle]);
-  const monthly = useMemo(() => monthlyResults(programId === 'all' ? activities : activities.filter(activity => activity.id === programId), scoped), [activities, programId, scoped]);
+  const activeId = programId ?? selectedId;
+  const titleOf = (id: string) => (id === 'all' ? 'All programs with submissions' : activities.find(activity => activity.id === id)?.title || 'Selected program');
+  const programTitle = activeId === 'all' ? 'All programs with submissions' : activities.find(activity => activity.id === activeId)?.title || 'Selected program';
+  const scoped = useMemo(() => (activeId === 'all' ? evaluations : evaluations.filter(entry => entry.activityId === activeId)), [evaluations, activeId]);
+  const model = useMemo(() => buildResultsModel({ evaluations, activities, programId: activeId, programTitle }), [evaluations, activities, activeId, programTitle]);
+  const monthly = useMemo(() => monthlyResults(activeId === 'all' ? activities : activities.filter(activity => activity.id === activeId), scoped), [activities, activeId, scoped]);
   const sessions = useMemo(() => monthly.flatMap(result => result.sessions.map(session => ({ ...session, month: result.label }))), [monthly]);
-  const scopeTag = `Program: ${programId === 'all' ? 'All programs' : programTitle}`;
+  const scopeTag = `Program: ${activeId === 'all' ? 'All programs' : programTitle}`;
 
+  const picked = useMemo(() => (selectedId === 'all' ? evaluations : evaluations.filter(entry => entry.activityId === selectedId)), [evaluations, selectedId]);
   const generate = async () => {
-    if (!scoped.length) return;
+    if (!picked.length) return;
     setBusy(true);
-    const scope = { program: programTitle, submissions: model.submissions, targetParticipants: model.target > 0 ? model.target : undefined };
+    // Everything below is computed for the chosen program only, then shown.
+    const chosenTitle = titleOf(selectedId);
+    const chosenModel = buildResultsModel({ evaluations, activities, programId: selectedId, programTitle: chosenTitle });
+    const scope = { program: chosenTitle, submissions: chosenModel.submissions, targetParticipants: chosenModel.target > 0 ? chosenModel.target : undefined };
     try {
       let aiReport: AIExecutiveReport | null = null;
       try {
-        const response = await apiFetch('/api/ai/executive-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activityId: programId === 'all' ? undefined : programId, timeFrame: 'Academic Year 2025-2026' }) });
+        const response = await apiFetch('/api/ai/executive-report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activityId: selectedId === 'all' ? undefined : selectedId, timeFrame: 'Academic Year 2025-2026' }) });
         if (response.ok) aiReport = ((await response.json()) as { report?: AIExecutiveReport }).report || null;
       } catch { /* the report is then built from the recorded data */ }
-      const base = aiReport || buildLocalReport(scoped, model.areas.map(area => ({ label: area.label, key: area.label, score: area.score })), programTitle, systemSettings.institutionName, new Date().toISOString().slice(0, 10));
-      setReport(withAnalysis(withExactCounts(base, scope), model, scoped));
-      setSource(aiReport ? 'ai' : 'data'); setReportProgram(programTitle);
+      const base = aiReport || buildLocalReport(picked, chosenModel.areas.map(area => ({ label: area.label, key: area.label, score: area.score })), chosenTitle, systemSettings.institutionName, new Date().toISOString().slice(0, 10));
+      setReport(withAnalysis(withExactCounts(base, scope), chosenModel, picked));
+      setSource(aiReport ? 'ai' : 'data'); setReportProgram(chosenTitle); setProgramId(selectedId);
       addToast({ type: 'success', title: 'Executive Report Generated', description: aiReport ? 'Written by the AI service; the counts, ratings and quoted comments come from the recorded data.' : 'Built from the recorded ratings and comments.' });
       window.setTimeout(() => document.getElementById('executive-report')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch {
@@ -81,77 +89,17 @@ export const ResultsReportsView: React.FC = () => {
 
   return (
     <div className="space-y-6 rounded-xl bg-slate-50 p-0 sm:p-1">
-      {/* 1. Executive summary */}
-      <Section id="sec-summary" number={1} title="Executive Summary" purpose="The main figures of the evaluations at a glance." scope={scopeTag}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Card label="Total submissions" value={String(model.submissions)} />
-          <Card label="Response rate" value={model.responseRate !== null ? `${model.responseRate}%` : '—'} hint={model.responseRate === null ? 'Set the target participants of the activity' : `${model.submissions} of ${model.target} targeted`} />
-          <Card label="Overall mean rating" value={model.mean !== null ? `${model.mean.toFixed(2)} / 5` : '—'} hint={model.mean !== null ? `${meanStatus(model.mean)} (target ${BENCHMARK.toFixed(1)})` : 'No ratings yet'} />
-          <Card label="Total target participants" value={model.target > 0 ? String(model.target) : 'Not set'} />
-        </div>
-        <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">{model.summary}</p>
-      </Section>
-
-      {/* 2. Evaluation analytics */}
-      <Section id="sec-analytics" number={2} title="Evaluation Analytics" purpose="How the ratings and the comments are distributed." scope={scopeTag}>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="mb-2 text-sm font-bold text-slate-900">A. Rating Distribution</h3>
-            <ColumnChart title="Number of responses per rating" items={model.distribution.map((n, index) => ({ label: `Rating ${index + 1}`, value: n }))} />
-            <p className="mt-1 text-xs text-slate-500">{total} rating{total === 1 ? '' : 's'} counted in all rating questions.</p>
-          </div>
-          <div>
-            <h3 className="mb-2 text-sm font-bold text-slate-900">B. Sentiment of the Comments</h3>
-            <StackedBar title="Sentiment of the comments" parts={[
-              { label: 'Positive', value: model.sentiment.positive, colour: '#15803d' },
-              { label: 'Neutral', value: model.sentiment.neutral, colour: '#94a3b8' },
-              { label: 'Negative', value: model.sentiment.negative, colour: '#b91c1c' }
-            ]} />
-          </div>
-        </div>
-        <div className="mt-6">
-          <h3 className="mb-2 text-sm font-bold text-slate-900">C. Average Rating per Question</h3>
-          {model.areas.length ? <BarChart title="Average rating per question" max={5} target={BENCHMARK} items={model.areas.map(area => ({ label: area.label, value: area.score }))} /> : <p className="text-sm text-slate-500">No ratings recorded yet.</p>}
-        </div>
-      </Section>
-
-      {/* 3. Institutional performance */}
-      <Section id="sec-performance" number={3} title="Institutional Performance" purpose={`Areas at or above, and below, the ${BENCHMARK.toFixed(1)} target.`} scope={scopeTag}>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />A. Recurring Institutional Strengths</h3>
-            {model.strengths.length ? (
-              <ul className="space-y-2">{model.strengths.map(item => (
-                <li key={item.label} className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-xs">
-                  <div className="flex items-baseline justify-between gap-3"><span className="font-semibold text-slate-900">{item.label}</span><span className="font-bold tabular-nums text-emerald-900">{item.score.toFixed(2)} / 5</span></div>
-                  <p className="mt-1 text-slate-600">{item.text}</p>
-                </li>))}</ul>
-            ) : <p className="text-sm text-slate-500">{model.areas.length ? `No area has reached the ${BENCHMARK.toFixed(1)} target yet.` : 'No ratings recorded yet.'}</p>}
-          </div>
-          <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4" aria-hidden="true" />B. Areas for Remediation / Interventions</h3>
-            {model.remediation.length ? (
-              <ul className="space-y-2">{model.remediation.map(item => (
-                <li key={item.label} className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs">
-                  <div className="flex items-baseline justify-between gap-3"><span className="font-semibold text-slate-900">{item.label}</span><span className="font-bold tabular-nums text-amber-900">{item.score.toFixed(2)} / 5</span></div>
-                  <p className="mt-1 text-slate-600">{item.text}</p>
-                </li>))}</ul>
-            ) : <p className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-emerald-900">{model.areas.length ? `All areas meet the ${BENCHMARK.toFixed(1)} target. No immediate remediation is required.` : 'No ratings recorded yet.'}</p>}
-          </div>
-        </div>
-      </Section>
-
       {/* 4. AI-assisted executive report generator */}
-      <Section id="sec-generator" number={4} title="AI-Assisted Executive Report Generator" purpose="Choose the program, then generate the report from the recorded submissions and comments.">
+      <Section id="sec-generator" number={1} title="AI-Assisted Executive Report Generator" purpose="Choose the program, then generate the report from the recorded submissions and comments.">
         <div className="flex flex-col gap-4 md:flex-row md:items-end">
           <label className="block flex-1 text-xs font-semibold text-slate-700">Evaluation Program
-            <select value={programId} onChange={event => setProgramId(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900">
+            <select value={selectedId} onChange={event => { setSelectedId(event.target.value); setProgramId(null); setReport(null); }} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm font-normal text-slate-900">
               <option value="all">All programs with submissions ({evaluations.length})</option>
               {programs.map(option => <option key={option.id} value={option.id}>{option.title} ({option.count} submission{option.count === 1 ? '' : 's'})</option>)}
             </select>
           </label>
-          <p className="text-sm font-semibold text-slate-700 md:pb-2">Total available responses: <span className="tabular-nums">{scoped.length}</span></p>
-          <button onClick={() => void generate()} disabled={busy || !scoped.length} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#0b2e5c] px-4 text-sm font-bold text-white hover:bg-[#08234a] disabled:opacity-50">
+          <p className="text-sm font-semibold text-slate-700 md:pb-2">Total available responses: <span className="tabular-nums">{picked.length}</span></p>
+          <button onClick={() => void generate()} disabled={busy || !picked.length} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#0b2e5c] px-4 text-sm font-bold text-white hover:bg-[#08234a] disabled:opacity-50">
             <Sparkles className="h-4 w-4" aria-hidden="true" />{busy ? 'Generating report…' : 'Generate Executive Report'}
           </button>
         </div>
@@ -199,6 +147,67 @@ export const ResultsReportsView: React.FC = () => {
         )}
       </Section>
 
+      {programId !== null && (<>
+      {/* 1. Executive summary */}
+      <Section id="sec-summary" number={2} title="Executive Summary" purpose="The main figures of the evaluations at a glance." scope={scopeTag}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Card label="Total submissions" value={String(model.submissions)} />
+          <Card label="Response rate" value={model.responseRate !== null ? `${model.responseRate}%` : '—'} hint={model.responseRate === null ? 'Set the target participants of the activity' : `${model.submissions} of ${model.target} targeted`} />
+          <Card label="Overall mean rating" value={model.mean !== null ? `${model.mean.toFixed(2)} / 5` : '—'} hint={model.mean !== null ? `${meanStatus(model.mean)} (target ${BENCHMARK.toFixed(1)})` : 'No ratings yet'} />
+          <Card label="Total target participants" value={model.target > 0 ? String(model.target) : 'Not set'} />
+        </div>
+        <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">{model.summary}</p>
+      </Section>
+
+      {/* 2. Evaluation analytics */}
+      <Section id="sec-analytics" number={3} title="Evaluation Analytics" purpose="How the ratings and the comments are distributed." scope={scopeTag}>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div>
+            <h3 className="mb-2 text-sm font-bold text-slate-900">A. Rating Distribution</h3>
+            <ColumnChart title="Number of responses per rating" items={model.distribution.map((n, index) => ({ label: `Rating ${index + 1}`, value: n }))} />
+            <p className="mt-1 text-xs text-slate-500">{total} rating{total === 1 ? '' : 's'} counted in all rating questions.</p>
+          </div>
+          <div>
+            <h3 className="mb-2 text-sm font-bold text-slate-900">B. Sentiment of the Comments</h3>
+            <StackedBar title="Sentiment of the comments" parts={[
+              { label: 'Positive', value: model.sentiment.positive, colour: '#15803d' },
+              { label: 'Neutral', value: model.sentiment.neutral, colour: '#94a3b8' },
+              { label: 'Negative', value: model.sentiment.negative, colour: '#b91c1c' }
+            ]} />
+          </div>
+        </div>
+        <div className="mt-6">
+          <h3 className="mb-2 text-sm font-bold text-slate-900">C. Average Rating per Question</h3>
+          {model.areas.length ? <BarChart title="Average rating per question" max={5} target={BENCHMARK} items={model.areas.map(area => ({ label: area.label, value: area.score }))} /> : <p className="text-sm text-slate-500">No ratings recorded yet.</p>}
+        </div>
+      </Section>
+
+      {/* 3. Institutional performance */}
+      <Section id="sec-performance" number={4} title="Institutional Performance" purpose={`Areas at or above, and below, the ${BENCHMARK.toFixed(1)} target.`} scope={scopeTag}>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div>
+            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-emerald-900"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />A. Recurring Institutional Strengths</h3>
+            {model.strengths.length ? (
+              <ul className="space-y-2">{model.strengths.map(item => (
+                <li key={item.label} className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-xs">
+                  <div className="flex items-baseline justify-between gap-3"><span className="font-semibold text-slate-900">{item.label}</span><span className="font-bold tabular-nums text-emerald-900">{item.score.toFixed(2)} / 5</span></div>
+                  <p className="mt-1 text-slate-600">{item.text}</p>
+                </li>))}</ul>
+            ) : <p className="text-sm text-slate-500">{model.areas.length ? `No area has reached the ${BENCHMARK.toFixed(1)} target yet.` : 'No ratings recorded yet.'}</p>}
+          </div>
+          <div>
+            <h3 className="mb-2 flex items-center gap-1.5 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4" aria-hidden="true" />B. Areas for Remediation / Interventions</h3>
+            {model.remediation.length ? (
+              <ul className="space-y-2">{model.remediation.map(item => (
+                <li key={item.label} className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-xs">
+                  <div className="flex items-baseline justify-between gap-3"><span className="font-semibold text-slate-900">{item.label}</span><span className="font-bold tabular-nums text-amber-900">{item.score.toFixed(2)} / 5</span></div>
+                  <p className="mt-1 text-slate-600">{item.text}</p>
+                </li>))}</ul>
+            ) : <p className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-emerald-900">{model.areas.length ? `All areas meet the ${BENCHMARK.toFixed(1)} target. No immediate remediation is required.` : 'No ratings recorded yet.'}</p>}
+          </div>
+        </div>
+      </Section>
+
       {/* 5. Monthly results */}
       <Section id="sec-monthly" number={5} title="Monthly Results of the Training Sessions" purpose="Each session is counted in the month of its date, from the recorded evaluations." scope={scopeTag}>
         {sessions.length === 0 ? <p className="text-sm text-slate-500">No training sessions yet.</p> : (<>
@@ -221,6 +230,7 @@ export const ResultsReportsView: React.FC = () => {
       <Section id="sec-matrix" number={6} title="AI Strategic Recommendations & Action Matrix" purpose="Each recommendation rests on a measured finding of the evaluations above." scope={scopeTag}>
         <MatrixTable rows={model.matrix} />
       </Section>
+      </>)}
     </div>
   );
 };
