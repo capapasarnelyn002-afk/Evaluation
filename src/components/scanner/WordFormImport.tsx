@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, FileText, Loader2, Trash2 } from 'lucide-r
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
 import { readFilledDocx, type FilledEntry } from '../../utils/filledDocx';
-import { documentTitles, extractAnswers, formQuestions, surveyQuestions, type FillQuestion, type FillResult, type FillValue } from '../../utils/fillMatcher';
+import { documentTitles, extractAnswers, formQuestions, summarize, surveyQuestions, type FillQuestion, type FillResult, type FillValue } from '../../utils/fillMatcher';
 import { bestTitleMatch } from '../../utils/titleMatch';
 
 type Target = { kind: 'survey' | 'form'; id: string };
@@ -13,7 +13,7 @@ interface Item {
   entries: FilledEntry[];
   titles: string[];
   target: Target | null;
-  matchedByTitle: boolean;
+  matchedBy?: 'title' | 'questions';
   edits: Record<string, FillValue | undefined>;
   consent: boolean;
   state: 'review' | 'saving' | 'saved' | 'error';
@@ -54,7 +54,18 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
         if (!entries.length) { setMessage(`"${file.name}" has no text to read.`); continue; }
         const titles = documentTitles(entries, file.name);
         const match = bestTitleMatch(titles, targets, entry => entry.title);
-        added.push({ id: crypto.randomUUID(), fileName: file.name, entries, titles, target: match ? { kind: match.item.kind, id: match.item.id } : null, matchedByTitle: !!match, edits: {}, consent: false, state: 'review' });
+        // No clear title (for example a Bisaya version with another title): use the form whose questions are found in the document.
+        let target: Target | null = match ? { kind: match.item.kind, id: match.item.id } : null;
+        let how: Item['matchedBy'] = match ? 'title' : undefined;
+        if (!target) {
+          const scored = targets.map(entry => {
+            const found = extractAnswers(entries, questionsFor(entry)).filter(result => result.status !== 'not_found').length;
+            const total = questionsFor(entry).length;
+            return { entry, ratio: total ? found / total : 0, total };
+          }).sort((a, b) => b.ratio - a.ratio);
+          if (scored[0] && scored[0].ratio >= 0.7 && (!scored[1] || scored[0].ratio - scored[1].ratio >= 0.15)) { target = { kind: scored[0].entry.kind, id: scored[0].entry.id }; how = 'questions'; }
+        }
+        added.push({ id: crypto.randomUUID(), fileName: file.name, entries, titles, target, matchedBy: how, edits: {}, consent: false, state: 'review' });
       } catch (error) {
         setMessage(error instanceof Error ? `"${file.name}": ${error.message}` : `"${file.name}" could not be read.`);
       }
@@ -159,7 +170,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
                   <p className="truncate text-xs text-slate-500">Title read: {item.titles[0]}</p>
                 </div>
                 <select aria-label={`Place ${item.fileName} into`} disabled={item.state === 'saved'} value={targetKey(item.target)} className="max-w-xs rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
-                  onChange={event => { const [kind, ...rest] = event.target.value.split(':'); update(item.id, { target: event.target.value ? { kind: kind as Target['kind'], id: rest.join(':') } : null, matchedByTitle: false, edits: {} }); }}>
+                  onChange={event => { const [kind, ...rest] = event.target.value.split(':'); update(item.id, { target: event.target.value ? { kind: kind as Target['kind'], id: rest.join(':') } : null, matchedBy: undefined, edits: {} }); }}>
                   <option value="">Choose where this goes…</option>
                   <optgroup label="Surveys">{targets.filter(entry => entry.kind === 'survey').map(entry => <option key={entry.id} value={`survey:${entry.id}`}>{entry.title}</option>)}</optgroup>
                   <optgroup label="Evaluation forms">{targets.filter(entry => entry.kind === 'form').map(entry => <option key={entry.id} value={`form:${entry.id}`}>{entry.title}</option>)}</optgroup>
@@ -169,7 +180,15 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
               {!item.target && <p className="flex items-start gap-2 p-3 text-xs text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />No survey or form has a clear matching title. Choose where this file goes.</p>}
               {item.target && (
                 <div className="p-3">
-                  <p className="mb-2 text-xs text-slate-600">{item.matchedByTitle ? 'Matched by title to' : 'Placed in'} <span className="font-semibold text-slate-900">{targets.find(entry => targetKey({ kind: entry.kind, id: entry.id }) === targetKey(item.target))?.title}</span>. Check every answer.</p>
+                  <p className="mb-2 text-xs text-slate-600">{item.matchedBy === 'title' ? 'Matched by title to' : item.matchedBy === 'questions' ? 'Matched by its questions to' : 'Placed in'} <span className="font-semibold text-slate-900">{targets.find(entry => targetKey({ kind: entry.kind, id: entry.id }) === targetKey(item.target))?.title}</span>. Check every answer.</p>
+                  {(() => {
+                    const sum = summarize(results, questions, result => valueOf(item, result));
+                    return (
+                      <p className="mb-2 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-900">
+                        Ratings read: {sum.ratingsRead} of {sum.ratingsTotal}{sum.meanRating !== null ? ` (mean ${sum.meanRating.toFixed(2)})` : ''} · Other answers read: {sum.answersRead} of {sum.answersTotal}{sum.needsCheck ? ` · Needs checking: ${sum.needsCheck}` : ''}
+                      </p>
+                    );
+                  })()}
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[520px] border-collapse text-xs">
                       <thead><tr className="bg-slate-50 text-left text-slate-600"><th className="border border-slate-200 p-1.5">Question</th><th className="w-56 border border-slate-200 p-1.5">Answer read</th><th className="w-28 border border-slate-200 p-1.5">Result</th></tr></thead>

@@ -17,7 +17,7 @@ const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
 export const CHECKED = '☒';
 export const UNCHECKED = '☐';
 
-const CHECKED_GLYPHS = /[☒☑✔✓✅🗹■◉⦿]/g;
+const CHECKED_GLYPHS = /[☒☑✔✓✅🗹■◉⦿✗✘√]/g;
 const UNCHECKED_GLYPHS = /[☐□○◯]/g;
 // Wingdings / Wingdings 2 characters that Word uses for check boxes.
 const CHECKED_SYMBOLS = new Set(['F0FE', 'F0FD', 'F078', 'F0FC', 'F052', 'F0D6', '2612', '2611']);
@@ -28,6 +28,9 @@ const clean = (value: string) => value.replace(/[\u00a0\s]+/g, ' ').trim();
 /** Turns typed check marks into the two normal signs. */
 export const normalizeMarks = (value: string): string =>
   value
+    // a mark written on a blank line: "__X__ None" is ticked, "____ Some" is empty
+    .replace(/(?<![A-Za-z0-9])_*\s*[xX✓✔√]\s*_+|_+\s*[xX✓✔√]\s*_*(?=\s*[A-Za-zÀ-ÿ(])/g, ` ${CHECKED} `)
+    .replace(/_{2,}/g, ` ${UNCHECKED} `)
     .replace(/\[\s*[xX✓✔]\s*\]|\(\s*[xX✓✔]\s*\)/g, CHECKED)
     .replace(/\[\s*\]|\(\s*\)/g, UNCHECKED)
     .replace(CHECKED_GLYPHS, CHECKED)

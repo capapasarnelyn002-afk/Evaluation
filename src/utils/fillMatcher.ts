@@ -6,7 +6,7 @@ import type { EvaluationForm, FormQuestion, Survey } from '../types';
 import { CHECKED, UNCHECKED, type FilledEntry } from './filledDocx';
 import { titleScore, titleTokens } from './titleMatch';
 
-export type FillKind = 'rating' | 'single' | 'multiple' | 'text' | 'number';
+export type FillKind = 'rating' | 'single' | 'multiple' | 'text' | 'number' | 'date' | 'time' | 'email';
 export interface FillQuestion {
   id: string;
   label: string;
@@ -46,7 +46,8 @@ export const formQuestions = (form: EvaluationForm): FillQuestion[] => {
       else if (question.type === 'single_choice' || question.type === 'dropdown') out.push({ ...base, kind: 'single' });
       else if (question.type === 'yes_no') out.push({ ...base, kind: 'single', options: ['Yes', 'No'] });
       else if (question.type === 'multiple_choice') out.push({ ...base, kind: 'multiple' });
-      else if (question.type === 'short_text' || question.type === 'paragraph') out.push({ ...base, kind: 'text' });
+      else if (['short_text', 'paragraph', 'long_text'].includes(question.type)) out.push({ ...base, kind: 'text' });
+      else if (['date', 'time', 'email'].includes(question.type)) out.push({ ...base, kind: question.type as FillKind });
       else if ((question.type as string) === 'number') out.push({ ...base, kind: 'number' });
     }
   }
@@ -54,7 +55,12 @@ export const formQuestions = (form: EvaluationForm): FillQuestion[] => {
 };
 
 const norm = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-const stripNumber = (value: string) => value.replace(/^\s*(?:q(?:uestion)?\s*)?\d{1,3}\s*[.):\-]\s*/i, '').replace(/^\s*[a-z]\s*[.)]\s+/i, '');
+const stripNumber = (value: string) => value
+  .replace(/^\s*(?:q(?:uestion)?\s*)?\d{1,3}\s*[.):\-]\s*/i, '')
+  .replace(/^\s*[A-Za-z]\.\d{1,2}[.)]?\s*/, '')
+  .replace(/^\s*(?:[ivxlc]+|[a-z])\s*[.)]\s+/i, '');
+/** "Resource Speaker 2: Was well prepared" is compared without the speaker prefix; the order of the questions tells the speakers apart. */
+const bareLabel = (label: string) => label.replace(/^\s*[^:]{0,40}\bspeaker\s*\d+\s*:\s*/i, '');
 const MARK = new RegExp(`[${CHECKED}${UNCHECKED}]`);
 const stripBoxes = (value: string) => value.replace(new RegExp(`[${CHECKED}${UNCHECKED}]`, 'g'), ' ').replace(/\s+/g, ' ').trim();
 const PLACEHOLDER = /^[\s_.\-–—…·*]*$/;
@@ -64,6 +70,7 @@ const questionTextOf = (entry: FilledEntry) => stripBoxes(stripNumber((entry.cel
 
 const similarity = (entry: FilledEntry, label: string): number => {
   const text = questionTextOf(entry);
+  label = bareLabel(label);
   const own = norm(label);
   if (!own) return 0;
   const full = norm(stripBoxes(stripNumber(entry.cells ? entry.cells.find(Boolean) || '' : entry.text)));
@@ -72,7 +79,7 @@ const similarity = (entry: FilledEntry, label: string): number => {
   return titleTokens(text).length ? titleScore(text, label) : 0;
 };
 
-const isMarkedCell = (value: string) => /^(?:[xX✓✔●◉■]|☒|\/|\\)$/.test(value.trim());
+const isMarkedCell = (value: string) => { const text = value.trim(); return !!text && (text.includes(CHECKED) || (text.length <= 3 && !/^\d+$/.test(text) && /[^\s\w]|^[xX]$/.test(text))); };
 const optionMatch = (text: string, option: string) => {
   const a = norm(text), b = norm(option);
   return !!a && !!b && (a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `) && a.length >= 3);
@@ -95,7 +102,45 @@ const ratingFromLabel = (label: string, min: number, max: number): number | unde
   return value >= min && value <= max ? value : undefined;
 };
 
-export function extractAnswers(entries: FilledEntry[], questions: FillQuestion[]): FillResult[] {
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** "Venue: Hall Duration: 2 days Date: 5 Dec" on one line becomes three entries, one per labelled field. */
+function splitLabelledLines(entries: FilledEntry[], questions: FillQuestion[]): FilledEntry[] {
+  const patterns = questions
+    .filter(question => question.kind !== 'rating' && question.kind !== 'multiple')
+    .map(question => bareLabel(question.label).replace(/[\s:]+$/, '').trim())
+    .filter(label => label.length >= 2 && label.length <= 80)
+    .map(label => new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(label).replace(/\s+/g, '\\s+')}\\s*:`, 'gi'));
+  const out: FilledEntry[] = [];
+  for (const entry of entries) {
+    if (entry.cells) { out.push(entry); continue; }
+    const starts = new Set<number>();
+    for (const pattern of patterns) { pattern.lastIndex = 0; const match = pattern.exec(entry.text); if (match) starts.add(match.index); }
+    const cuts = [...starts].sort((a, b) => a - b);
+    if (cuts.length < 2) { out.push(entry); continue; }
+    if (cuts[0] > 0) cuts.unshift(0);
+    cuts.forEach((cut, index) => { const text = entry.text.slice(cut, cuts[index + 1] ?? entry.text.length).trim(); if (text) out.push({ text }); });
+  }
+  return out;
+}
+
+const isHeadingRow = (cells: string[]) => /^[IVXLC]+[.)]\s/.test(cells[0] || '') || /:\s*$/.test(cells[0] || '');
+
+/** The table rows that hold a rating each (rows under a header of numbered columns), in order. */
+function ratingRowIndexes(entries: FilledEntry[]): number[] {
+  const rows: number[] = [];
+  let underHeader = false;
+  entries.forEach((entry, index) => {
+    const cells = entry.cells;
+    if (!cells) return;
+    if (cells.filter(cell => /^\d{1,2}\b/.test(cell)).length >= 2) { underHeader = true; return; }
+    if (underHeader && cells.length >= 3 && cells[0] && !isHeadingRow(cells)) rows.push(index);
+  });
+  return rows;
+}
+
+export function extractAnswers(allEntries: FilledEntry[], questions: FillQuestion[]): FillResult[] {
+  const entries = splitLabelledLines(allEntries, questions);
   // 1. Find where every question starts; questions follow the order of the form.
   const anchors: number[] = [];
   let from = 0;
@@ -108,6 +153,16 @@ export function extractAnswers(entries: FilledEntry[], questions: FillQuestion[]
     anchors.push(found);
     if (found >= 0) from = found + 1;
   }
+  // The same questionnaire in another language (for example Bisaya) has other words but the same rows:
+  // when the number of rating rows equals the number of rating questions, they are paired by position.
+  const positional = new Set<number>();
+  const ratingIds = questions.map((question, position) => ({ question, position })).filter(item => item.question.kind === 'rating');
+  const rows = ratingRowIndexes(entries);
+  if (ratingIds.length && rows.length === ratingIds.length) {
+    ratingIds.forEach((item, order) => {
+      if (anchors[item.position] < 0 || ratingIds.every(other => anchors[other.position] < 0) ) { anchors[item.position] = rows[order]; positional.add(item.position); }
+    });
+  }
   // A header row of the rating table: the nearest earlier row that holds the scale numbers.
   const scaleHeader = (anchor: number) => {
     for (let index = anchor - 1; index >= 0 && index >= anchor - 40; index--) {
@@ -117,7 +172,7 @@ export function extractAnswers(entries: FilledEntry[], questions: FillQuestion[]
     return undefined;
   };
 
-  return questions.map((question, position): FillResult => {
+  const results = questions.map((question, position): FillResult => {
     const start = anchors[position];
     if (start < 0) return { questionId: question.id, status: 'not_found', note: 'The question was not found in the document.' };
     let end = entries.length;
@@ -201,8 +256,39 @@ export function extractAnswers(entries: FilledEntry[], questions: FillQuestion[]
       const value = Number(answer.replace(/,/g, ''));
       return Number.isFinite(value) ? { questionId: question.id, status: 'filled', value } : { questionId: question.id, status: 'unclear', value: answer, note: 'A number was expected.' };
     }
+    if (question.kind === 'date') {
+      const iso = /^(\d{4})-(\d{2})-(\d{2})$/.test(answer) ? answer : (() => { const date = new Date(answer); return Number.isNaN(date.getTime()) ? '' : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; })();
+      return iso ? { questionId: question.id, status: 'filled', value: iso } : { questionId: question.id, status: 'unclear', value: answer, note: 'Write the date as year-month-day (2026-12-10).' };
+    }
+    if (question.kind === 'time') {
+      const match = /^(\d{1,2})[:.](\d{2})\s*([ap]\.?m\.?)?$/i.exec(answer.trim());
+      const hour = match ? (Number(match[1]) % 12) + (match[3]?.toLowerCase().startsWith('p') ? 12 : match[3] ? 0 : Number(match[1]) - (Number(match[1]) % 12)) : -1;
+      return match && hour >= 0 && hour < 24 ? { questionId: question.id, status: 'filled', value: `${String(hour).padStart(2, '0')}:${match[2]}` } : { questionId: question.id, status: 'unclear', value: answer, note: 'Write the time as hour:minute (14:30).' };
+    }
+    if (question.kind === 'email') {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answer) ? { questionId: question.id, status: 'filled', value: answer } : { questionId: question.id, status: 'unclear', value: answer, note: 'This is not an email address.' };
+    }
     return { questionId: question.id, status: 'filled', value: answer };
   });
+  return results.map((result, position) => positional.has(position) && result.status === 'filled' ? { ...result, note: 'Found by its row position' } : result);
+}
+
+export interface FillSummary { ratingsRead: number; ratingsTotal: number; answersRead: number; answersTotal: number; meanRating: number | null; needsCheck: number }
+
+/** How many ratings and answers were read, for the person to see at a glance. */
+export function summarize(results: FillResult[], questions: FillQuestion[], valueOf: (result: FillResult) => FillValue | undefined = result => result.value): FillSummary {
+  const summary: FillSummary = { ratingsRead: 0, ratingsTotal: 0, answersRead: 0, answersTotal: 0, meanRating: null, needsCheck: 0 };
+  const numbers: number[] = [];
+  results.forEach((result, index) => {
+    const question = questions[index];
+    const value = valueOf(result);
+    const has = value !== undefined && value !== '' && !(Array.isArray(value) && !value.length);
+    if (question.kind === 'rating') { summary.ratingsTotal++; if (has) { summary.ratingsRead++; numbers.push(Number(value)); } }
+    else { summary.answersTotal++; if (has) summary.answersRead++; }
+    if (result.status === 'unclear' || result.status === 'not_found') summary.needsCheck++;
+  });
+  summary.meanRating = numbers.length ? Number((numbers.reduce((a, b) => a + b, 0) / numbers.length).toFixed(2)) : null;
+  return summary;
 }
 
 /** The title of the document: the first lines that look like a title, plus the file name. */

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser as XmlDomParser } from '@xmldom/xmldom';
 import JSZip from 'jszip';
 import { entriesFromXml, readFilledDocx } from './filledDocx';
-import { extractAnswers, surveyQuestions, formQuestions, documentTitles } from './fillMatcher';
+import { extractAnswers, surveyQuestions, formQuestions, documentTitles, summarize } from './fillMatcher';
 import { bestTitleMatch, titleScore } from './titleMatch';
 import type { EvaluationForm, Survey } from '../types';
 
@@ -91,4 +91,37 @@ test('readFilledDocx opens a real .docx zip', async () => {
   const entries = await readFilledDocx(await zip.generateAsync({ type: 'arraybuffer' }));
   assert.deepEqual(entries.map(entry => entry.text), ['Hello', 'World']);
   await assert.rejects(readFilledDocx(await new JSZip().file('x.txt', 'x').generateAsync({ type: 'arraybuffer' })), /not a Word/);
+});
+
+const ratingForm = (labels: string[]) => ({ id: 'f', title: 'Extension Activity Evaluation Form', sections: [{ id: 's', title: 'A', questions: labels.map((label, index) => ({ id: `r${index}`, label, type: 'rating_scale', required: true, scaleMin: 1, scaleMax: 5 })) }] } as unknown as EvaluationForm);
+
+test('a questionnaire in Bisaya is read by the position of its rating rows, with the number of each rating', () => {
+  const form = ratingForm(['The training was clear and easy to understand.', 'The venue was comfortable.', 'The speaker was well prepared.']);
+  const entries = entriesFromXml(doc('<w:tbl>' + row(['Criteria', '1', '2', '3', '4', '5']) +
+    row(['I. Kalidad', '', '', '', '', '']) +
+    row(['a. Klaro ug sayon masabtan ang pagbansay.', '', '', '', '✓', '']) +
+    row(['b. Komportable ang lugar.', '', '✓', '', '', '']) +
+    row(['c. Andam ang mamumulong.', '', '', '', '', '√']) + '</w:tbl>'));
+  const result = extractAnswers(entries, formQuestions(form));
+  assert.deepEqual(result.map(item => item.value), [4, 2, 5]);
+  assert.match(result[0].note || '', /position/);
+});
+
+test('fields on one line are split, a date is made into year-month-day, and a mark on a blank line ticks the option', () => {
+  const form = { id: 'f', title: 'x', sections: [{ id: 's', title: 'A', questions: [
+    { id: 'v', label: 'Venue', type: 'short_text', required: false },
+    { id: 'd', label: 'Date', type: 'date', required: false },
+    { id: 'p', label: 'Previous training experience', type: 'single_choice', required: false, options: ['None', 'Some (1 – 2 trainings)', 'Extensive'] }
+  ] }] } as unknown as EvaluationForm;
+  const entries = entriesFromXml(doc(p('Venue: Municipal Hall Date: December 10, 2026') + p('Previous training experience:') + p('____ None __X__ Some (1 – 2 trainings) ____ Extensive')));
+  const result = extractAnswers(entries, formQuestions(form));
+  assert.equal(result[0].value, 'Municipal Hall');
+  assert.equal(result[1].value, '2026-12-10');
+  assert.equal(result[2].value, 'Some (1 – 2 trainings)');
+});
+
+test('the summary counts the ratings and the other answers that were read', () => {
+  const questions = [{ id: 'a', label: 'A', kind: 'rating' as const, required: true }, { id: 'b', label: 'B', kind: 'rating' as const, required: true }, { id: 'c', label: 'C', kind: 'text' as const, required: false }];
+  const results = [{ questionId: 'a', status: 'filled' as const, value: 5 }, { questionId: 'b', status: 'blank' as const }, { questionId: 'c', status: 'filled' as const, value: 'ok' }];
+  assert.deepEqual(summarize(results, questions), { ratingsRead: 1, ratingsTotal: 2, answersRead: 1, answersTotal: 1, meanRating: 5, needsCheck: 0 });
 });
