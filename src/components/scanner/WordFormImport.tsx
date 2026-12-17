@@ -162,7 +162,10 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
           const results = resultsOf(item);
           const missingRequired = results.filter((result, index) => questions[index]?.required && (valueOf(item, result) === undefined || valueOf(item, result) === '' || (Array.isArray(valueOf(item, result)) && !(valueOf(item, result) as string[]).length)));
           const isForm = item.target?.kind === 'form';
-          const canSave = !!item.target && item.state !== 'saving' && item.state !== 'saved' && missingRequired.length === 0 && (!isForm || item.consent);
+          const readSummary = summarize(results, questions, result => valueOf(item, result));
+          // A file whose ratings could not be read at all would be saved as an evaluation with no ratings in it.
+          const noRatingsRead = readSummary.ratingsTotal > 0 && readSummary.ratingsRead === 0;
+          const canSave = !!item.target && item.state !== 'saving' && item.state !== 'saved' && missingRequired.length === 0 && !noRatingsRead && (!isForm || item.consent);
           return (
             <div key={item.id} className="rounded-lg border border-slate-200">
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 p-3">
@@ -222,6 +225,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
                   {isForm && item.state !== 'saved' && (
                     <label className="mt-3 flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" checked={item.consent} onChange={event => update(item.id, { consent: event.target.checked })} className="mt-0.5" />The respondent's consent is ticked or stated in this document.</label>
                   )}
+                  {noRatingsRead && item.state !== 'saved' && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">No ratings were read from this file, so it cannot be saved yet. Choose the right form or survey above, or type the ratings in the table.</p>}
                   {missingRequired.length > 0 && item.state !== 'saved' && <p className="mt-2 text-xs text-amber-900">Required and still empty: {missingRequired.map(result => questions.find(question => question.id === result.questionId)?.label).join('; ')}. Fill them in above before saving.</p>}
                   <details className="mt-3 text-xs text-slate-600">
                     <summary className="cursor-pointer font-medium">What the reader sees in this file (for checking)</summary>
