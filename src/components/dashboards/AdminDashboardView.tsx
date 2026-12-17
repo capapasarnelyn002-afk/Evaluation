@@ -25,7 +25,7 @@ import { PARTICIPANT_CATEGORIES_DISPLAY } from '../../data/seedData';
 import { apiFetch } from '../../utils/api';
 import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { ActivitiesWithBuilder } from '../admin/ActivitiesWithBuilder';
-import { buildLocalReport, reportToHtml, loadReportState, saveReportState } from '../../utils/reportBuilder';
+import { buildLocalReport, reportToHtml, scopeLine, withExactCounts, loadReportState, saveReportState } from '../../utils/reportBuilder';
 import { downloadQuestionnaire, downloadTables } from '../../utils/exportData';
 import { monthlyResults, monthlyResultsTable } from '../../utils/monthlyResults';
 import { questionAverages } from '../../utils/questionRatings';
@@ -256,6 +256,11 @@ export const AdminDashboardView: React.FC = () => {
     setIsGeneratingReport(true);
     const program = selectedActivityFilter === 'all' ? 'All programs with submissions' : (activities.find(activity => activity.id === selectedActivityFilter)?.title || 'Selected program');
     const today = new Date().toISOString().slice(0, 10);
+    // The same numbers as the program list: submissions of the chosen program, and its target when it has one.
+    const targetParticipants = selectedActivityFilter === 'all'
+      ? programOptions.reduce((sum, option) => sum + (Number(activities.find(activity => activity.id === option.id)?.totalTargetParticipants) || 0), 0)
+      : Number(activities.find(activity => activity.id === selectedActivityFilter)?.totalTargetParticipants) || 0;
+    const scope = { program, submissions: reportEvaluations.length, targetParticipants: targetParticipants > 0 ? targetParticipants : undefined };
     try {
       let aiResult: { report: AIExecutiveReport; source?: string } | null = null;
       try {
@@ -268,11 +273,11 @@ export const AdminDashboardView: React.FC = () => {
       } catch { /* the report is then built from the recorded data */ }
 
       if (aiResult?.report) {
-        setAiReport(aiResult.report); setReportSource('ai'); setReportProgram(program);
+        setAiReport(withExactCounts(aiResult.report, scope)); setReportSource('ai'); setReportProgram(program);
         addToast({ type: 'success', title: 'Executive Report Generated', description: 'Written by the AI service from the recorded submissions. Use Download report (Word, SLSU letterhead) to save it.' });
       } else {
         const report = buildLocalReport(reportEvaluations, resultDimensions, program, systemSettings.institutionName, today);
-        setAiReport(report); setReportSource('data'); setReportProgram(program);
+        setAiReport(withExactCounts(report, scope)); setReportSource('data'); setReportProgram(program);
         addToast({ type: 'success', title: 'Executive Report Generated', description: 'Built from the recorded ratings and comments. Use Download report (Word, SLSU letterhead) to save it.' });
       }
       window.setTimeout(() => document.getElementById('executive-report')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
@@ -425,7 +430,7 @@ export const AdminDashboardView: React.FC = () => {
                   </span>
                   <h2 className="text-xl font-bold text-slate-900 mt-2">{aiReport.reportTitle}</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Program: {reportProgram || 'All programs'} · Date Generated: {aiReport.generatedDate} · {reportSource === 'ai' ? 'Written by the AI service' : 'Built from the recorded data'} · {systemSettings.institutionName}
+                    {aiReport.scope ? scopeLine(aiReport.scope) : `Program: ${reportProgram || 'All programs'}`} · Date Generated: {aiReport.generatedDate} · {reportSource === 'ai' ? 'Written by the AI service' : 'Built from the recorded data'} · {systemSettings.institutionName}
                   </p>
                 </div>
 

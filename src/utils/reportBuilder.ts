@@ -95,7 +95,30 @@ export function reportToHtml(report: AIExecutiveReport, institution: string): st
     + `<h2>V. Recommendations</h2>${table(['Priority', 'Category', 'Recommendation', 'Expected impact', 'Responsible unit'], report.aiActionableRecommendations.map(item => [item.priority, item.category, item.recommendation, item.expectedImpact, item.responsibleUnit]))}`
     + `<h2>VI. Evidence from Participant Comments</h2>${table(['Theme', 'Comment'], report.evidenceQuotes.map(item => [item.theme, `"${item.quote}"`]))}`
     + `<p><i>${esc(report.policyNotice)}</i></p>`;
-  return documentHtml(report.reportTitle, [`${institution}`, `Date generated: ${report.generatedDate}`], body);
+  return documentHtml(report.reportTitle, [`${institution}`, ...(report.scope ? [scopeLine(report.scope)] : []), `Date generated: ${report.generatedDate}`], body);
+}
+
+/** The line that states the exact counts of a report, shown on screen and in the document. */
+export function scopeLine(scope: NonNullable<AIExecutiveReport['scope']>): string {
+  const parts = [`Program: ${scope.program}`, `Submissions: ${scope.submissions}`];
+  if (scope.targetParticipants && scope.targetParticipants > 0) {
+    parts.push(`Target participants: ${scope.targetParticipants}`, `Response rate: ${Math.round((scope.submissions / scope.targetParticipants) * 100)}%`);
+  }
+  return parts.join(' · ');
+}
+
+/**
+ * Makes the report agree with the program list: the number of submissions (and the target, when the program has one)
+ * come from the recorded data, whoever wrote the text of the report. The Submissions indicator is replaced, not trusted.
+ */
+export function withExactCounts(report: AIExecutiveReport, scope: NonNullable<AIExecutiveReport['scope']>): AIExecutiveReport {
+  const benchmark = scope.targetParticipants && scope.targetParticipants > 0 ? `Target ${scope.targetParticipants} participants` : '30 or more';
+  const status: KPIItem['status'] = scope.targetParticipants && scope.targetParticipants > 0
+    ? (scope.submissions / scope.targetParticipants >= 0.8 ? 'Excellent' : scope.submissions / scope.targetParticipants >= 0.5 ? 'Good' : 'Needs Attention')
+    : (scope.submissions >= 30 ? 'Excellent' : scope.submissions >= 10 ? 'Good' : 'Needs Attention');
+  const submissions: KPIItem = { metric: 'Submissions', value: String(scope.submissions), status, benchmark };
+  const others = report.keyPerformanceIndicators.filter(kpi => !/submission|respondent|participants? evaluated/i.test(kpi.metric));
+  return { ...report, scope, keyPerformanceIndicators: [submissions, ...others] };
 }
 
 /** The chosen program and the last generated report stay on this device, so they are still there after a refresh or a restart. */

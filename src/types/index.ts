@@ -400,6 +400,8 @@ export interface AIActionableRecommendation {
 }
 
 export interface AIExecutiveReport {
+  /** The exact counts of the recorded data the report covers, so the report always agrees with the program list. */
+  scope?: { program: string; submissions: number; targetParticipants?: number };
   reportTitle: string;
   generatedDate: string;
   executiveSummary: string;

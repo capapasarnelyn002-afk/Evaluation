@@ -36,3 +36,15 @@ test('the downloadable document holds the sections, escapes text and leaves out 
   assert.ok(html.includes('Seminar &lt;A&gt;') && html.includes('&lt;b&gt;nice&lt;/b&gt; &amp; good'));
   assert.equal(html.includes('Secret Name') || html.includes('secret@x.test'), false);
 });
+
+test('the report states the same submission count and target as the program list, whoever wrote its text', async () => {
+  const { withExactCounts, scopeLine } = await import('./reportBuilder.ts');
+  const report = buildLocalReport([evalOf(4, 'positive', [])], dims, 'Seminar', 'SLSU', '2026-12-17');
+  const ai = { ...report, keyPerformanceIndicators: [{ metric: 'Total participants evaluated', value: '999', status: 'Good' as const, benchmark: 'x' }, ...report.keyPerformanceIndicators.filter(kpi => kpi.metric !== 'Submissions')] };
+  const fixed = withExactCounts(ai, { program: 'Seminar', submissions: 12, targetParticipants: 20 });
+  assert.deepEqual(fixed.keyPerformanceIndicators[0], { metric: 'Submissions', value: '12', status: 'Good', benchmark: 'Target 20 participants' });
+  assert.equal(fixed.keyPerformanceIndicators.filter(kpi => /submission|participants evaluated/i.test(kpi.metric)).length, 1);
+  assert.equal(scopeLine(fixed.scope!), 'Program: Seminar · Submissions: 12 · Target participants: 20 · Response rate: 60%');
+  assert.ok(reportToHtml(fixed, 'SLSU').includes('Submissions: 12'));
+  assert.equal(scopeLine({ program: 'All', submissions: 5 }), 'Program: All · Submissions: 5');
+});
