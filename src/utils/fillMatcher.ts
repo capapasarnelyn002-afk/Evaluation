@@ -124,7 +124,12 @@ function splitLabelledLines(entries: FilledEntry[], questions: FillQuestion[]): 
   return out;
 }
 
-const isHeadingRow = (cells: string[]) => /^[IVXLC]+[.)]\s/.test(cells[0] || '') || /:\s*$/.test(cells[0] || '');
+const isHeadingRow = (cells: string[]) => {
+  const label = cells[0] || '';
+  if (/^[A-Za-z]\.\d/.test(label)) return false;
+  if (cells.slice(1).some(cell => cell.trim())) return false;
+  return /^[IVXLC]+[.)]\s/.test(label) || /:\s*$/.test(label) || label.trim().split(/\s+/).length <= 4;
+};
 
 /** The table rows that hold a rating each (rows under a header of numbered columns), in order. */
 function ratingRowIndexes(entries: FilledEntry[]): number[] {
@@ -191,7 +196,7 @@ export function extractAnswers(allEntries: FilledEntry[], questions: FillQuestio
     const start = anchors[position];
     if (start < 0) return { questionId: question.id, status: 'not_found', note: 'The question was not found in the document.' };
     let end = entries.length;
-    for (let next = position + 1; next < anchors.length; next++) if (anchors[next] >= 0) { end = anchors[next]; break; }
+    for (let next = position + 1; next < anchors.length; next++) if (anchors[next] > start) { end = anchors[next]; break; }
     const range = entries.slice(start, end);
     const anchor = range[0];
     const joined = range.map(entry => entry.text).join(' ');
@@ -261,7 +266,13 @@ export function extractAnswers(allEntries: FilledEntry[], questions: FillQuestio
     }
 
     // text and number: what follows the question (after a colon on the same line, or the next lines)
-    const afterColon = anchor.cells ? '' : anchor.text.includes(':') ? anchor.text.split(':').slice(1).join(':').trim() : '';
+    const afterColon = (() => {
+      if (anchor.cells) return '';
+      const label = bareLabel(question.label).replace(/[\s:]+$/, '').trim();
+      const at = anchor.text.toLowerCase().indexOf(label.toLowerCase());
+      if (at >= 0 && label.length >= 2) return anchor.text.slice(at + label.length).replace(/^[\s:\-–—]+/, '').trim();
+      return anchor.text.includes(':') ? anchor.text.split(':').slice(1).join(':').trim() : '';
+    })();
     const lines = [afterColon, ...range.slice(1).map(entry => (entry.cells ? entry.cells.slice(anchor.cells ? 1 : 0).join(' ') : entry.text))]
       .map(line => stripBoxes(line).replace(/^(?:answer|ans|sagot|response)\s*[:\-]\s*/i, '').trim())
       .filter(line => line && !PLACEHOLDER.test(line) && !MARK.test(line));
@@ -286,6 +297,58 @@ export function extractAnswers(allEntries: FilledEntry[], questions: FillQuestio
     return { questionId: question.id, status: 'filled', value: answer };
   });
   return results.map((result, position) => positional.has(position) && result.status === 'filled' ? { ...result, note: 'Found by its row position' } : result);
+}
+
+/** A file can hold the same questionnaire twice (for example the English and the Bisaya page): the second copy starts with the same first line. */
+export function splitCopies(entries: FilledEntry[]): FilledEntry[][] {
+  const key = (entry: FilledEntry) => norm(stripBoxes(entry.text));
+  const first = entries.findIndex(entry => !entry.cells && key(entry).length >= 6);
+  if (first < 0) return [entries];
+  const starts = [first];
+  for (let index = first + 5; index < entries.length; index++) {
+    if (!entries[index].cells && key(entries[index]) === key(entries[first]) && index - starts[starts.length - 1] >= 5) starts.push(index);
+  }
+  if (starts.length < 2) return [entries];
+  return starts.map((start, order) => entries.slice(order === 0 ? 0 : start, starts[order + 1] ?? entries.length));
+}
+
+export interface DocumentReading {
+  results: FillResult[];
+  /** How many copies of the questionnaire the file holds. */
+  copies: number;
+  /** Ratings and choices that the copies were compared on, and how many of them agree. */
+  compared: number;
+  agree: number;
+}
+
+const sameValue = (a?: FillValue, b?: FillValue) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Reads one copy, or several: the copy that fits the questions best is the main one, the others fill gaps and are cross-checked on ratings and choices. */
+export function extractFromDocument(entries: FilledEntry[], questions: FillQuestion[]): DocumentReading {
+  const copies = splitCopies(entries);
+  const readings = copies.map(copy => extractAnswers(copy, questions));
+  const found = (results: FillResult[]) => results.filter(result => result.status === 'filled' || result.status === 'blank').length;
+  const mainIndex = readings.reduce((best, current, index) => found(current) > found(readings[best]) ? index : best, 0);
+  const main = readings[mainIndex];
+  let compared = 0, agree = 0;
+  const results = main.map((result, position): FillResult => {
+    const question = questions[position];
+    let merged = result;
+    readings.forEach((other, index) => {
+      if (index === mainIndex) return;
+      const twin = other[position];
+      const comparable = question.kind === 'rating' || question.kind === 'single' || question.kind === 'multiple';
+      if (merged.status === 'filled' && twin.status === 'filled' && comparable) {
+        compared++;
+        if (sameValue(merged.value, twin.value)) agree++;
+        else merged = { ...merged, status: 'unclear', note: `The other copy of the form says ${Array.isArray(twin.value) ? twin.value.join(', ') : twin.value}. Check which is right.` };
+      } else if (merged.status !== 'filled' && twin.status === 'filled' && (comparable || question.kind !== 'rating')) {
+        merged = { ...twin, note: 'Taken from the other copy of the form.' };
+      }
+    });
+    return merged;
+  });
+  return { results, copies: copies.length, compared, agree };
 }
 
 export interface FillSummary { ratingsRead: number; ratingsTotal: number; answersRead: number; answersTotal: number; meanRating: number | null; needsCheck: number }

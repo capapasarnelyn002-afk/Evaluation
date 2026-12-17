@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, FileText, Loader2, Trash2 } from 'lucide-r
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
 import { readFilledDocx, type FilledEntry } from '../../utils/filledDocx';
-import { documentTitles, extractAnswers, formQuestions, summarize, surveyQuestions, type FillQuestion, type FillResult, type FillValue } from '../../utils/fillMatcher';
+import { documentTitles, extractFromDocument, formQuestions, summarize, surveyQuestions, type FillQuestion, type FillResult, type FillValue } from '../../utils/fillMatcher';
 import { bestTitleMatch } from '../../utils/titleMatch';
 
 type Target = { kind: 'survey' | 'form'; id: string };
@@ -42,7 +42,8 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
     const form = forms.find(entry => entry.id === target.id);
     return form ? formQuestions(form) : [];
   };
-  const resultsOf = (item: Item): FillResult[] => extractAnswers(item.entries, questionsFor(item.target));
+  const readingOf = (item: Item) => extractFromDocument(item.entries, questionsFor(item.target));
+  const resultsOf = (item: Item): FillResult[] => readingOf(item).results;
   const valueOf = (item: Item, result: FillResult) => (result.questionId in item.edits ? item.edits[result.questionId] : result.value);
 
   const addFiles = async (files: File[]) => {
@@ -59,7 +60,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
         let how: Item['matchedBy'] = match ? 'title' : undefined;
         if (!target) {
           const scored = targets.map(entry => {
-            const found = extractAnswers(entries, questionsFor(entry)).filter(result => result.status !== 'not_found').length;
+            const found = extractFromDocument(entries, questionsFor(entry)).results.filter(result => result.status !== 'not_found').length;
             const total = questionsFor(entry).length;
             return { entry, ratio: total ? found / total : 0, total };
           }).sort((a, b) => b.ratio - a.ratio);
@@ -181,6 +182,15 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
               {item.target && (
                 <div className="p-3">
                   <p className="mb-2 text-xs text-slate-600">{item.matchedBy === 'title' ? 'Matched by title to' : item.matchedBy === 'questions' ? 'Matched by its questions to' : 'Placed in'} <span className="font-semibold text-slate-900">{targets.find(entry => targetKey({ kind: entry.kind, id: entry.id }) === targetKey(item.target))?.title}</span>. Check every answer.</p>
+                  {(() => {
+                    const reading = readingOf(item);
+                    if (reading.copies < 2) return null;
+                    return (
+                      <p className="mb-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                        This file holds {reading.copies} copies of the form (for example English and Bisaya). They are read as <b>one respondent</b>, so nothing is counted twice. The copies agree on {reading.agree} of {reading.compared} ratings and choices{reading.agree < reading.compared ? '; the differences are marked "Unclear" below' : ''}.
+                      </p>
+                    );
+                  })()}
                   {(() => {
                     const sum = summarize(results, questions, result => valueOf(item, result));
                     return (

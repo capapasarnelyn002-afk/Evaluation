@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DOMParser as XmlDomParser } from '@xmldom/xmldom';
 import JSZip from 'jszip';
 import { entriesFromXml, readFilledDocx } from './filledDocx';
-import { extractAnswers, surveyQuestions, formQuestions, documentTitles, summarize } from './fillMatcher';
+import { extractAnswers, surveyQuestions, formQuestions, documentTitles, summarize, extractFromDocument } from './fillMatcher';
 import { bestTitleMatch, titleScore } from './titleMatch';
 import type { EvaluationForm, Survey } from '../types';
 
@@ -146,4 +146,20 @@ test('a drawn mark, an unknown symbol and a coloured cell all count as the mark'
     tr([label('Two'), cell(''), cell('<w:r><w:sym w:font="Wingdings 2" w:char="F050"/></w:r>'), cell(''), cell(''), cell('')]) +
     tr([label('Three'), cell('', 'D9D9D9'), cell(''), cell(''), cell(''), cell('')]).replace('D9D9D9', 'FFFF00').replace(/<w:tc><w:tcPr><\/w:tcPr><w:p><\/w:p><\/w:tc>/g, '<w:tc><w:tcPr><w:shd w:val="clear" w:fill="auto"/></w:tcPr><w:p/></w:tc>') + '</w:tbl>'));
   assert.deepEqual(extractAnswers(entries, formQuestions(form)).map(item => item.value), [3, 2, 1]);
+});
+
+test('a file with the English and the Bisaya copy is one respondent: copies are compared and gaps are filled', () => {
+  const form = ratingForm(['The training was clear.', 'The venue was comfortable.', 'The speaker was prepared.']);
+  const copy = (title: string, labels: string[], marks: number[]) => p('Office of the Extension Services') + p(title) +
+    '<w:tbl>' + row(['Criteria', '1', '2', '3', '4', '5']) + labels.map((label, index) => row([label, ...[1, 2, 3, 4, 5].map(n => (marks[index] === n ? '☒' : ''))])).join('') + '</w:tbl>';
+  const entries = entriesFromXml(doc(
+    copy('EXTENSION ACTIVITY EVALUATION FORM', ['The training was clear.', 'The venue was comfortable.', 'The speaker was prepared.'], [5, 4, 0]) +
+    copy('PORMA SA EBALWASYON', ['Klaro ang pagbansay.', 'Komportable ang lugar.', 'Andam ang tigpamaba.'], [5, 3, 4])
+  ));
+  const reading = extractFromDocument(entries, formQuestions(form));
+  assert.equal(reading.copies, 2);
+  assert.deepEqual([reading.agree, reading.compared], [1, 2]);
+  assert.deepEqual(reading.results.map(item => item.status), ['filled', 'unclear', 'filled']);
+  assert.equal(reading.results[2].value, 4);
+  assert.match(reading.results[1].note || '', /other copy/);
 });

@@ -37,7 +37,7 @@ export const normalizeMarks = (value: string): string =>
 
 const attr = (el: Element, ns: string, name: string) => el.getAttributeNS(ns, name) ?? el.getAttribute(`w:${name}`) ?? el.getAttribute(`w14:${name}`);
 
-const paragraphText = (p: Element): string => {
+const paragraphText = (p: Element, inCell = false): string => {
   let out = '';
   const walk = (node: Node) => {
     Array.from(node.childNodes).forEach(child => {
@@ -62,7 +62,8 @@ const paragraphText = (p: Element): string => {
       } else if (name === 'drawing' || name === 'pict' || name === 'object') {
         // a picture, shape or ink stroke placed on the line (for example a drawn check mark)
         const hasText = el.getElementsByTagNameNS(W_NS, 't').length > 0;
-        if (!hasText) out += ` ${CHECKED} `; else walk(el);
+        // logos and pictures outside a table cell are not marks
+        if (!hasText) { if (inCell) out += ` ${CHECKED} `; } else walk(el);
       } else if (name === 'checkBox') {
         const checked = el.getElementsByTagNameNS(W_NS, 'checked')[0];
         const def = el.getElementsByTagNameNS(W_NS, 'default')[0];
@@ -91,7 +92,7 @@ export function entriesFromXml(xmlText: string): FilledEntry[] {
       } else if (el.localName === 'tbl') {
         Array.from(el.childNodes).filter(row => row.nodeType === 1 && (row as Element).localName === 'tr').forEach(row => {
           const tcs = Array.from(row.childNodes).filter(cell => cell.nodeType === 1 && (cell as Element).localName === 'tc') as Element[];
-          const cells = tcs.map(cell => clean(Array.from(cell.getElementsByTagNameNS(W_NS, 'p')).map(paragraphText).filter(Boolean).join(' ')));
+          const cells = tcs.map(cell => clean(Array.from(cell.getElementsByTagNameNS(W_NS, 'p')).map(paragraph => paragraphText(paragraph, true)).filter(Boolean).join(' ')));
           // An empty cell that is shaded differently from the other cells of its row was coloured in as the mark.
           const fills = tcs.map(cell => (Array.from(cell.getElementsByTagNameNS(W_NS, 'shd'))[0]?.getAttribute('w:fill') || 'auto').toUpperCase().replace(/^(FFFFFF|AUTO)$/, 'auto'));
           if (tcs.length >= 4) {
