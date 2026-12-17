@@ -4,7 +4,7 @@
  */
 import type { EvaluationForm } from '../types';
 import { readPage, type GrayImage, type PageReading } from './engine';
-import { buildTemplate, type PaperTemplate } from './template';
+import { LATEST_LAYOUT, LAYOUT_V1, buildTemplate, type PaperTemplate } from './template';
 
 export const TARGET_WIDTH = 1600;
 export const ACCEPTED = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
@@ -102,18 +102,19 @@ export class OmrClient {
   }
 
   setForms(forms: EvaluationForm[]) {
-    this.templates = forms.map(form => buildTemplate(form));
+    // Both layouts are kept: new sheets use the latest, sheets printed earlier are read with their own.
+    this.templates = forms.flatMap(form => [buildTemplate(form, LAYOUT_V1), buildTemplate(form, LATEST_LAYOUT)]);
     this.worker?.postMessage({ type: 'templates', list: this.templates });
   }
 
-  template(formId: string) { return this.templates.find(template => template.formId === formId) ?? null; }
-  templateByCode(code: number) { return this.templates.find(template => template.code === code) ?? null; }
+  template(formId: string, layout: number = LATEST_LAYOUT) { return this.templates.find(template => template.formId === formId && template.layout === layout) ?? null; }
+  templateByCode(code: number, layout: number) { return this.templates.find(template => template.code === code && template.layout === layout) ?? null; }
 
   async read(blob: Blob, forced?: { formId: string; page: number }): Promise<WorkerReading> {
     const gray = await blobToGray(blob);
     if (!this.worker) {
       const forcedTemplate = forced ? this.template(forced.formId) : null;
-      const { template, ...rest } = readPage(gray, code => this.templateByCode(code), forcedTemplate ? { template: forcedTemplate, page: forced!.page } : undefined);
+      const { template, ...rest } = readPage(gray, (code, layout) => this.templateByCode(code, layout), forcedTemplate ? { template: forcedTemplate, page: forced!.page } : undefined);
       return { ...rest, formId: template?.formId };
     }
     const id = this.nextId++;

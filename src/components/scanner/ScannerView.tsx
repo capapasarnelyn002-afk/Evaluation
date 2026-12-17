@@ -9,6 +9,7 @@ import { answersFromReadings, buildApiAnswers, emptyAnswers } from '../../omr/an
 import { groupPages } from '../../omr/group';
 import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi } from './ScanReview';
 import { PaperSheetSvg } from './PaperSheetSvg';
+import { generateSerial } from '../../omr/template';
 import { WordFormImport } from './WordFormImport';
 import { CameraScanMode } from './CameraScanMode';
 import { hasReadableText, readPdfEntries } from '../../utils/pdfText';
@@ -32,6 +33,9 @@ export const ScannerView: React.FC = () => {
   const [progress, setProgress] = useState('');
   const [online, setOnline] = useState(navigator.onLine);
   const [printForm, setPrintForm] = useState('');
+  const [copies, setCopies] = useState(1);
+  /** One serial per printed copy, made when Print is pressed, so no two papers ever share a serial. */
+  const [printSerials, setPrintSerials] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const [wordQueue, setWordQueue] = useState<File[]>([]);
   const sheetsRef = useRef<ScanSheet[]>([]);
@@ -60,7 +64,9 @@ export const ScannerView: React.FC = () => {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
 
-  const templateOf = (formId: string | null) => (formId ? getClient().template(formId) : null);
+  /** The template of a sheet: the layout it was printed with (read from its pages), or the latest for a new print. */
+  const layoutOfSheet = (sheet?: ScanSheet | null) => { const read = sheet?.pages.find(page => page.reading?.ok)?.reading; return read ? read.layout ?? 1 : undefined; }; // readings saved before layouts existed are layout 1
+  const templateOf = (formId: string | null, sheet?: ScanSheet | null) => (formId ? getClient().template(formId, layoutOfSheet(sheet)) : null);
 
   const [scanMode, setScanMode] = useState(false);
   const importFiles = async (files: FileList | File[]) => {
@@ -134,7 +140,7 @@ export const ScannerView: React.FC = () => {
 
   const syncOne = useCallback(async (sheet: ScanSheet) => {
     const form = forms.find(entry => entry.id === sheet.formId);
-    const template = form ? getClient().template(form.id) : null;
+    const template = form ? templateOf(form.id, sheet) : null;
     if (!form || !template) { await persist({ ...sheet, status: 'FAILED', error: 'The evaluation form for this sheet no longer exists.' }); return; }
     await persist({ ...sheet, status: 'SYNCING', error: undefined });
     const readings = Object.values(sheet.pages.map(page => page.reading?.ok ? page.reading.items : {}));
@@ -178,7 +184,7 @@ export const ScannerView: React.FC = () => {
   const confirmSheet = (sheetId: string) => mutate(sheetId, sheet => ({ ...sheet, status: 'VERIFIED', verifiedAt: new Date().toISOString(), error: undefined }));
   const confirmClean = () => {
     for (const sheet of sheets.filter(entry => entry.status === 'REVIEW_REQUIRED')) {
-      const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId);
+      const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
       if (!form || !template) continue;
       const flags = sheetFlags(sheet, form, template);
       if (flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent) confirmSheet(sheet.id);
@@ -201,7 +207,7 @@ export const ScannerView: React.FC = () => {
   const current = sheets.find(sheet => sheet.id === selected) || null;
   const cleanCount = sheets.filter(sheet => {
     if (sheet.status !== 'REVIEW_REQUIRED') return false;
-    const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId);
+    const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
     if (!form || !template) return false;
     const flags = sheetFlags(sheet, form, template);
     return flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent;
@@ -223,6 +229,14 @@ export const ScannerView: React.FC = () => {
   } : null;
 
   const printTemplate = printForm ? templateOf(printForm) : null;
+  const startPrint = () => setPrintSerials(Array.from({ length: Math.max(1, Math.min(200, copies)) }, () => generateSerial()));
+  useEffect(() => {
+    if (!printSerials.length) return;
+    const timer = window.setTimeout(() => window.print(), 150);
+    const clear = () => setPrintSerials([]);
+    window.addEventListener('afterprint', clear);
+    return () => { window.clearTimeout(timer); window.removeEventListener('afterprint', clear); };
+  }, [printSerials]);
 
   return (
     <div className="space-y-5">
@@ -270,9 +284,10 @@ export const ScannerView: React.FC = () => {
               <option value="">Choose an evaluation form…</option>
               {usableForms.map(form => <option key={form.id} value={form.id}>{form.title}</option>)}
             </select>
-            <button disabled={!printTemplate} onClick={() => window.print()} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-900 text-white disabled:opacity-40"><Printer className="w-4 h-4" />Print</button>
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">Copies<input type="number" min={1} max={200} value={copies} onChange={event => setCopies(Number(event.target.value) || 1)} className="w-16 border rounded px-2 py-1.5 bg-white" /></label>
+            <button disabled={!printTemplate} onClick={startPrint} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-900 text-white disabled:opacity-40"><Printer className="w-4 h-4" />Print</button>
           </div>
-          <p className="text-xs text-slate-500 mt-1">Print at 100% (actual size, no “fit to page”) on A4, with a pen or black ink. Only sheets printed here carry the corner squares and form code the reader needs.</p>
+          <p className="text-xs text-slate-500 mt-1">Print at 100% (actual size, no “fit to page”) on A4, with a pen or black ink. Only sheets printed here carry the corner squares and form code the reader needs. Every copy gets its own sheet number (printed at the top and bottom), so the same paper cannot be saved twice.</p>
         </details>
       </section>
 
@@ -316,14 +331,14 @@ export const ScannerView: React.FC = () => {
       {current && reviewApi && (
         <section className="rounded-xl border border-slate-300 bg-slate-50 p-4">
           <h3 className="font-semibold text-slate-900 mb-3">Review: {current.fileName}</h3>
-          <ScanReview sheet={current} forms={usableForms} activities={activities} template={templateOf(current.formId)} api={reviewApi} />
+          <ScanReview sheet={current} forms={usableForms} activities={activities} template={templateOf(current.formId, current)} api={reviewApi} />
         </section>
       )}
 
-      {printTemplate && createPortal(
+      {printTemplate && printSerials.length > 0 && createPortal(
         <div id="omr-print-root">
           <style>{`#omr-print-root{display:none}@media print{@page{size:A4;margin:0}body>*:not(#omr-print-root){display:none!important}#omr-print-root{display:block}#omr-print-root svg{page-break-after:always}}`}</style>
-          {Array.from({ length: printTemplate.pages }, (_, index) => <PaperSheetSvg key={index} template={printTemplate} page={index + 1} />)}
+          {printSerials.flatMap(serial => { const sheet = { ...printTemplate, serial }; return Array.from({ length: sheet.pages }, (_, index) => <PaperSheetSvg key={`${serial}-${index}`} template={sheet} page={index + 1} />); })}
         </div>, document.body)}
     </div>
   );

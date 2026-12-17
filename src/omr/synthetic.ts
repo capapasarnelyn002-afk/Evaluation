@@ -1,5 +1,5 @@
 /** Draws a fake "scan" of a template for tests: corner marks, form strip and filled bubbles. Not used by the app. */
-import { BARCODE, MARKS, MARK_SIZE, PAGE_H, PAGE_W, encodeBarcode, type PaperTemplate } from './template';
+import { BARCODE, EXT_STRIP, MARKS, MARK_SIZE, PAGE_H, PAGE_W, encodeBarcode, encodeExtended, type PaperTemplate } from './template';
 import type { GrayImage } from './engine';
 
 export interface RenderOptions {
@@ -11,6 +11,10 @@ export interface RenderOptions {
   /** Overrides the printed form code (to test unknown forms). */
   code?: number;
   omitMarks?: boolean;
+  /** Overrides the printed sheet serial (layout 2 and later). */
+  serial?: string;
+  /** Leaves the second strip out or smudges it, to test damaged sheets. */
+  extended?: 'omit' | 'smudge';
 }
 
 export function renderScan(template: PaperTemplate, page: number, options: RenderOptions = {}): GrayImage {
@@ -49,6 +53,16 @@ export function renderScan(template: PaperTemplate, page: number, options: Rende
     const cx = BARCODE.x0 + i * BARCODE.pitch + BARCODE.size / 2;
     paint(cx, BARCODE.y, BARCODE.height, (dx, dy) => Math.abs(dx) <= BARCODE.size / 2 && Math.abs(dy) <= BARCODE.height / 2, 20);
   });
+  const serial = options.serial ?? template.serial;
+  if (template.layout >= 2 && serial && options.extended !== 'omit') {
+    const extBits = encodeExtended(template.layout, serial, options.code ?? template.code);
+    if (options.extended === 'smudge') { extBits[10] ^= 1; extBits[30] ^= 1; }
+    extBits.forEach((bit, i) => {
+      if (!bit) return;
+      const cx = EXT_STRIP.x0 + i * EXT_STRIP.pitch + EXT_STRIP.size / 2;
+      paint(cx, EXT_STRIP.y, EXT_STRIP.height, (dx, dy) => Math.abs(dx) <= EXT_STRIP.size / 2 && Math.abs(dy) <= EXT_STRIP.height / 2, 20);
+    });
+  }
   for (const item of template.items.filter(entry => entry.page === page && entry.options)) {
     item.options!.forEach((option, index) => {
       const ring = option.shape === 'circle'

@@ -7,7 +7,7 @@
  *   5. measure how filled each answer bubble is and decide: marked, blank, multiple, or uncertain.
  * Nothing here is a statement about accuracy on real scans: it must be checked with real scanner output.
  */
-import { BARCODE, MARKS, decodeBarcode, type PaperItem, type PaperOption, type PaperTemplate } from './template';
+import { BARCODE, EXT_STRIP, LAYOUT_V1, MARKS, decodeBarcode, decodeExtended, isKnownLayout, type PaperItem, type PaperOption, type PaperTemplate } from './template';
 
 export interface GrayImage { width: number; height: number; data: Uint8ClampedArray | Uint8Array }
 export type Matrix = number[];
@@ -20,10 +20,14 @@ export type ItemStatus = 'marked' | 'blank' | 'multiple' | 'uncertain';
 export interface ItemReading { selected: number[]; status: ItemStatus; confidence: number; ratios: number[] }
 export interface PageReading {
   ok: boolean;
-  reason?: 'marks_not_found' | 'orientation_unknown' | 'unknown_form';
+  reason?: 'marks_not_found' | 'orientation_unknown' | 'unknown_form' | 'layout_unreadable';
   code?: number;
   page?: number;
   total?: number;
+  /** Printed layout the page was read with (1 = original small bubbles). */
+  layout?: number;
+  /** The sheet serial printed on the page, or null on sheets printed before serials existed. */
+  serial?: string | null;
   template?: PaperTemplate;
   H?: Matrix;
   baseline: number;
@@ -179,6 +183,21 @@ function readBarcode(img: GrayImage, H: Matrix, threshold: number): number[] {
   return bits;
 }
 
+/** Reads the second strip. `dark` counts the marked cells, so a damaged strip can be told from an empty one. */
+function readExtended(img: GrayImage, H: Matrix, threshold: number): { bits: number[]; dark: number } {
+  const bits: number[] = [];
+  for (let i = 0; i < EXT_STRIP.bits; i++) {
+    const cx = EXT_STRIP.x0 + i * EXT_STRIP.pitch + EXT_STRIP.size / 2;
+    let dark = 0, count = 0;
+    for (const dx of [-0.5, 0, 0.5]) for (const dy of [-0.8, 0, 0.8]) {
+      const p = applyMatrix(H, cx + dx, EXT_STRIP.y + dy);
+      count++; if (grayAt(img, p.x, p.y) < threshold) dark++;
+    }
+    bits.push(dark / count > 0.5 ? 1 : 0);
+  }
+  return { bits, dark: bits.reduce((a, b) => a + b, 0) };
+}
+
 /** Fraction of dark points inside the inner part of one answer bubble. */
 export function fillRatio(img: GrayImage, H: Matrix, option: PaperOption, threshold: number): number {
   const reach = option.r * 0.6;
@@ -217,7 +236,7 @@ export function decide(adjusted: number[], multi: boolean): ItemReading {
   return gray ? { selected: [], status: 'uncertain', confidence: 0.3, ratios: adjusted } : { selected: [], status: 'blank', confidence: 0.85, ratios: adjusted };
 }
 
-function evaluatePage(img: GrayImage, H: Matrix, threshold: number, template: PaperTemplate, info: { code: number; page: number; total: number }): PageReading {
+function evaluatePage(img: GrayImage, H: Matrix, threshold: number, template: PaperTemplate, info: { code: number; page: number; total: number }, serial: string | null): PageReading {
   const pageItems = template.items.filter(item => item.page === info.page);
   const ratios = new Map<PaperItem, number[]>();
   const all: number[] = [];
@@ -229,14 +248,16 @@ function evaluatePage(img: GrayImage, H: Matrix, threshold: number, template: Pa
   const baseline = all.length >= 8 ? median(all) : 0;
   const items: Record<string, ItemReading> = {};
   for (const [item, values] of ratios) items[item.key] = decide(values.map(value => Math.max(0, value - baseline)), item.kind === 'multi');
-  return { ok: true, code: info.code, page: info.page, total: info.total, H, baseline, items };
+  return { ok: true, code: info.code, page: info.page, total: info.total, layout: template.layout, serial, H, baseline, items };
 }
 
 /**
- * Reads one scanned page. `lookup` returns the template for the form code printed on the page. When the printed strip
+ * Reads one scanned page. `lookup` returns the template for the form code and the layout version printed on the page.
+ * The layout comes from the second strip; sheets without one (printed before version numbers) are read as layout 1.
+ * A second strip that has marks but cannot be decoded is NOT treated as layout 1: the page goes to the reviewer instead. When the printed strip
  * cannot be read, `forced` (the form and page number chosen by the reviewer) is used and the sheet is assumed upright.
  */
-export function readPage(img: GrayImage, lookup: (code: number) => PaperTemplate | null, forced?: { template: PaperTemplate; page: number }): PageReading {
+export function readPage(img: GrayImage, lookup: (code: number, layout: number) => PaperTemplate | null, forced?: { template: PaperTemplate; page: number }): PageReading {
   const empty: PageReading = { ok: false, baseline: 0, items: {} };
   img = flattenLighting(img);
   const threshold = otsuThreshold(img);
@@ -249,13 +270,18 @@ export function readPage(img: GrayImage, lookup: (code: number) => PaperTemplate
     if (!H) continue;
     const info = decodeBarcode(readBarcode(img, H, threshold));
     if (!info) continue;
-    const template = lookup(info.code);
+    const extended = readExtended(img, H, threshold);
+    const decoded = decodeExtended(extended.bits, info.code);
+    if (!decoded && extended.dark >= 3) return { ...empty, reason: 'layout_unreadable', code: info.code, page: info.page, total: info.total, H };
+    const layout = decoded?.version ?? LAYOUT_V1;
+    if (!isKnownLayout(layout)) return { ...empty, reason: 'layout_unreadable', code: info.code, page: info.page, total: info.total, H };
+    const template = lookup(info.code, layout);
     if (!template) return { ...empty, reason: 'unknown_form', code: info.code, page: info.page, total: info.total, H };
-    return { ...evaluatePage(img, H, threshold, template, info), template };
+    return { ...evaluatePage(img, H, threshold, template, info, decoded?.serial ?? null), template };
   }
   if (forced) {
     const H = solveHomography(MARKS.map(mark => ({ x: mark.x, y: mark.y })), found);
-    if (H) return { ...evaluatePage(img, H, threshold, forced.template, { code: forced.template.code, page: forced.page, total: forced.template.pages }), template: forced.template, forcedByReviewer: true };
+    if (H) return { ...evaluatePage(img, H, threshold, forced.template, { code: forced.template.code, page: forced.page, total: forced.template.pages }, null), template: forced.template, forcedByReviewer: true };
   }
   return { ...empty, reason: 'orientation_unknown' };
 }

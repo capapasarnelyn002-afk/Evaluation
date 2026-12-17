@@ -31,7 +31,7 @@ const reading = (status: ItemReading['status'], confidence: number, selected: nu
 test('multiple, uncertain, low-confidence and required-blank answers are flagged', () => {
   const readings = { rate: reading('multiple', 0.2, [1, 2]), role: reading('blank', 0.85), multi: reading('uncertain', 0.3), yn: reading('marked', 0.6, [0]) };
   const sheet = emptyAnswers();
-  const flags = reviewFlags(form, template, readings, sheet, [1]);
+  const flags = reviewFlags(form, template, readings, sheet, Array.from({ length: template.pages }, (_, index) => index + 1));
   const byKey = Object.fromEntries(flags.map(flag => [flag.key, flag.reason]));
   assert.equal(byKey.rate, 'multiple');
   assert.equal(byKey.role, 'required_blank');
@@ -42,8 +42,12 @@ test('multiple, uncertain, low-confidence and required-blank answers are flagged
 test('a clean sheet has no flags, and a missing page is flagged', () => {
   const readings = { rate: reading('marked', 1, [2]), role: reading('marked', 1, [0]), multi: reading('blank', 0.85), yn: reading('blank', 0.85) };
   const sheet = { choices: { rate: [2], role: [0] }, texts: {}, consent: true };
-  assert.deepEqual(reviewFlags(form, template, readings, sheet, [1]), []);
-  assert.equal(reviewFlags(form, template, readings, sheet, []).length, 1);
+  for (const layout of [1, 2]) {
+    const own = buildTemplate(form, layout);
+    const everyPage = Array.from({ length: own.pages }, (_, index) => index + 1);
+    assert.deepEqual(reviewFlags(form, own, readings, sheet, everyPage), [], `layout ${layout}`);
+    assert.equal(reviewFlags(form, own, readings, sheet, []).length, own.pages, `layout ${layout}`);
+  }
 });
 
 test('required handwritten answers must be typed in', () => {

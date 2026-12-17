@@ -139,6 +139,7 @@ export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; a
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm space-y-2">
             <p className="font-semibold flex items-center gap-1.5"><AlertTriangle className="w-4 h-4" />This page could not be read automatically</p>
             <p>{page.reading?.reason === 'marks_not_found' ? 'The four black corner squares were not all found. This scanner reads sheets printed from this system. If this is a Word questionnaire, upload the Word file (.docx), or save it as a PDF from Word and upload that PDF: both are read by their text. A photo or screenshot of a Word form cannot be read. Otherwise rotate or rescan the page so that none of the corners are cut off.'
+              : page.reading?.reason === 'layout_unreadable' ? 'The sheet number strip under the form code is damaged or unclear, so the layout of this paper could not be confirmed. Rescan it flat, in even light, with the whole top edge visible.'
               : page.reading?.reason === 'unknown_form' ? 'The printed code does not match any evaluation form in this system.'
               : 'The form code at the top could not be read. Choose the form and page number below, and make sure the page is upright.'}</p>
             <div className="flex flex-wrap gap-2 items-center">

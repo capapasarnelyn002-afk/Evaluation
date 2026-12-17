@@ -14,7 +14,33 @@ export const MARK_SIZE = 8;
 /** Corner mark centres in order: top-left, top-right, bottom-right, bottom-left. */
 export const MARKS = [{ x: 12, y: 12 }, { x: 198, y: 12 }, { x: 198, y: 285 }, { x: 12, y: 285 }] as const;
 export const BARCODE = { x0: 45, y: 12, pitch: 4, size: 3, height: 5, bits: 32 } as const;
-export const BUBBLE_R = 2.5;
+/** Layout 1 is the sheet printed before version numbers existed (2.5 mm bubble radius, no second strip). Layout 2 has 7.5 mm bubbles. */
+export const LAYOUT_V1 = 1;
+export const LAYOUT_V2 = 2;
+export const LATEST_LAYOUT = LAYOUT_V2;
+export const LEGACY_BUBBLE_R = 2.5;
+export const BUBBLE_R = 3.75;
+
+/**
+ * Second strip, printed on layout 2 and later: layout version (4 bits), sheet serial (40 bits) and a 12-bit check.
+ * Layout 1 sheets have nothing in this place, which is how the engine tells them apart.
+ */
+export const EXT_STRIP = { x0: 24, y: 19, pitch: 2.8, size: 2.2, height: 3.6, bits: 56 } as const;
+const SERIAL_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+export const SERIAL_LENGTH = 8;
+
+interface LayoutParams {
+  r: number;
+  scaleHeight: number; scaleCy: number; scaleLabelDy: number;
+  choicePitch: number; choiceFirst: number; choiceTextX: number; choiceExtra: number;
+  rubricCol: number; rubricRow: number; rubricFirst: number; rubricBase: number; rubricTail: number; rubricText: number;
+  consentCy: number; consentEnsure: number; consentTextDy: number;
+}
+const LAYOUTS: Record<number, LayoutParams> = {
+  [LAYOUT_V1]: { r: LEGACY_BUBBLE_R, scaleHeight: 13, scaleCy: 3, scaleLabelDy: 6.2, choicePitch: 6, choiceFirst: 3, choiceTextX: 12, choiceExtra: 2, rubricCol: 112, rubricRow: 7, rubricFirst: 11, rubricBase: 9, rubricTail: 2, rubricText: 55, consentCy: 3, consentEnsure: 14, consentTextDy: 1.2 },
+  [LAYOUT_V2]: { r: BUBBLE_R, scaleHeight: 17, scaleCy: 5, scaleLabelDy: 7, choicePitch: 9.2, choiceFirst: 5, choiceTextX: 14, choiceExtra: 3, rubricCol: 92, rubricRow: 10, rubricFirst: 14, rubricBase: 10, rubricTail: 4, rubricText: 42, consentCy: 4.5, consentEnsure: 16, consentTextDy: 1.2 }
+};
+export const isKnownLayout = (version: number) => Object.prototype.hasOwnProperty.call(LAYOUTS, version);
 
 export interface PaperOption { value: string | number; label: string; cx: number; cy: number; r: number; shape: 'circle' | 'square' }
 export interface PaperItem {
@@ -35,6 +61,10 @@ export interface PaperTemplate {
   formId: string;
   formTitle: string;
   code: number;
+  /** Which printed layout this is (1 = original small bubbles, 2 = large bubbles with a sheet serial). */
+  layout: number;
+  /** The serial printed on this sheet (layout 2 and later); empty for a generic template. */
+  serial?: string;
   pages: number;
   items: PaperItem[];
   draw: PaperDraw[];
@@ -72,6 +102,38 @@ export function decodeBarcode(bits: number[]): { code: number; page: number; tot
   return { code, page: (pageByte >> 4) + 1, total: (pageByte & 15) + 1 };
 }
 
+const extChecksum = (version: number, serial: string, code: number) => crc16(`${version}:${serial}:${code}`) & 0xfff;
+
+/** A random sheet serial of 40 bits, written as 8 characters (no 0/O or 1/I confusion is possible inside the alphabet's own set). */
+export function generateSerial(random: (count: number) => Uint8Array = count => globalThis.crypto.getRandomValues(new Uint8Array(count))): string {
+  const bytes = random(SERIAL_LENGTH);
+  return Array.from({ length: SERIAL_LENGTH }, (_, i) => SERIAL_ALPHABET[bytes[i] & 31]).join('');
+}
+export const isValidSerial = (serial: string) => new RegExp(`^[${SERIAL_ALPHABET}]{${SERIAL_LENGTH}}$`).test(serial);
+/** "K7QXM2PD" -> "K7QX-M2PD", the form shown to people. */
+export const formatSerial = (serial: string) => `${serial.slice(0, 4)}-${serial.slice(4)}`;
+export const normalizeSerial = (text: string) => text.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+
+export function encodeExtended(version: number, serial: string, code: number): number[] {
+  const bits: number[] = [];
+  for (let i = 3; i >= 0; i--) bits.push((version >> i) & 1);
+  for (const ch of serial) { const v = SERIAL_ALPHABET.indexOf(ch); for (let i = 4; i >= 0; i--) bits.push((v >> i) & 1); }
+  const check = extChecksum(version, serial, code);
+  for (let i = 11; i >= 0; i--) bits.push((check >> i) & 1);
+  return bits;
+}
+
+export function decodeExtended(bits: number[], code: number): { version: number; serial: string } | null {
+  if (bits.length !== EXT_STRIP.bits) return null;
+  const read = (from: number, count: number) => bits.slice(from, from + count).reduce((value, bit) => (value << 1) | bit, 0);
+  const version = read(0, 4);
+  if (!isKnownLayout(version) || version < LAYOUT_V2) return null;
+  let serial = '';
+  for (let i = 0; i < SERIAL_LENGTH; i++) serial += SERIAL_ALPHABET[read(4 + i * 5, 5)];
+  if (read(44, 12) !== extChecksum(version, serial, code)) return null;
+  return { version, serial };
+}
+
 const LEFT = 20;
 const RIGHT = 190;
 const TOP = 40;
@@ -101,7 +163,9 @@ export function isSupportedOnPaper(question: FormQuestion): boolean {
   return [...SCALE_TYPES, ...TEXT_TYPES, 'single_choice', 'dropdown', 'yes_no', 'multiple_choice', 'rubric_table', 'section_title', 'instructions'].includes(question.type);
 }
 
-export function buildTemplate(form: EvaluationForm): PaperTemplate {
+export function buildTemplate(form: EvaluationForm, layout: number = LATEST_LAYOUT, serial?: string): PaperTemplate {
+  const L = LAYOUTS[layout];
+  if (!L) throw new Error(`Unknown sheet layout ${layout}.`);
   const items: PaperItem[] = [];
   const draw: PaperDraw[] = [];
   let page = 1;
@@ -126,46 +190,46 @@ export function buildTemplate(form: EvaluationForm): PaperTemplate {
 
       if (SCALE_TYPES.includes(question.type)) {
         const values = scaleValues(question);
-        const height = labelHeight + 13;
+        const height = labelHeight + L.scaleHeight;
         ensure(height); drawLabel();
         const pitch = Math.min(34, (RIGHT - LEFT) / Math.max(values.length, 1));
         const options: PaperOption[] = values.map((value, index) => {
           const cx = LEFT + 8 + index * pitch;
-          const cy = y + labelHeight + 3;
+          const cy = y + labelHeight + L.scaleCy;
           const label = question.type === 'likert_scale' && question.scaleLabels?.[index] ? question.scaleLabels[index] : String(value);
-          draw.push({ page, type: 'text', x: cx, y: cy + 6.2, text: label.slice(0, Math.floor(pitch / 1.4)), size: 7, align: 'center' });
-          return { value, label, cx, cy, r: BUBBLE_R, shape: 'circle' };
+          draw.push({ page, type: 'text', x: cx, y: cy + L.scaleLabelDy, text: label.slice(0, Math.floor(pitch / 1.4)), size: 7, align: 'center' });
+          return { value, label, cx, cy, r: L.r, shape: 'circle' };
         });
         items.push({ key: question.id, questionId: question.id, kind: 'single', questionType: question.type, label: question.label, page, options });
         y += height;
       } else if (['single_choice', 'dropdown', 'yes_no', 'multiple_choice'].includes(question.type)) {
         const labels = question.type === 'yes_no' ? ['Yes', 'No'] : (question.options || []);
         const multi = question.type === 'multiple_choice';
-        const height = labelHeight + labels.length * 6 + 2;
+        const height = labelHeight + labels.length * L.choicePitch + L.choiceExtra;
         ensure(height); drawLabel();
         const options: PaperOption[] = labels.map((label, index) => {
           const cx = LEFT + 6;
-          const cy = y + labelHeight + 3 + index * 6;
-          draw.push({ page, type: 'text', x: LEFT + 12, y: cy + 1.2, text: String(label).slice(0, 80), size: 9 });
-          return { value: label, label, cx, cy, r: BUBBLE_R, shape: multi ? 'square' : 'circle' };
+          const cy = y + labelHeight + L.choiceFirst + index * L.choicePitch;
+          draw.push({ page, type: 'text', x: LEFT + L.choiceTextX, y: cy + 1.2, text: String(label).slice(0, 80), size: 9 });
+          return { value: label, label, cx, cy, r: L.r, shape: multi ? 'square' : 'circle' };
         });
         items.push({ key: question.id, questionId: question.id, kind: multi ? 'multi' : 'single', questionType: question.type, label: question.label, page, options });
         y += height;
       } else if (question.type === 'rubric_table') {
         const values = scaleValues(question);
         const criteria = question.criteria || [];
-        const height = labelHeight + 9 + criteria.length * 7 + 2;
+        const height = labelHeight + L.rubricBase + criteria.length * L.rubricRow + L.rubricTail;
         ensure(height); drawLabel();
-        const colStart = 112;
+        const colStart = L.rubricCol;
         const pitch = (RIGHT - colStart - 4) / Math.max(values.length, 1);
         values.forEach((value, index) => {
           const label = (question.options || [])[index] || String(value);
           draw.push({ page, type: 'text', x: colStart + 2 + index * pitch, y: y + labelHeight + 4, text: label.slice(0, Math.max(3, Math.floor(pitch / 1.3))), size: 6.5, align: 'center' });
         });
         criteria.forEach((criterion, row) => {
-          const cy = y + labelHeight + 11 + row * 7;
-          draw.push({ page, type: 'text', x: LEFT + 2, y: cy + 1.2, text: criterion.slice(0, 55), size: 8.5 });
-          const options: PaperOption[] = values.map((value, index) => ({ value, label: String(value), cx: colStart + 2 + index * pitch, cy, r: BUBBLE_R, shape: 'circle' }));
+          const cy = y + labelHeight + L.rubricFirst + row * L.rubricRow;
+          draw.push({ page, type: 'text', x: LEFT + 2, y: cy + 1.2, text: criterion.slice(0, L.rubricText), size: 8.5 });
+          const options: PaperOption[] = values.map((value, index) => ({ value, label: String(value), cx: colStart + 2 + index * pitch, cy, r: L.r, shape: 'circle' }));
           items.push({ key: `${question.id}::${row}`, questionId: question.id, rowKey: criterion, kind: 'single', questionType: question.type, label: `${question.label} — ${criterion}`, page, options });
         });
         y += height;
@@ -189,10 +253,10 @@ export function buildTemplate(form: EvaluationForm): PaperTemplate {
   draw.push({ page, type: 'box', ...commentRect });
   items.push({ key: '__comments__', questionId: '__comments__', kind: 'text', questionType: 'paragraph', label: 'Comments and suggestions', page, rect: commentRect });
   y += 33;
-  ensure(14);
-  const consent: PaperOption = { value: 'yes', label: 'consent', cx: LEFT + 6, cy: y + 3, r: BUBBLE_R, shape: 'square' };
-  draw.push({ page, type: 'text', x: LEFT + 12, y: y + 1.2, text: 'I agree that my answers may be used to evaluate extension activities (Data Privacy Act of 2012, RA 10173).', size: 8 });
+  ensure(L.consentEnsure);
+  const consent: PaperOption = { value: 'yes', label: 'consent', cx: LEFT + 6, cy: y + L.consentCy, r: L.r, shape: 'square' };
+  draw.push({ page, type: 'text', x: LEFT + L.choiceTextX, y: y + L.consentCy + L.consentTextDy - 3, text: 'I agree that my answers may be used to evaluate extension activities (Data Privacy Act of 2012, RA 10173).', size: 8 });
   items.push({ key: '__consent__', questionId: '__consent__', kind: 'consent', questionType: 'consent', label: 'Consent', page, options: [consent] });
 
-  return { formId: form.id, formTitle: form.title, code: crc16(form.id), pages: page, items, draw };
+  return { formId: form.id, formTitle: form.title, code: crc16(form.id), layout, serial: layout >= LAYOUT_V2 ? serial : undefined, pages: page, items, draw };
 }
