@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Camera, CheckCircle2, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
-import { ACCEPTED, OmrClient, fileToPages, rotateBlob, type WorkerReading } from '../../omr/pipeline';
+import { OmrClient, fileToPages, rotateBlob, type WorkerReading } from '../../omr/pipeline';
 import { STATUS_LABEL, loadSheets, removeSheet, saveSheet, type ScanSheet, type ScanStatus } from '../../omr/scanStore';
 import { answersFromReadings, buildApiAnswers, emptyAnswers } from '../../omr/answers';
 import { groupPages } from '../../omr/group';
