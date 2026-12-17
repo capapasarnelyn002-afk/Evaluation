@@ -11,6 +11,7 @@ import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi
 import { PaperSheetSvg } from './PaperSheetSvg';
 import { WordFormImport } from './WordFormImport';
 import { CameraScanMode } from './CameraScanMode';
+import { hasReadableText, readPdfEntries } from '../../utils/pdfText';
 
 const STATUS_STYLE: Record<ScanStatus, string> = {
   UPLOADED: 'bg-slate-100 text-slate-700', PROCESSING: 'bg-blue-100 text-blue-800', REVIEW_REQUIRED: 'bg-amber-100 text-amber-900',
@@ -66,8 +67,14 @@ export const ScannerView: React.FC = () => {
     const all = Array.from(files);
     // Word files go to the Word import, which reads typed answers and ticked boxes directly.
     const words = all.filter(file => /\.docx$/i.test(file.name));
-    if (words.length) setWordQueue(current => [...current, ...words]);
-    const list = all.filter(file => !/\.docx$/i.test(file.name));
+    // A PDF saved from Word has real text and ticked boxes in it: it is read like the Word file. A PDF of a scanned picture has none.
+    const digitalPdfs: File[] = [];
+    for (const file of all.filter(entry => /\.pdf$/i.test(entry.name) || entry.type === 'application/pdf')) {
+      try { if (hasReadableText(await readPdfEntries(await file.arrayBuffer()))) digitalPdfs.push(file); } catch { /* read it as a picture */ }
+    }
+    const wordFiles = [...words, ...digitalPdfs];
+    if (wordFiles.length) setWordQueue(current => [...current, ...wordFiles]);
+    const list = all.filter(file => !wordFiles.includes(file));
     if (!list.length) return;
     if (!usableForms.length) { setMessage('Create an evaluation form first: the scanner recognises sheets printed from your forms.'); return; }
     setBusy(true); setMessage('');
@@ -233,7 +240,7 @@ export const ScannerView: React.FC = () => {
           onDrop={event => { event.preventDefault(); setDragging(false); void importFiles(event.dataTransfer.files); }}
           className={`mt-4 rounded-xl border-2 border-dashed p-6 text-center ${dragging ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50'}`}>
           <FileUp className="w-7 h-7 mx-auto text-slate-500" />
-          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG, PNG or Word (.docx) files here, or choose the kind of file:</p>
+          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG, PNG or Word (.docx) files here, or choose the kind of file (a PDF saved from Word is read by its text):</p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             {([
               { key: 'pdf', label: 'PDF file', accept: 'application/pdf,.pdf', icon: <FileUp className="w-4 h-4" />, tone: 'bg-slate-900' },

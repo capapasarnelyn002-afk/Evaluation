@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, FileText, Loader2, Trash2 } from 'lucide-r
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
 import { readFilledDocx, type FilledEntry } from '../../utils/filledDocx';
+import { readPdfEntries } from '../../utils/pdfText';
 import { documentTitles, extractFromDocument, formQuestions, summarize, surveyQuestions, type FillQuestion, type FillResult, type FillValue } from '../../utils/fillMatcher';
 import { bestTitleMatch } from '../../utils/titleMatch';
 
@@ -51,7 +52,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
     const added: Item[] = [];
     for (const file of files) {
       try {
-        const entries = await readFilledDocx(await file.arrayBuffer());
+        const entries = /\.pdf$/i.test(file.name) ? await readPdfEntries(await file.arrayBuffer()) : await readFilledDocx(await file.arrayBuffer());
         if (!entries.length) { setMessage(`"${file.name}" has no text to read.`); continue; }
         const titles = documentTitles(entries, file.name);
         const match = bestTitleMatch(titles, targets, entry => entry.title);
@@ -148,7 +149,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <label className="inline-flex min-h-10 cursor-pointer items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white">
           Choose Word files
-          <input ref={input} type="file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={busy}
+          <input ref={input} type="file" multiple accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={busy}
             onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ''; if (files.length) void addFiles(files); }} />
         </label>
         {busy && <span className="inline-flex items-center gap-1.5 text-sm text-blue-700"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Reading…</span>}
