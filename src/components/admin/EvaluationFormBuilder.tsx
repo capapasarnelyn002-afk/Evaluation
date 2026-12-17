@@ -21,10 +21,13 @@ import {
   FileUp
 } from 'lucide-react';
 
+import { SendEvaluationDialog } from './SendEvaluationDialog';
+
 export const EvaluationFormBuilder: React.FC = () => {
   const { forms, activities, evaluations, createActivity, createForm, updateForm, updateActivity, deleteForm, duplicateForm, theme, systemSettings, role, isLoading, addToast } = useApp();
 
   const [activeFormId, setActiveFormId] = useState<string>(forms[0]?.id || '');
+  const [sendTarget, setSendTarget] = useState<{ title: string; formId: string } | null>(null);
   const [editingForm, setEditingForm] = useState<EvaluationForm | null>(null);
   const [removeForm, setRemoveForm] = useState<EvaluationForm | null>(null);
   const editingFormRef = React.useRef(editingForm);
@@ -199,6 +202,8 @@ export const EvaluationFormBuilder: React.FC = () => {
       setIsCreatingNewForm(false);
       setHasUnsavedChanges(false);
       setSaveStatus('saved');
+      // Publishing makes the link ready to send, like Google Forms.
+      if (publish) setSendTarget({ title: savedForm.title, formId: savedForm.id });
     } catch (cause) {
       setFormSaveError(cause instanceof Error ? cause.message : 'The form could not be saved. Your edits are still open.');
       setSaveStatus('failed');
@@ -752,7 +757,10 @@ export const EvaluationFormBuilder: React.FC = () => {
                   {currentForm.publicEnabled === false && <span className="ml-2 font-semibold text-rose-700">Public submissions disabled</span>}
                 </p>
               </div>
-              <a href={publicLink} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-xs font-semibold text-[#0056A6] underline sm:self-center">Preview public form</a>
+              <div className="flex flex-col gap-2 sm:self-center">
+                <button type="button" onClick={() => setSendTarget({ title: currentForm.title, formId: currentForm.id })} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#0056A6] px-4 text-xs font-bold text-white hover:bg-[#003366]">Send (share link, QR code)</button>
+                <a href={publicLink} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center justify-center text-xs font-semibold text-[#0056A6] underline">Preview public form</a>
+              </div>
             </section>
           )}
 
@@ -1285,6 +1293,7 @@ export const EvaluationFormBuilder: React.FC = () => {
           onDelete={() => deleteForm(removeForm.id, { permanent: true })}
         />
       )}
+      {sendTarget && <SendEvaluationDialog title={sendTarget.title} formId={sendTarget.formId} onClose={() => setSendTarget(null)} />}
     </div>
   );
 };

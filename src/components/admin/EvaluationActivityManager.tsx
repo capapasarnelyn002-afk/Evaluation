@@ -3,6 +3,7 @@ import { activitiesTables, downloadQuestionnaire, downloadTables, evaluationQues
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { EvaluationShareLink } from './EvaluationShareLink';
+import { SendEvaluationDialog } from './SendEvaluationDialog';
 import { Activity, ActivityType, ActivityStatus, EvaluationSubmission } from '../../types';
 import { RemoveItemDialog } from './RemoveItemDialog';
 import { EvaluationXlsxImportModal } from './EvaluationXlsxImportModal';
@@ -49,6 +50,7 @@ export const EvaluationActivityManager: React.FC = () => {
 
   // Modal states
   const [showModal, setShowModal] = useState(false);
+  const [sendTarget, setSendTarget] = useState<{ title: string; formId: string } | null>(null);
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [isSavingActivity, setIsSavingActivity] = useState(false);
 
@@ -149,8 +151,10 @@ export const EvaluationActivityManager: React.FC = () => {
       if (editingActivity) {
         await updateActivity(editingActivity.id, payload);
       } else {
-        await createActivity(payload);
+        const created = await createActivity(payload);
         createActivityId.current = '';
+        // Like Google Forms: the link is ready to send as soon as the event is created.
+        if (created.assignedFormId) setSendTarget({ title: created.title, formId: created.assignedFormId });
       }
       setShowModal(false);
     } catch (error) {
@@ -317,7 +321,7 @@ export const EvaluationActivityManager: React.FC = () => {
                     </div>
                   )}
                 </div>
-                {assignedForm && <div className="mt-3"><EvaluationShareLink activity={act} form={assignedForm} /></div>}
+                {assignedForm && <div className="mt-3 space-y-2"><EvaluationShareLink activity={act} form={assignedForm} /><button type="button" onClick={() => setSendTarget({ title: act.title, formId: assignedForm.id })} className="w-full rounded-lg bg-blue-800 px-3 py-2 text-xs font-bold text-white hover:bg-blue-900">Send (share link, QR code)</button></div>}
               </div>
 
               {/* Turnout Progress Bar */}
@@ -710,6 +714,7 @@ export const EvaluationActivityManager: React.FC = () => {
           onDelete={() => deleteActivity(removeActivity.id, { permanent: true })}
         />
       )}
+      {sendTarget && <SendEvaluationDialog title={sendTarget.title} formId={sendTarget.formId} onClose={() => setSendTarget(null)} />}
     </div>
   );
 };
