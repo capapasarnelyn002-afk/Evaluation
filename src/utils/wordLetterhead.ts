@@ -4,6 +4,8 @@
  * the official SLSU blank letterhead (header with logos and campus address, footer with document code).
  */
 export const LETTERHEAD_URL = '/templates/SLSU_Blank_Letterhead.docx';
+/** The Word template for the Results and Reports downloads. */
+export const REPORT_TEMPLATE_URL = '/templates/SLSU_Report_Template.docx';
 
 const xmlEsc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -102,8 +104,8 @@ export const buildLetterheadDocx = async (html: string, templateData: ArrayBuffe
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 };
 
-export const fetchLetterhead = async (): Promise<ArrayBuffer> => {
-  const response = await fetch(LETTERHEAD_URL, { cache: 'force-cache' });
+export const fetchLetterhead = async (url: string = LETTERHEAD_URL): Promise<ArrayBuffer> => {
+  const response = await fetch(url, { cache: 'force-cache' });
   if (!response.ok) throw new Error('The SLSU letterhead template could not be loaded.');
   return response.arrayBuffer();
 };

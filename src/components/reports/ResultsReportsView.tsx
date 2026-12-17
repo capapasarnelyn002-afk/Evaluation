@@ -7,6 +7,7 @@ import { downloadQuestionnaire, downloadTables } from '../../utils/exportData';
 import { monthlyResults, monthlyResultsTable } from '../../utils/monthlyResults';
 import { BENCHMARK, RATING_NAMES, VERBAL_SCALE, verbalRating, buildLocalReport, loadReportState, printHtml, reportToHtml, saveReportState, scopeLine, withAnalysis, withExactCounts } from '../../utils/reportBuilder';
 import { buildResultsModel, meanStatus } from '../../utils/resultsModel';
+import { REPORT_TEMPLATE_URL } from '../../utils/wordLetterhead';
 import { DownloadMenu } from '../admin/DownloadMenu';
 import { BarChart, ColumnChart, StackedBar } from '../charts/ResultCharts';
 
@@ -113,7 +114,7 @@ export const ResultsReportsView: React.FC = () => {
                 <p className="mt-0.5 text-xs text-slate-500">{report.scope ? scopeLine(report.scope) : `Program: ${reportProgram}`} · Date generated: {report.generatedDate} · {source === 'ai' ? 'Written by the AI service' : 'Built from the recorded data'}</p>
               </div>
               <div className="flex shrink-0 flex-wrap gap-2 print:hidden">
-                <button onClick={() => void downloadQuestionnaire(html, `Executive Report ${reportProgram}`)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800"><Download className="h-4 w-4" aria-hidden="true" />Download Report (Word)</button>
+                <button onClick={() => void downloadQuestionnaire(html, `Executive Report ${reportProgram}`, REPORT_TEMPLATE_URL)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white hover:bg-emerald-800"><Download className="h-4 w-4" aria-hidden="true" />Download Report (Word)</button>
                 <button onClick={() => printHtml(html)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"><Printer className="h-4 w-4" aria-hidden="true" />Print / Save as PDF</button>
               </div>
             </header>

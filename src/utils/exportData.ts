@@ -152,10 +152,10 @@ export function surveyQuestionnaireHtml(survey: Survey): string {
  * Saves a Word document on the official SLSU letterhead (.docx).
  * If the letterhead cannot be loaded (for example offline), a plain .doc is saved instead so the download never fails.
  */
-export async function downloadQuestionnaire(html: string, baseName: string): Promise<void> {
+export async function downloadQuestionnaire(html: string, baseName: string, templateUrl?: string): Promise<void> {
   try {
     const { buildLetterheadDocx, fetchLetterhead } = await import('./wordLetterhead');
-    const blob = await buildLetterheadDocx(html, await fetchLetterhead());
+    const blob = await buildLetterheadDocx(html, await fetchLetterhead(templateUrl));
     saveBlob(blob, `${fileSafe(baseName)} ${fileStamp()}.docx`);
   } catch {
     saveBlob(new Blob(['\uFEFF', html], { type: 'application/msword' }), `${fileSafe(baseName)} ${fileStamp()}.doc`);

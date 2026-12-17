@@ -23,7 +23,7 @@ export const RATING_NAMES = ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
 const percentOf = (n: number, total: number) => (total ? `${Math.round((n / total) * 100)}%` : '0%');
 
 const round = (value: number, digits = 2) => Number(value.toFixed(digits));
-const status = (score: number): KPIItem['status'] => (score >= 4.5 ? 'Excellent' : score >= BENCHMARK ? 'Good' : 'Needs Attention');
+const status = (score: number): KPIItem['status'] => (score >= 4.21 ? 'Excellent' : score >= BENCHMARK ? 'Good' : 'Needs Attention');
 const TOPIC_LABEL: Record<string, string> = { facilities: 'Facilities and venue', speaker_mastery: 'Resource speaker and instruction', logistics: 'Logistics and time management', curriculum: 'Curriculum and content', community_impact: 'Community impact' };
 const topicLabel = (topic: string) => TOPIC_LABEL[topic] || topic.replace(/_/g, ' ');
 const CATEGORY: Record<string, AIExecutiveReport['aiActionableRecommendations'][number]['category']> = {
@@ -46,7 +46,7 @@ export function buildLocalReport(evaluations: EvaluationSubmission[], dimensions
 
   const summary = [
     `${total} evaluation submission${total === 1 ? '' : 's'} ${total === 1 ? 'was' : 'were'} recorded for ${programTitle}.`,
-    rated.length ? `The mean rating is ${mean.toFixed(2)} out of 5.00 (${status(mean)}; target ${BENCHMARK.toFixed(1)}).` : 'No numeric ratings were recorded.',
+    rated.length ? `The mean rating is ${mean.toFixed(2)} out of 5.00 (${verbalRating(mean)}; target ${BENCHMARK.toFixed(1)}).` : 'No numeric ratings were recorded.',
     `Comment sentiment: ${positive} positive, ${neutral} neutral, ${negative} negative.`,
     best && worst && best.key !== worst.key ? `The highest-rated area is ${best.label} (${best.score.toFixed(2)}) and the lowest is ${worst.label} (${worst.score.toFixed(2)}).` : '',
     categories ? `Respondents: ${categories}.` : ''
