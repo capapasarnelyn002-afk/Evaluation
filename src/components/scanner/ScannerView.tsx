@@ -231,15 +231,24 @@ export const ScannerView: React.FC = () => {
           onDrop={event => { event.preventDefault(); setDragging(false); void importFiles(event.dataTransfer.files); }}
           className={`mt-4 rounded-xl border-2 border-dashed p-6 text-center ${dragging ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50'}`}>
           <FileUp className="w-7 h-7 mx-auto text-slate-500" />
-          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG, PNG or Word (.docx) files here, or</p>
-          <label className="mt-2 inline-block px-4 py-2 rounded-lg bg-slate-900 text-white text-sm cursor-pointer">
-            Choose files<input type="file" multiple accept={`${ACCEPTED},.docx`} className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
-          </label>
-          <label className="mt-2 ml-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm cursor-pointer">
-            <Camera className="w-4 h-4" />Scan with phone camera<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
-          </label>
-          <p className="mt-2 text-xs text-slate-500">On a phone, "Scan with phone camera" opens the camera: place the paper flat in good light, keep it upright and take the whole page. Add one photo per page.</p>
-          <p className="mt-2 text-xs text-slate-500">Scan from the IRIScan Express software, save as PDF, JPG or PNG (300 dpi, upright, whole page), then import the file. TIFF is not supported by browsers.</p>
+          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG, PNG or Word (.docx) files here, or choose the kind of file:</p>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+            {([
+              { key: 'pdf', label: 'PDF file', accept: 'application/pdf,.pdf', icon: <FileUp className="w-4 h-4" />, tone: 'bg-slate-900' },
+              { key: 'word', label: 'Word file (.docx)', accept: '.docx', icon: <FileUp className="w-4 h-4" />, tone: 'bg-blue-900' },
+              { key: 'image', label: 'Image (JPG / PNG)', accept: 'image/jpeg,image/png,.jpg,.jpeg,.png', icon: <FileUp className="w-4 h-4" />, tone: 'bg-slate-700' },
+              { key: 'camera', label: 'Camera (take photo)', accept: 'image/*', icon: <Camera className="w-4 h-4" />, tone: 'bg-emerald-700', capture: true },
+            ] as const).map(option => (
+              <label key={option.key} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer ${option.tone} ${busy ? 'opacity-60' : ''}`}>
+                {option.icon}{option.label}
+                <input type="file" multiple={option.key !== 'camera'} accept={option.accept} {...('capture' in option ? { capture: 'environment' as const } : {})} className="sr-only" disabled={busy}
+                  onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500"><strong>Scanner (IRIScan):</strong> scan with the scanner software, save as PDF, JPG or PNG, then choose "PDF file" or "Image".</p>
+          <p className="mt-2 text-xs text-slate-500">On a phone, "Camera" opens the camera: place the paper flat in good light, keep it upright and take the whole page. Add one photo per page.</p>
+          <p className="mt-2 text-xs text-slate-500">Scanner files: 300 dpi, upright, whole page. TIFF is not supported by browsers.</p>
           {busy && <p className="mt-2 text-sm text-blue-700 inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" />{progress || 'Working…'}</p>}
         </div>
         {message && <p role="status" className="mt-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{message}</p>}
