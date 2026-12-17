@@ -31,6 +31,41 @@ export interface PageReading {
   items: Record<string, ItemReading>;
 }
 
+/**
+ * Evens out the lighting of a photographed page: each part of the picture is divided by the paper brightness around it
+ * (a high percentile of its block, smoothed between blocks), so a shadow or a bright window no longer looks like ink.
+ * A flat scan comes out almost unchanged.
+ */
+export function flattenLighting(img: GrayImage): GrayImage {
+  const cells = 16, bw = Math.ceil(img.width / cells), bh = Math.ceil(img.height / cells);
+  const background = new Float32Array(cells * cells);
+  const histogram = new Uint32Array(256);
+  for (let cy = 0; cy < cells; cy++) {
+    for (let cx = 0; cx < cells; cx++) {
+      histogram.fill(0);
+      let count = 0;
+      for (let y = cy * bh; y < Math.min(img.height, (cy + 1) * bh); y += 2) {
+        for (let x = cx * bw; x < Math.min(img.width, (cx + 1) * bw); x += 2) { histogram[img.data[y * img.width + x]]++; count++; }
+      }
+      let seen = 0, level = 255;
+      for (let v = 0; v < 256; v++) { seen += histogram[v]; if (seen >= count * 0.85) { level = v; break; } }
+      background[cy * cells + cx] = Math.max(60, level);
+    }
+  }
+  const out = new Uint8ClampedArray(img.data.length);
+  for (let y = 0; y < img.height; y++) {
+    const fy = Math.min(cells - 1, Math.max(0, (y + 0.5) / bh - 0.5)), y0 = Math.floor(fy), y1 = Math.min(cells - 1, y0 + 1), ty = fy - y0;
+    for (let x = 0; x < img.width; x++) {
+      const fx = Math.min(cells - 1, Math.max(0, (x + 0.5) / bw - 0.5)), x0 = Math.floor(fx), x1 = Math.min(cells - 1, x0 + 1), tx = fx - x0;
+      const top = background[y0 * cells + x0] * (1 - tx) + background[y0 * cells + x1] * tx;
+      const bottom = background[y1 * cells + x0] * (1 - tx) + background[y1 * cells + x1] * tx;
+      const level = top * (1 - ty) + bottom * ty;
+      out[y * img.width + x] = Math.min(255, (img.data[y * img.width + x] * 235) / level);
+    }
+  }
+  return { width: img.width, height: img.height, data: out };
+}
+
 export function otsuThreshold(img: GrayImage): number {
   const histogram = new Array<number>(256).fill(0);
   let total = 0;
@@ -203,6 +238,7 @@ function evaluatePage(img: GrayImage, H: Matrix, threshold: number, template: Pa
  */
 export function readPage(img: GrayImage, lookup: (code: number) => PaperTemplate | null, forced?: { template: PaperTemplate; page: number }): PageReading {
   const empty: PageReading = { ok: false, baseline: 0, items: {} };
+  img = flattenLighting(img);
   const threshold = otsuThreshold(img);
   const found = findMarks(img, threshold);
   if (!found) return { ...empty, reason: 'marks_not_found' };

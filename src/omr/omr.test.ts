@@ -97,3 +97,12 @@ test('a last page holding only the consent box still reads the tick', () => {
   if (only.length === 1 && only[0].key === '__consent__') assert.deepEqual(readPage(renderScan(template, last, { marks: { __consent__: [0] } }), lookup).items['__consent__'].selected, [0]);
   else assert.ok(true);
 });
+
+test('a shadow across the page (uneven phone lighting) does not hide the corner marks or the answers', () => {
+  const scan = renderScan(template, 1, { marks: truth, dpi: 150 });
+  for (const strength of [0.25, 0.5]) {
+    const data = new Uint8ClampedArray(scan.data);
+    for (let y = 0; y < scan.height; y++) for (let x = 0; x < scan.width; x++) data[y * scan.width + x] = data[y * scan.width + x] * (1 - strength * (x / scan.width));
+    check(readPage({ width: scan.width, height: scan.height, data }, lookup), 1);
+  }
+});
