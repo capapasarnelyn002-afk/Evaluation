@@ -2,6 +2,11 @@ const ACCESS_TOKEN_KEY = 'slsu_ext_access_token_v1';
 const REFRESH_TOKEN_KEY = 'slsu_ext_refresh_token_v1';
 
 export const storeRefreshToken = (token: string) => { try { localStorage.setItem(REFRESH_TOKEN_KEY, token); } catch { /* storage unavailable */ } };
+const REPLACED_NOTICE_KEY = 'slsu_ext_session_replaced_v1';
+/** The message left when another laptop (or cellphone) took this device's place; shown once on the sign-in page. */
+export const takeSessionReplacedNotice = (): string => {
+  try { const message = localStorage.getItem(REPLACED_NOTICE_KEY) || ''; localStorage.removeItem(REPLACED_NOTICE_KEY); return message; } catch { return ''; }
+};
 export const clearRefreshToken = () => { try { localStorage.removeItem(REFRESH_TOKEN_KEY); } catch { /* storage unavailable */ } };
 
 let refreshing: Promise<boolean> | null = null;
@@ -22,7 +27,11 @@ export function refreshAccessToken(): Promise<boolean> {
         cache: 'no-store',
         signal: AbortSignal.timeout(10_000)
       });
-      if (response.status === 401 || response.status === 400) { clearRefreshToken(); return false; }
+      if (response.status === 401 || response.status === 400) {
+        const body = await response.json().catch(() => ({})) as { code?: string; error?: string };
+        if (body.code === 'SESSION_REPLACED' && body.error) { try { localStorage.setItem(REPLACED_NOTICE_KEY, body.error); } catch { /* storage unavailable */ } }
+        clearRefreshToken(); return false;
+      }
       if (!response.ok) return false;
       const data = await response.json() as { token?: string; refreshToken?: string };
       if (!data.token) return false;

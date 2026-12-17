@@ -15,7 +15,7 @@ import {
   SystemMetrics
 } from '../types';
 import { ToastMessage } from '../components/ui/Toast';
-import { apiFetch, clearRefreshToken, storeRefreshToken } from '../utils/api';
+import { apiFetch, clearRefreshToken, storeRefreshToken, takeSessionReplacedNotice } from '../utils/api';
 import { supabase } from '../utils/supabase';
 
 export interface SystemSettings {
@@ -1296,7 +1296,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if ([actRes, evalRes, formsRes, surveysRes].some(result => result.status === 'fulfilled' && result.value.status === 401)) {
         clearStoredSession();
         setIsAuthenticated(false);
-        addToast({ type: 'info', title: 'Sign In Required', description: 'Your session has expired. Sign in again to continue where you left off.' });
+        const replaced = takeSessionReplacedNotice();
+        addToast({ type: 'info', title: replaced ? 'Signed in on another device' : 'Sign In Required', description: replaced || 'Your session has expired. Sign in again to continue where you left off.' });
         return;
       }
 
@@ -1416,7 +1417,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         if (!active || attemptId !== authAttempt.current) return;
-        // Only one device may stay signed in: this sign-in ends the administrator's other sessions.
+        // One laptop and one cellphone may stay signed in: this sign-in takes the place of the same kind of device.
         try { await apiFetch('/api/auth/claim-session', { method: 'POST', headers: authorizationHeaders, signal: AbortSignal.timeout(10_000) }); } catch { /* best effort */ }
         setCurrentUser(result.user);
         setIsAuthenticated(true);

@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
+import { deviceKind, isSessionAllowed, readDeviceSessions, registerSession, releaseSession, replacedMessage, sessionIdFromToken, type DeviceKind, type DeviceSessions } from './src/utils/deviceSessions.js';
 import { SHEET_SERIAL_PATTERN, alreadySavedMessage, classifySave, savedSheetFrom, sheetControlNumber, sheetMark, type SavedSheet } from './src/utils/sheetSerial.js';
 import { stripHiddenAnswers, validateFormLogic, visibleQuestionIds } from './src/utils/formLogic.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
@@ -218,7 +219,18 @@ const evaluations: ServerEvaluation[] = [];
 
 const auditLogs: AuditLog[] = [];
 
-async function getAuthenticatedAccount(accessToken: string): Promise<ServerUser | null> {
+/** Thrown when a valid sign-in no longer holds its place: another laptop (or cellphone) signed in to the same account. */
+class SessionReplacedError extends Error {
+  constructor(public readonly kind: DeviceKind) { super(replacedMessage(kind)); }
+}
+
+interface AuthenticatedAccount extends ServerUser { deviceSessions: DeviceSessions | null; sessionId: string }
+
+/**
+ * Validates the access token with Supabase and returns the account. Unless `allowUnregistered` is set, the sign-in
+ * must also hold one of the account's two device slots (one laptop, one cellphone).
+ */
+async function getAuthenticatedAccount(accessToken: string, options: { allowUnregistered?: boolean; userAgent?: string } = {}): Promise<AuthenticatedAccount | null> {
   if (!supabaseUrl || !supabasePublishableKey) {
     throw new Error('Supabase authentication configuration is missing.');
   }
@@ -228,12 +240,15 @@ async function getAuthenticatedAccount(accessToken: string): Promise<ServerUser 
   });
   if (!response.ok) return null;
 
-  const authUser = await response.json() as { id?: string };
+  const authUser = await response.json() as { id?: string; app_metadata?: unknown };
   if (!authUser.id) return null;
   const account = users.find(user => user.id === authUser.id);
   if (!account || account.status !== 'active') return null;
 
-  return account;
+  const deviceSessions = readDeviceSessions(authUser.app_metadata);
+  const sessionId = sessionIdFromToken(accessToken);
+  if (!options.allowUnregistered && !isSessionAllowed(deviceSessions, sessionId)) throw new SessionReplacedError(deviceKind(options.userAgent));
+  return Object.assign({}, account, { deviceSessions, sessionId });
 }
 
 app.use('/api', async (req, res, next) => {
@@ -253,7 +268,7 @@ app.use('/api', async (req, res, next) => {
   if (!accessToken) return res.status(401).json({ error: 'A valid sign-in session is required.' });
 
   try {
-    const account = await getAuthenticatedAccount(accessToken);
+    const account = await getAuthenticatedAccount(accessToken, { userAgent: req.get('user-agent') });
     if (!account) return res.status(401).json({ error: 'Your sign-in session is invalid or has expired.' });
     res.locals.user = account;
 
@@ -261,6 +276,7 @@ app.use('/api', async (req, res, next) => {
 
     return next();
   } catch (error) {
+    if (error instanceof SessionReplacedError) return res.status(401).json({ code: 'SESSION_REPLACED', error: error.message });
     console.error('Supabase API authentication failed:', error);
     return res.status(502).json({ error: 'The authentication service is unavailable.' });
   }
@@ -899,16 +915,29 @@ Provide a concise, direct, evidence-based answer (2-4 paragraphs) citing real pa
 // ==========================================
 // AUTHENTICATION ENDPOINTS
 // ==========================================
-// One administrator sign-in at a time: signing in revokes every other session of the same account.
-async function revokeOtherSessions(accessToken: string) {
+// An administrator account can be signed in on one laptop and one cellphone at the same time (see src/utils/deviceSessions.ts).
+// Signing in takes the slot of its device kind; a sign-in that lost its slot is refused by the API and by token refresh.
+async function saveDeviceSessions(userId: string, deviceSessions: DeviceSessions): Promise<void> {
+  if (!supabaseUrl || !supabaseSecretKey) throw new Error('Supabase account management is not configured on the server.');
+  const response = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    method: 'PUT',
+    headers: {
+      apikey: supabaseSecretKey,
+      ...(supabaseSecretKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${supabaseSecretKey}` }),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ app_metadata: { device_sessions: deviceSessions } })
+  });
+  if (!response.ok) throw new Error(`Supabase could not save the device sessions (HTTP ${response.status}).`);
+}
+
+async function registerDeviceSession(userId: string, appMetadata: unknown, accessToken: string, userAgent: string | undefined) {
+  const sid = sessionIdFromToken(accessToken);
+  if (!sid) return; // a token without a session id cannot be tracked; it stays unrestricted
   try {
-    const response = await fetch(`${supabaseUrl}/auth/v1/logout?scope=others`, {
-      method: 'POST',
-      headers: { apikey: supabasePublishableKey as string, Authorization: `Bearer ${accessToken}` }
-    });
-    if (!response.ok) console.error(`Supabase could not revoke the other sessions (HTTP ${response.status}).`);
+    await saveDeviceSessions(userId, registerSession(readDeviceSessions(appMetadata), deviceKind(userAgent), sid, new Date().toISOString()));
   } catch (error) {
-    console.error('Supabase could not revoke the other sessions:', error);
+    console.error('Could not register the device session:', error);
   }
 }
 
@@ -916,9 +945,10 @@ app.post('/api/auth/claim-session', async (req, res) => {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).json({ error: 'A valid sign-in session is required.' });
   try {
-    const account = await getAuthenticatedAccount(token);
+    const account = await getAuthenticatedAccount(token, { allowUnregistered: true });
     if (!account || account.role !== 'admin') return res.status(401).json({ error: 'Your sign-in session is invalid or has expired.' });
-    await revokeOtherSessions(token);
+    const already = account.sessionId && [account.deviceSessions?.laptop?.sid, account.deviceSessions?.phone?.sid].includes(account.sessionId);
+    if (!already) await registerDeviceSession(account.id, { device_sessions: account.deviceSessions }, token, req.get('user-agent'));
     return res.json({ success: true });
   } catch (error) {
     console.error('Claiming the sign-in session failed:', error);
@@ -961,7 +991,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Could not sign in. Please check your credentials and try again.' });
     }
 
-    const authData = await authResponse.json() as { access_token?: string; refresh_token?: string; user?: { id?: string } };
+    const authData = await authResponse.json() as { access_token?: string; refresh_token?: string; user?: { id?: string; app_metadata?: unknown } };
     const user = users.find(account => account.id === authData.user?.id);
     if (!user) return res.status(403).json({ error: 'Your Supabase account does not have an application profile yet.' });
     if (user.status !== 'active') return res.status(403).json({ error: 'This account has been deactivated.' });
@@ -969,7 +999,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (!authData.access_token) throw new Error('Supabase authentication response did not include an access token.');
 
     loginThrottle.recordSuccess(loginIp, email);
-    await revokeOtherSessions(authData.access_token);
+    await registerDeviceSession(user.id, authData.user?.app_metadata, authData.access_token, req.get('user-agent'));
     const lastLogin = new Date().toISOString();
     await supabaseStateRequest(`users?id=eq.${encodeURIComponent(user.id)}`, {
       method: 'PATCH',
@@ -1005,10 +1035,13 @@ app.post('/api/auth/refresh', async (req, res) => {
       if (authResponse.status >= 500 || authResponse.status === 429) return res.status(502).json({ error: 'The authentication service is unavailable.' });
       return res.status(401).json({ error: 'Your sign-in session has expired. Please sign in again.' });
     }
-    const data = await authResponse.json() as { access_token?: string; refresh_token?: string; user?: { id?: string } };
+    const data = await authResponse.json() as { access_token?: string; refresh_token?: string; user?: { id?: string; app_metadata?: unknown } };
     const user = users.find(account => account.id === data.user?.id);
     if (!data.access_token || !user || user.status !== 'active' || user.role !== 'admin') {
       return res.status(401).json({ error: 'Your sign-in session has expired. Please sign in again.' });
+    }
+    if (!isSessionAllowed(readDeviceSessions(data.user?.app_metadata), sessionIdFromToken(data.access_token))) {
+      return res.status(401).json({ code: 'SESSION_REPLACED', error: replacedMessage(deviceKind(req.get('user-agent'))) });
     }
     return res.json({ token: data.access_token, refreshToken: data.refresh_token });
   } catch (error) {
@@ -1030,10 +1063,12 @@ app.get('/api/auth/me', async (req, res) => {
     });
     if (!authResponse.ok) return res.status(401).json({ error: 'Your sign-in session has expired.' });
 
-    const authUser = await authResponse.json() as { id?: string };
+    const authUser = await authResponse.json() as { id?: string; app_metadata?: unknown };
     const user = users.find(account => account.id === authUser.id);
     if (!user || user.status !== 'active') return res.status(403).json({ error: 'No active application profile is available for this account.' });
     if (user.role !== 'admin') return res.status(403).json({ error: 'Only administrator accounts can access the system dashboard.' });
+    // A Google sign-in is registered right after this check (claim-session), so a session that is not registered yet is let through here.
+    if (!isSessionAllowed(readDeviceSessions(authUser.app_metadata), sessionIdFromToken(token))) return res.status(401).json({ code: 'SESSION_REPLACED', error: replacedMessage(deviceKind(req.get('user-agent'))) });
     return res.json({ user });
   } catch (error) {
     console.error('Supabase session validation failed:', error);
@@ -1048,6 +1083,11 @@ app.post('/api/auth/logout', async (req, res) => {
       return res.status(503).json({ error: 'Supabase authentication is not configured on the server.' });
     }
     try {
+      // Free this device's place so another laptop (or cellphone) can sign in without waiting; best effort.
+      try {
+        const account = await getAuthenticatedAccount(token, { allowUnregistered: true });
+        if (account?.sessionId && account.deviceSessions) await saveDeviceSessions(account.id, releaseSession(account.deviceSessions, account.sessionId));
+      } catch (releaseError) { console.error('Could not release the device session:', releaseError); }
       const authResponse = await fetch(`${supabaseUrl}/auth/v1/logout`, {
         method: 'POST',
         headers: { apikey: supabasePublishableKey, Authorization: `Bearer ${token}` }
