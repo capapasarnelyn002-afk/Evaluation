@@ -18,7 +18,6 @@ test('one laptop and one cellphone may be signed in together; a second device of
   let counter = 0;
   const knownRefresh = new Map<string, string>();
   const makeToken = (sid: string) => `h.${Buffer.from(JSON.stringify({ sub: admin.id, session_id: sid })).toString('base64url')}.s`;
-  const sidOf = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).session_id as string;
 
   globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
