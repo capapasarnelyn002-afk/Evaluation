@@ -5,6 +5,7 @@
  */
 import type { AIExecutiveReport, EvaluationSubmission, KPIItem } from '../types';
 import { documentHtml } from './exportData';
+import type { ResultsModel } from './resultsModel';
 
 export interface DimensionScore { label: string; key: string; score: number | null }
 export const BENCHMARK = 4;
@@ -86,16 +87,76 @@ export function buildLocalReport(evaluations: EvaluationSubmission[], dimensions
 const esc = (text: unknown) => String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const table = (head: string[], rows: string[][]) => rows.length ? `<table><tr>${head.map(cell => `<th>${esc(cell)}</th>`).join('')}</tr>${rows.map(row => `<tr>${row.map(cell => `<td style="text-align:left">${esc(cell)}</td>`).join('')}</tr>`).join('')}</table>` : '<p><i>None recorded.</i></p>';
 
-/** The report as a document that Word and LibreOffice open. */
+/** Real comments of the recorded submissions (never written or reworded by the AI), for the evidence in the report. */
+export function realQuotes(evaluations: EvaluationSubmission[], limit = 5): AIExecutiveReport['evidenceQuotes'] {
+  return evaluations.flatMap(entry => [entry.comments?.strengths, entry.comments?.improvements, entry.comments?.suggestions]
+    .filter((text): text is string => !!text && text.trim().length > 3)
+    .map(text => ({ quote: text.trim().slice(0, 240), theme: topicLabel(entry.sentiment?.topics?.[0] || 'general') }))).slice(0, limit);
+}
+
+/**
+ * Adds the sections that are counted from the records, whoever wrote the rest of the report: the quantitative and
+ * qualitative analysis, the action matrix and the conclusion. The comments quoted are the real ones.
+ */
+export function withAnalysis(report: AIExecutiveReport, model: ResultsModel, evaluations: EvaluationSubmission[]): AIExecutiveReport {
+  const total = model.submissions;
+  const ratingsGiven = model.distribution.reduce((sum, n) => sum + n, 0);
+  const withComments = evaluations.filter(entry => [entry.comments?.strengths, entry.comments?.improvements, entry.comments?.suggestions].some(text => !!text && text.trim().length > 3)).length;
+  const topics = new Map<string, number>();
+  for (const entry of evaluations) for (const topic of entry.sentiment?.topics || []) topics.set(topic, (topics.get(topic) || 0) + 1);
+  const share = (n: number) => (total ? `${n} (${Math.round((n / total) * 100)}%)` : '0');
+  const below = model.remediation.length;
+  const conclusion = [
+    `Based on ${total} recorded submission${total === 1 ? '' : 's'}, ${model.program} has ${model.mean !== null ? `an overall mean rating of ${model.mean.toFixed(2)} out of 5 (${status(model.mean)})` : 'no numeric ratings yet'}.`,
+    model.areas.length ? `${model.areas.length - below} of ${model.areas.length} rated area${model.areas.length === 1 ? '' : 's'} meet the ${BENCHMARK.toFixed(1)} target.` : '',
+    below ? `The ${below} area${below === 1 ? '' : 's'} below target should be reviewed first, together with the written comments.` : model.areas.length ? 'No immediate remediation is required; continue monitoring the evaluations.' : ''
+  ].filter(Boolean).join(' ');
+  return {
+    ...report,
+    quantitative: {
+      intro: `${ratingsGiven} rating${ratingsGiven === 1 ? '' : 's'} were given in ${total} submission${total === 1 ? '' : 's'}${model.mean !== null ? `; the overall mean is ${model.mean.toFixed(2)} out of 5` : ''}.`,
+      distribution: model.distribution,
+      questions: model.areas.map(area => ({ question: area.label, mean: area.score }))
+    },
+    qualitative: {
+      intro: `${withComments} of ${total} submission${total === 1 ? '' : 's'} included written comments. Comment sentiment: ${share(model.sentiment.positive)} positive, ${share(model.sentiment.neutral)} neutral, ${share(model.sentiment.negative)} negative.`,
+      sentiment: model.sentiment,
+      themes: [...topics.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([topic, n]) => `${topicLabel(topic)}: mentioned in ${n} submission${n === 1 ? '' : 's'}`)
+    },
+    evidenceQuotes: realQuotes(evaluations),
+    actionMatrix: model.matrix,
+    conclusion
+  };
+}
+
+/** The report as a document that Word and LibreOffice open. It has the same eight sections as the report on the page. */
 export function reportToHtml(report: AIExecutiveReport, institution: string): string {
+  const quant = report.quantitative;
+  const qual = report.qualitative;
   const body = `<h2>I. Executive Summary</h2><p>${esc(report.executiveSummary)}</p>`
     + `<h2>II. Key Performance Indicators</h2>${table(['Indicator', 'Value', 'Status', 'Benchmark'], report.keyPerformanceIndicators.map(kpi => [kpi.metric, kpi.value, kpi.status, kpi.benchmark]))}`
-    + `<h2>III. Recurring Strengths</h2>${table(['Area', 'Finding', 'Evidence'], report.recurringStrengths.map(item => [item.topic, item.summary, item.sentimentRatio]))}`
-    + `<h2>IV. Areas Needing Attention</h2>${table(['Area', 'Finding', 'Severity'], report.criticalWeaknesses.map(item => [item.topic, item.summary, item.severity]))}`
-    + `<h2>V. Recommendations</h2>${table(['Priority', 'Category', 'Recommendation', 'Expected impact', 'Responsible unit'], report.aiActionableRecommendations.map(item => [item.priority, item.category, item.recommendation, item.expectedImpact, item.responsibleUnit]))}`
-    + `<h2>VI. Evidence from Participant Comments</h2>${table(['Theme', 'Comment'], report.evidenceQuotes.map(item => [item.theme, `"${item.quote}"`]))}`
+    + `<h2>III. Quantitative Analysis</h2>${quant ? `<p>${esc(quant.intro)}</p>${table(['Rating', 'Number of responses'], quant.distribution.map((n, index) => [String(index + 1), String(n)]))}${table(['Question or area', 'Average (of 5)', `Target ${BENCHMARK.toFixed(1)}`], quant.questions.map(row => [row.question, row.mean.toFixed(2), row.mean >= BENCHMARK ? 'Met' : 'Below target']))}` : '<p><i>Not available.</i></p>'}`
+    + `<h2>IV. Qualitative Analysis</h2>${qual ? `<p>${esc(qual.intro)}</p>${qual.themes.length ? `<p>Common themes: ${esc(qual.themes.join('; '))}.</p>` : ''}` : ''}${table(['Theme', 'Comment from a participant'], report.evidenceQuotes.map(item => [item.theme, `"${item.quote}"`]))}`
+    + `<h2>V. Recurring Institutional Strengths</h2>${table(['Area', 'Finding', 'Evidence'], report.recurringStrengths.map(item => [item.topic, item.summary, item.sentimentRatio]))}`
+    + `<h2>VI. Areas for Remediation / Interventions</h2>${report.criticalWeaknesses.length ? table(['Area', 'Finding', 'Severity'], report.criticalWeaknesses.map(item => [item.topic, item.summary, item.severity])) : '<p>All measured areas meet the target. No immediate remediation is required.</p>'}`
+    + `<h2>VII. AI Strategic Recommendations &amp; Action Matrix</h2>${table(['Priority area', 'Findings', 'Recommended action', 'Expected impact', 'Responsible unit', 'Priority level'], (report.actionMatrix || []).map(row => [row.area, row.findings, row.action, row.impact, row.unit, row.priority]))}`
+    + `<h2>VIII. Conclusion</h2><p>${esc(report.conclusion || '')}</p>`
     + `<p><i>${esc(report.policyNotice)}</i></p>`;
   return documentHtml(report.reportTitle, [`${institution}`, ...(report.scope ? [scopeLine(report.scope)] : []), `Date generated: ${report.generatedDate}`], body);
+}
+
+/** Opens the print dialog (print or save as PDF) for the report document only, not for the whole page. */
+export function printHtml(html: string): void {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  if (!doc) { frame.remove(); return; }
+  doc.open(); doc.write(html); doc.close();
+  const finish = () => window.setTimeout(() => frame.remove(), 1000);
+  frame.contentWindow?.addEventListener('afterprint', finish);
+  window.setTimeout(() => { frame.contentWindow?.focus(); frame.contentWindow?.print(); }, 250);
 }
 
 /** The line that states the exact counts of a report, shown on screen and in the document. */

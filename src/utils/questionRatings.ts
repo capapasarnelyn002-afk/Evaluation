@@ -55,3 +55,33 @@ export function ratingCounts(evaluations: EvaluationSubmission[]): number[] {
   }
   return counts;
 }
+
+const CORE_DIMENSIONS = [
+  { label: 'Overall Satisfaction', key: 'satisfaction', match: 'satisfied' },
+  { label: 'Attainment of Objectives', key: 'objectives', match: 'objectives' },
+  { label: 'Content Relevance & Utility', key: 'relevance', match: 'relevant' },
+  { label: 'Facilities & Logistics', key: 'facilities', match: 'facilities' },
+  { label: 'Time Management', key: 'timeManagement', match: 'time management' },
+  { label: 'Program Organization', key: 'organization', match: 'organization' }
+];
+
+/** The institutional core dimensions, for submissions that stored them or whose form asks for them in these words. */
+export function coreDimensionAverages(evaluations: EvaluationSubmission[]): DimensionScore[] {
+  return CORE_DIMENSIONS.map(dimension => {
+    const scores = evaluations.flatMap(evaluation => {
+      const coreScore = Number((evaluation.coreRatings as Record<string, unknown> | undefined)?.[dimension.key]);
+      if (Number.isFinite(coreScore) && coreScore > 0) return [coreScore];
+      const question = evaluation.formSnapshot?.sections.flatMap(section => section.questions).find(item => item.label.toLowerCase().includes(dimension.match));
+      const formScore = question ? Number(evaluation.customAnswers?.[question.id] ?? evaluation.specificRatings?.[question.id]) : Number.NaN;
+      return Number.isFinite(formScore) && formScore > 0 ? [formScore] : [];
+    });
+    return { label: dimension.label, key: dimension.key, score: scores.length ? Number((scores.reduce((total, score) => total + score, 0) / scores.length).toFixed(2)) : null };
+  }).filter(dimension => dimension.score !== null);
+}
+
+/** Every rated area of the chosen submissions: question by question, or the core dimensions when the questions give fewer. */
+export function ratedAreas(evaluations: EvaluationSubmission[]): DimensionScore[] {
+  const perQuestion = questionAverages(evaluations);
+  const core = coreDimensionAverages(evaluations);
+  return perQuestion.length > core.length ? perQuestion : core;
+}

@@ -26,8 +26,8 @@ export const BarChart: React.FC<{ items: BarItem[]; max: number; target?: number
 export interface ColumnItem { label: string; value: number; note?: string }
 
 /** Vertical columns with the value above each one. */
-export const ColumnChart: React.FC<{ items: ColumnItem[]; title: string; height?: number; digits?: number }> = ({ items, title, height = 150, digits = 0 }) => {
-  const max = Math.max(1, ...items.map(item => item.value));
+export const ColumnChart: React.FC<{ items: ColumnItem[]; title: string; height?: number; digits?: number; max?: number }> = ({ items, title, height = 150, digits = 0, max: fixedMax }) => {
+  const max = fixedMax ?? Math.max(1, ...items.map(item => item.value));
   return (
     <div role="img" aria-label={`${title}: ${items.map(item => `${item.label} ${item.value.toFixed(digits)}`).join('; ')}`} className="flex items-end gap-2 overflow-x-auto pb-1" style={{ minHeight: height + 40 }}>
       {items.map(item => (

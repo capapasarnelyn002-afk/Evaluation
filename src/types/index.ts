@@ -399,6 +399,16 @@ export interface AIActionableRecommendation {
   priority: 'High' | 'Medium' | 'Low';
 }
 
+/** One row of the action matrix: every row is backed by a measured finding. */
+export interface ActionMatrixRow {
+  area: string;
+  findings: string;
+  action: string;
+  impact: string;
+  unit: string;
+  priority: 'High' | 'Medium' | 'Low';
+}
+
 export interface AIExecutiveReport {
   /** The exact counts of the recorded data the report covers, so the report always agrees with the program list. */
   scope?: { program: string; submissions: number; targetParticipants?: number };
@@ -421,6 +431,14 @@ export interface AIExecutiveReport {
     quote: string;
     theme: string;
   }[];
+  /** Section III: the ratings counted from the recorded submissions. */
+  quantitative?: { intro: string; distribution: number[]; questions: Array<{ question: string; mean: number }> };
+  /** Section IV: the written comments of the recorded submissions. */
+  qualitative?: { intro: string; sentiment: { positive: number; neutral: number; negative: number }; themes: string[] };
+  /** Section VII: the action matrix, built from the measured findings. */
+  actionMatrix?: ActionMatrixRow[];
+  /** Section VIII. */
+  conclusion?: string;
   policyNotice: string;
 }
 

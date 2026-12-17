@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { EvaluationSubmission } from '../types';
-import { buildLocalReport, reportToHtml } from './reportBuilder.ts';
+import type { Activity } from '../types';
+import { buildLocalReport, reportToHtml, withAnalysis } from './reportBuilder.ts';
+import { buildResultsModel } from './resultsModel.ts';
 
 const evalOf = (rating: number, overall: 'positive' | 'neutral' | 'negative', topics: string[], text = ''): EvaluationSubmission => ({
   id: String(Math.random()), activityId: 'a1', participantName: 'Secret Name', participantEmail: 'secret@x.test', participantCategory: 'community_member', controlNumber: 'C', verificationMethod: 'public_link',
@@ -32,7 +34,7 @@ test('a program that meets every target gets a sustain recommendation, not inven
 test('the downloadable document holds the sections, escapes text and leaves out participant identities', () => {
   const report = buildLocalReport([evalOf(4, 'positive', [], '<b>nice</b> & good')], dims, 'Seminar <A>', 'SLSU', '2026-12-17');
   const html = reportToHtml(report, 'SLSU');
-  assert.ok(html.includes('I. Executive Summary') && html.includes('V. Recommendations'));
+  assert.ok(html.includes('I. Executive Summary') && html.includes('VII. AI Strategic Recommendations') && html.includes('VIII. Conclusion'));
   assert.ok(html.includes('Seminar &lt;A&gt;') && html.includes('&lt;b&gt;nice&lt;/b&gt; &amp; good'));
   assert.equal(html.includes('Secret Name') || html.includes('secret@x.test'), false);
 });
@@ -47,4 +49,50 @@ test('the report states the same submission count and target as the program list
   assert.equal(scopeLine(fixed.scope!), 'Program: Seminar · Submissions: 12 · Target participants: 20 · Response rate: 60%');
   assert.ok(reportToHtml(fixed, 'SLSU').includes('Submissions: 12'));
   assert.equal(scopeLine({ program: 'All', submissions: 5 }), 'Program: All · Submissions: 5');
+});
+
+const activity = (id: string, target: number) => ({ id, title: `Activity ${id}`, date: '2026-12-01', totalTargetParticipants: target } as unknown as Activity);
+const rated = (activityId: string, a: number, b: number, sentiment: 'positive' | 'neutral' | 'negative' = 'neutral', comment = '') => ({
+  ...evalOf((a + b) / 2, sentiment, [], comment), activityId,
+  formSnapshot: { sections: [{ questions: [{ id: 'q1', label: 'Clear training', type: 'rating_scale' }, { id: 'q2', label: 'Good venue', type: 'rating_scale' }] }] },
+  customAnswers: { q1: a, q2: b }, specificRatings: { q1: a, q2: b }
+} as unknown as EvaluationSubmission);
+
+test('the page model counts the cards, the lists and the matrix from the same records, per program', () => {
+  const all = [rated('a1', 5, 3, 'positive', 'Great trainer'), rated('a1', 4, 3), rated('a2', 5, 5, 'negative')];
+  const model = buildResultsModel({ evaluations: all, activities: [activity('a1', 10), activity('a2', 0), activity('a3', 99)], programId: 'a1', programTitle: 'Activity a1' });
+  assert.deepEqual([model.submissions, model.target, model.responseRate, model.mean], [2, 10, 20, 3.75]);
+  assert.deepEqual(model.distribution, [0, 0, 2, 1, 1]);
+  assert.deepEqual(model.areas.map(area => [area.label, area.score]), [['Clear training', 4.5], ['Good venue', 3]]);
+  assert.deepEqual(model.strengths.map(item => item.label), ['Clear training']);
+  assert.deepEqual(model.remediation.map(item => item.label), ['Good venue']);
+  assert.deepEqual(model.matrix.map(row => [row.area, row.priority]), [['Good venue', 'Medium'], ['Participation', 'Medium']]);
+  assert.ok(model.summary.includes('highest-rated area is Clear training (4.50) and the lowest-rated area is Good venue (3.00)'));
+  // all programs: the target only counts programs that have submissions
+  const everyone = buildResultsModel({ evaluations: all, activities: [activity('a1', 10), activity('a2', 0), activity('a3', 99)], programId: 'all', programTitle: 'All' });
+  assert.deepEqual([everyone.submissions, everyone.target, everyone.sentiment.negative], [3, 10, 1]);
+});
+
+test('when every area meets the target the matrix says to keep monitoring, and nothing is invented', () => {
+  const model = buildResultsModel({ evaluations: [rated('a1', 5, 4)], activities: [activity('a1', 0)], programId: 'all', programTitle: 'All' });
+  assert.equal(model.remediation.length, 0);
+  assert.equal(model.responseRate, null);
+  assert.equal(model.matrix.length, 1);
+  assert.equal(model.matrix[0].action, 'Maintain current practices and continue evaluation monitoring.');
+  const empty = buildResultsModel({ evaluations: [], activities: [], programId: 'all', programTitle: 'None' });
+  assert.deepEqual([empty.submissions, empty.mean, empty.matrix[0].area], [0, null, 'Ratings']);
+});
+
+test('the generated report has the eight sections, real quotes and the counted analysis, whoever wrote the text', () => {
+  const evaluations = [rated('a1', 5, 3, 'positive', 'Great trainer'), rated('a1', 4, 3, 'negative', 'The room was hot')];
+  const model = buildResultsModel({ evaluations, activities: [activity('a1', 4)], programId: 'a1', programTitle: 'Seminar' });
+  const base = buildLocalReport(evaluations, model.areas.map(area => ({ label: area.label, key: area.label, score: area.score })), 'Seminar', 'SLSU', '2026-12-17');
+  const fabricated = { ...base, evidenceQuotes: [{ quote: 'Invented by the AI', theme: 'x' }] };
+  const report = withAnalysis(fabricated, model, evaluations);
+  assert.deepEqual(report.evidenceQuotes.map(item => item.quote), ['Great trainer', 'The room was hot']);
+  assert.deepEqual(report.quantitative?.distribution, [0, 0, 2, 1, 1]);
+  assert.ok(report.conclusion?.includes('overall mean rating of 3.75'));
+  const html = reportToHtml(report, 'SLSU');
+  for (const heading of ['I. Executive Summary', 'II. Key Performance Indicators', 'III. Quantitative Analysis', 'IV. Qualitative Analysis', 'V. Recurring Institutional Strengths', 'VI. Areas for Remediation', 'VII. AI Strategic Recommendations', 'VIII. Conclusion']) assert.ok(html.includes(heading), heading);
+  assert.equal(html.includes('Invented by the AI'), false);
 });
