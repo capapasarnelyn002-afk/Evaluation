@@ -369,7 +369,6 @@ export const LoginPageManager: React.FC = () => {
 
           <Card title="What to show">
             <Switch id="login-google" label="“Continue with Google” button" hint="Email and password sign-in always stays available." checked={draft.showGoogleButton} onChange={value => set('showGoogleButton', value)} />
-            <Switch id="login-public-link" label="Link to public evaluation forms" checked={draft.showPublicFormsLink} onChange={value => set('showPublicFormsLink', value)} />
             <Switch id="login-status" label="Database status badge" checked={draft.showStatus} onChange={value => set('showStatus', value)} />
           </Card>
 
