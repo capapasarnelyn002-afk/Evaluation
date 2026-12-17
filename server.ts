@@ -1716,7 +1716,9 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
       submissionSource: 'offline_synced',
       submittedAt: receivedAt,
       syncedAt: receivedAt,
-      deviceInfo: `Scanned paper questionnaire: file "${clean(scan.fileName, 120)}", page ${clean(scan.pages, 20)}; read automatically (average confidence ${confidence}%), ${corrected} answer(s) corrected, confirmed by ${account.name}${scan.scannedAt ? `; scanned ${clean(scan.scannedAt, 40)}` : ''}`,
+      deviceInfo: scan.source === 'word'
+        ? `Filled Word questionnaire: file "${clean(scan.fileName, 120)}"; answers read from the document, ${corrected} answer(s) corrected, confirmed by ${account.name}${scan.scannedAt ? `; imported ${clean(scan.scannedAt, 40)}` : ''}`
+        : `Scanned paper questionnaire: file "${clean(scan.fileName, 120)}", page ${clean(scan.pages, 20)}; read automatically (average confidence ${confidence}%), ${corrected} answer(s) corrected, confirmed by ${account.name}${scan.scannedAt ? `; scanned ${clean(scan.scannedAt, 40)}` : ''}`,
       verified: true,
       consentAccepted: true,
       adminFollowUpStatus: 'none'

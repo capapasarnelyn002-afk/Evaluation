@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { DownloadMenu } from './DownloadMenu';
 import { surveysTables, downloadTables, downloadQuestionnaire, surveyQuestionnaireHtml } from '../../utils/exportData';
 import { RemoveSurveyDialog } from './RemoveSurveyDialog';
@@ -23,7 +23,7 @@ import {
   BarChart2,
 } from 'lucide-react';
 
-export const AdminSurveyManager: React.FC = () => {
+export const AdminSurveyManager: React.FC<{ createForTitle?: string; onCreateHandled?: () => void }> = ({ createForTitle, onCreateHandled }) => {
   const { 
     surveys, 
     createSurvey, 
@@ -92,6 +92,14 @@ export const AdminSurveyManager: React.FC = () => {
       required: false
     }
   ]);
+
+  useEffect(() => {
+    if (!createForTitle) return;
+    openCreateModal();
+    setFormTitle(createForTitle);
+    onCreateHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [createForTitle]);
 
   const openCreateModal = () => {
     setEditingSurvey(null);

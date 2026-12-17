@@ -33,7 +33,7 @@ export const TopBar: React.FC = () => {
         return 'Participant Portal';
       case 'activities': return 'Evaluation Activities & Forms';
       case 'form_builder': return 'Evaluation Activities & Forms';
-      case 'surveys': return 'Survey Management & Stakeholder Assessments';
+      case 'surveys': return 'Evaluation Activities, Forms & Surveys';
       case 'scanner': return 'OCR Document Scanner: Paper Questionnaires';
       case 'reports': return 'Evaluation Results, AI Synthesis & Analytics';
       case 'submissions': return 'Participant Evaluation Submissions Feed';

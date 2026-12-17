@@ -2,28 +2,40 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { EvaluationActivityManager } from './EvaluationActivityManager';
 import { EvaluationFormBuilder } from './EvaluationFormBuilder';
-import { Calendar, FileEdit } from 'lucide-react';
+import { AdminSurveyManager } from './AdminSurveyManager';
+import { bestTitleMatch } from '../../utils/titleMatch';
+import { Calendar, ClipboardList, FileEdit } from 'lucide-react';
 
-/** Evaluation Activities and the Form Builder on one page (the builder is no longer a separate menu item). */
-export const ActivitiesWithBuilder: React.FC<{ startOnBuilder?: boolean }> = ({ startOnBuilder = false }) => {
-  const { forms, activities } = useApp();
-  const [tab, setTab] = useState<'activities' | 'forms'>(startOnBuilder ? 'forms' : 'activities');
-  useEffect(() => { if (startOnBuilder) setTab('forms'); }, [startOnBuilder]);
+type Tab = 'activities' | 'forms' | 'surveys';
 
+/** Activities, their Evaluation Forms (after) and Surveys (before) on one page; the data of the surveys and the evaluations stays separate. */
+export const ActivitiesWithBuilder: React.FC<{ startOn?: Tab }> = ({ startOn = 'activities' }) => {
+  const { forms, activities, surveys } = useApp();
+  const [tab, setTab] = useState<Tab>(startOn);
+  const [surveyTitle, setSurveyTitle] = useState('');
+  useEffect(() => { setTab(startOn); }, [startOn]);
+
+  const withoutSurvey = activities.filter(activity => !bestTitleMatch([activity.title], surveys, entry => entry.title, 0.5));
   const base = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors';
+  const tabButton = (id: Tab, icon: React.ReactNode, label: string) => (
+    <button type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+      className={`${base} ${tab === id ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>{icon} {label}</button>
+  );
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Evaluation activities and forms" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
-        <button type="button" role="tab" aria-selected={tab === 'activities'} onClick={() => setTab('activities')}
-          className={`${base} ${tab === 'activities' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
-          <Calendar className="h-4 w-4" aria-hidden="true" /> Activities ({activities.length})
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'forms'} onClick={() => setTab('forms')}
-          className={`${base} ${tab === 'forms' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}>
-          <FileEdit className="h-4 w-4" aria-hidden="true" /> Evaluation Forms ({forms.length})
-        </button>
+      <div role="tablist" aria-label="Activities, evaluation forms and surveys" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
+        {tabButton('activities', <Calendar className="h-4 w-4" aria-hidden="true" />, `Activities (${activities.length})`)}
+        {tabButton('forms', <FileEdit className="h-4 w-4" aria-hidden="true" />, `Evaluation Forms - after (${forms.length})`)}
+        {tabButton('surveys', <ClipboardList className="h-4 w-4" aria-hidden="true" />, `Surveys - before (${surveys.length})`)}
       </div>
-      {tab === 'activities' ? <EvaluationActivityManager /> : <EvaluationFormBuilder />}
+      {tab === 'surveys' && withoutSurvey.length > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          {withoutSurvey.length} of {activities.length} activities have no survey with a matching title yet: {withoutSurvey.slice(0, 3).map(activity => `"${activity.title}"`).join(', ')}{withoutSurvey.length > 3 ? ', …' : ''}. Open Activities and press "Create survey" on the activity.
+        </p>
+      )}
+      {tab === 'activities' && <EvaluationActivityManager onCreateSurvey={title => { setSurveyTitle(title); setTab('surveys'); }} onOpenSurveys={() => setTab('surveys')} />}
+      {tab === 'forms' && <EvaluationFormBuilder />}
+      {tab === 'surveys' && <AdminSurveyManager createForTitle={surveyTitle} onCreateHandled={() => setSurveyTitle('')} />}
     </div>
   );
 };

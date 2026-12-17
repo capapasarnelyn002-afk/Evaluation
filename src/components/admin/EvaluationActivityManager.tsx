@@ -3,6 +3,7 @@ import { activitiesTables, downloadQuestionnaire, downloadTables, evaluationQues
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { EvaluationShareLink } from './EvaluationShareLink';
+import { bestTitleMatch } from '../../utils/titleMatch';
 import { SendEvaluationDialog } from './SendEvaluationDialog';
 import { Activity, ActivityType, ActivityStatus, EvaluationSubmission } from '../../types';
 import { RemoveItemDialog } from './RemoveItemDialog';
@@ -25,12 +26,13 @@ import {
   Printer
 } from 'lucide-react';
 
-export const EvaluationActivityManager: React.FC = () => {
+export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: string) => void; onOpenSurveys?: () => void }> = ({ onCreateSurvey, onOpenSurveys }) => {
   const { 
     currentUser,
     activities, 
     evaluations, 
     forms, 
+    surveys,
     createActivity, 
     updateActivity, 
     deleteActivity, 
@@ -321,6 +323,17 @@ export const EvaluationActivityManager: React.FC = () => {
                     </div>
                   )}
                 </div>
+                {(() => {
+                  const survey = bestTitleMatch([act.title], surveys, entry => entry.title, 0.5)?.item;
+                  return (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                      <span className="font-semibold">Survey (before):</span>
+                      {survey
+                        ? <button type="button" onClick={onOpenSurveys} className="truncate text-blue-800 underline">{survey.title}</button>
+                        : <><span className="text-slate-500">none yet</span>{onCreateSurvey && <button type="button" onClick={() => onCreateSurvey(`${act.title} – Needs Assessment Survey`)} className="font-semibold text-blue-800 underline">Create survey</button>}</>}
+                    </div>
+                  );
+                })()}
                 {assignedForm && <div className="mt-3 space-y-2"><EvaluationShareLink activity={act} form={assignedForm} /><button type="button" onClick={() => setSendTarget({ title: act.title, formId: assignedForm.id })} className="w-full rounded-lg bg-blue-800 px-3 py-2 text-xs font-bold text-white hover:bg-blue-900">Send (share link, QR code)</button></div>}
               </div>
 

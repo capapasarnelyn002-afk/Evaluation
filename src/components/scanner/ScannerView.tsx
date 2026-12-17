@@ -9,6 +9,7 @@ import { answersFromReadings, buildApiAnswers, emptyAnswers } from '../../omr/an
 import { groupPages } from '../../omr/group';
 import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi } from './ScanReview';
 import { PaperSheetSvg } from './PaperSheetSvg';
+import { WordFormImport } from './WordFormImport';
 
 const STATUS_STYLE: Record<ScanStatus, string> = {
   UPLOADED: 'bg-slate-100 text-slate-700', PROCESSING: 'bg-blue-100 text-blue-800', REVIEW_REQUIRED: 'bg-amber-100 text-amber-900',
@@ -30,6 +31,7 @@ export const ScannerView: React.FC = () => {
   const [online, setOnline] = useState(navigator.onLine);
   const [printForm, setPrintForm] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [wordQueue, setWordQueue] = useState<File[]>([]);
   const sheetsRef = useRef<ScanSheet[]>([]);
   sheetsRef.current = sheets;
   const syncing = useRef(false);
@@ -59,7 +61,11 @@ export const ScannerView: React.FC = () => {
   const templateOf = (formId: string | null) => (formId ? getClient().template(formId) : null);
 
   const importFiles = async (files: FileList | File[]) => {
-    const list = Array.from(files);
+    const all = Array.from(files);
+    // Word files go to the Word import, which reads typed answers and ticked boxes directly.
+    const words = all.filter(file => /\.docx$/i.test(file.name));
+    if (words.length) setWordQueue(current => [...current, ...words]);
+    const list = all.filter(file => !/\.docx$/i.test(file.name));
     if (!list.length) return;
     if (!usableForms.length) { setMessage('Create an evaluation form first: the scanner recognises sheets printed from your forms.'); return; }
     setBusy(true); setMessage('');
@@ -225,9 +231,9 @@ export const ScannerView: React.FC = () => {
           onDrop={event => { event.preventDefault(); setDragging(false); void importFiles(event.dataTransfer.files); }}
           className={`mt-4 rounded-xl border-2 border-dashed p-6 text-center ${dragging ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300 bg-slate-50'}`}>
           <FileUp className="w-7 h-7 mx-auto text-slate-500" />
-          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG or PNG files here, or</p>
+          <p className="mt-2 text-sm text-slate-700">Drop PDF, JPG, PNG or Word (.docx) files here, or</p>
           <label className="mt-2 inline-block px-4 py-2 rounded-lg bg-slate-900 text-white text-sm cursor-pointer">
-            Choose files<input type="file" multiple accept={ACCEPTED} className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
+            Choose files<input type="file" multiple accept={`${ACCEPTED},.docx`} className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
           </label>
           <p className="mt-2 text-xs text-slate-500">Scan from the IRIScan Express software, save as PDF, JPG or PNG (300 dpi, upright, whole page), then import the file. TIFF is not supported by browsers.</p>
           {busy && <p className="mt-2 text-sm text-blue-700 inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" />{progress || 'Working…'}</p>}
@@ -255,6 +261,8 @@ export const ScannerView: React.FC = () => {
         ))}
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2"><span className="block text-xl font-bold leading-none text-emerald-900">{scannedInSystem}</span><span className="block text-xs mt-1 text-emerald-900">Scanned records in the system</span></div>
       </section>
+
+      <WordFormImport queue={wordQueue} onQueueTaken={() => setWordQueue([])} />
 
       {cleanCount > 0 && <button onClick={confirmClean} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Confirm {cleanCount} sheet(s) with no flagged items</button>}
 
