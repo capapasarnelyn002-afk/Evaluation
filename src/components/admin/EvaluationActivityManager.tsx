@@ -2,7 +2,8 @@ import { DownloadMenu } from './DownloadMenu';
 import { activitiesTables, downloadQuestionnaire, downloadTables, evaluationQuestionnaireHtml } from '../../utils/exportData';
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Activity, ActivityType, ActivityStatus, EvaluationSubmission, SurveyMode } from '../../types';
+import { EvaluationShareLink } from './EvaluationShareLink';
+import { Activity, ActivityType, ActivityStatus, EvaluationSubmission } from '../../types';
 import { RemoveItemDialog } from './RemoveItemDialog';
 import { EvaluationXlsxImportModal } from './EvaluationXlsxImportModal';
 import { EvaluationPrintDocument, EvaluationPrintMode, startEvaluationPrint } from '../EvaluationPrintDocument';
@@ -65,7 +66,6 @@ export const EvaluationActivityManager: React.FC = () => {
   const [formCoordinator, setFormCoordinator] = useState(currentUser.name);
   const [formSpeaker, setFormSpeaker] = useState('Faculty Extension Team');
   const [formTargetCount, setFormTargetCount] = useState(40);
-  const [formSurveyMode, setFormSurveyMode] = useState<SurveyMode>('online');
   const createActivityId = React.useRef('');
 
   // Activity Details Modal
@@ -100,7 +100,6 @@ export const EvaluationActivityManager: React.FC = () => {
     setFormCoordinator(currentUser.name);
     setFormSpeaker('Faculty Extension Team');
     setFormTargetCount(40);
-    setFormSurveyMode('online');
     createActivityId.current = `act-${crypto.randomUUID()}`;
     setShowModal(true);
   };
@@ -120,7 +119,6 @@ export const EvaluationActivityManager: React.FC = () => {
     setFormCoordinator(act.leadCoordinator || '');
     setFormSpeaker(act.trainerOrSpeaker || '');
     setFormTargetCount(act.totalTargetParticipants || 30);
-    setFormSurveyMode(act.surveyMode || 'online');
     setShowModal(true);
   };
 
@@ -142,7 +140,7 @@ export const EvaluationActivityManager: React.FC = () => {
       leadCoordinator: formCoordinator.trim(),
       trainerOrSpeaker: formSpeaker.trim(),
       totalTargetParticipants: Number(formTargetCount),
-      surveyMode: formSurveyMode,
+      surveyMode: 'online',
       ...(!editingActivity ? { id: createActivityId.current } : {})
     };
 
@@ -287,11 +285,6 @@ export const EvaluationActivityManager: React.FC = () => {
                   <span className="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
                     {act.activityType}
                   </span>
-                  <span className={`text-xs font-bold uppercase px-2 py-0.5 rounded border ${
-                    act.surveyMode === 'offline' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  }`}>
-                    {act.surveyMode || 'online'}
-                  </span>
                   <span className={`text-xs font-bold px-2 py-0.5 rounded-full capitalize ${
                     act.status === 'active' ? 'bg-blue-100 text-blue-900' :
                     act.status === 'completed' ? 'bg-blue-100 text-blue-900' :
@@ -324,6 +317,7 @@ export const EvaluationActivityManager: React.FC = () => {
                     </div>
                   )}
                 </div>
+                {assignedForm && <div className="mt-3"><EvaluationShareLink activity={act} form={assignedForm} /></div>}
               </div>
 
               {/* Turnout Progress Bar */}
@@ -445,6 +439,10 @@ export const EvaluationActivityManager: React.FC = () => {
                 />
               </div>
 
+              {editingActivity && (
+                <EvaluationShareLink activity={editingActivity} form={forms.find(f => f.id === editingActivity.assignedFormId || f.activityId === editingActivity.id)} />
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Activity Type:</label>
@@ -475,24 +473,6 @@ export const EvaluationActivityManager: React.FC = () => {
                     <option value="archived">Archived</option>
                   </select>
                 </div>
-                <fieldset>
-                  <legend className="block font-semibold text-slate-700 mb-1">Survey Mode:</legend>
-                  <div className="flex rounded-lg border border-slate-300 p-1">
-                    {(['online', 'offline'] as const).map(mode => (
-                      <button
-                        key={mode}
-                        type="button"
-                        aria-pressed={formSurveyMode === mode}
-                        onClick={() => setFormSurveyMode(mode)}
-                        className={`min-h-9 flex-1 rounded-md px-3 text-xs font-bold capitalize ${
-                          formSurveyMode === mode ? 'bg-blue-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {mode}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Target Participants:</label>
@@ -650,10 +630,6 @@ export const EvaluationActivityManager: React.FC = () => {
                 <div>
                   <span className="text-slate-400 block text-xs">Coordinator & Speaker</span>
                   <span className="font-bold text-slate-900">{detailActivity.leadCoordinator}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-xs">Survey mode</span>
-                  <span className="font-bold capitalize text-slate-900">{detailActivity.surveyMode || 'online'}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-xs">Evaluation form</span>

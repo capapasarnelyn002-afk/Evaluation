@@ -1416,6 +1416,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         if (!active || attemptId !== authAttempt.current) return;
+        // Only one device may stay signed in: this sign-in ends the administrator's other sessions.
+        try { await apiFetch('/api/auth/claim-session', { method: 'POST', headers: authorizationHeaders, signal: AbortSignal.timeout(10_000) }); } catch { /* best effort */ }
         setCurrentUser(result.user);
         setIsAuthenticated(true);
         setCurrentView('overview');

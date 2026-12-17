@@ -245,7 +245,7 @@ app.use('/api', async (req, res, next) => {
     isPublicSubmission ||
     isPublicSurveyRead ||
     isPublicSurveySubmission ||
-    ['/public/config', '/auth/login', '/auth/refresh', '/auth/me', '/auth/logout', '/database/status', '/health'].includes(req.path)
+    ['/public/config', '/auth/login', '/auth/refresh', '/auth/me', '/auth/logout', '/auth/claim-session', '/database/status', '/health'].includes(req.path)
   ) return next();
 
   const accessToken = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -353,7 +353,8 @@ app.post('/api/activities', (req, res) => {
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   if (!parsed.value) return res.status(400).json({ error: 'An activity object is required.' });
   const activityInput = parsed.value;
-  const surveyMode = activityInput.surveyMode ?? 'online';
+  // Every activity is online; devices without a connection use the offline queue instead.
+  const surveyMode = 'online' as const;
 
   const requestedId = typeof req.body.id === 'string' && /^act-[\da-f-]{36}$/i.test(req.body.id)
     ? req.body.id
@@ -433,15 +434,9 @@ app.post('/api/evaluations', (req, res) => {
     if (submittedForm.status !== 'published' && payload.submissionSource !== 'offline_synced') {
       return res.status(409).json({ error: 'This evaluation form is not published.' });
     }
-    if (activity.surveyMode === 'offline' && payload.submissionSource !== 'offline_synced') {
-      return res.status(400).json({ error: 'This activity accepts paper-based evaluations only.' });
-    }
     if (activity.assignedFormId !== submittedForm.id) return res.status(400).json({ error: 'This form is not assigned to the selected activity.' });
   } else if (activity.assignedFormId) {
     return res.status(400).json({ error: 'The assigned evaluation form is required.' });
-  }
-  if (activity.surveyMode === 'offline' && payload.submissionSource !== 'offline_synced') {
-    return res.status(400).json({ error: 'This activity accepts paper-based evaluations only.' });
   }
 
   let submittedSpecificRatings = payload.specificRatings || {};
@@ -903,6 +898,33 @@ Provide a concise, direct, evidence-based answer (2-4 paragraphs) citing real pa
 // ==========================================
 // AUTHENTICATION ENDPOINTS
 // ==========================================
+// One administrator sign-in at a time: signing in revokes every other session of the same account.
+async function revokeOtherSessions(accessToken: string) {
+  try {
+    const response = await fetch(`${supabaseUrl}/auth/v1/logout?scope=others`, {
+      method: 'POST',
+      headers: { apikey: supabasePublishableKey as string, Authorization: `Bearer ${accessToken}` }
+    });
+    if (!response.ok) console.error(`Supabase could not revoke the other sessions (HTTP ${response.status}).`);
+  } catch (error) {
+    console.error('Supabase could not revoke the other sessions:', error);
+  }
+}
+
+app.post('/api/auth/claim-session', async (req, res) => {
+  const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
+  if (!token) return res.status(401).json({ error: 'A valid sign-in session is required.' });
+  try {
+    const account = await getAuthenticatedAccount(token);
+    if (!account || account.role !== 'admin') return res.status(401).json({ error: 'Your sign-in session is invalid or has expired.' });
+    await revokeOtherSessions(token);
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Claiming the sign-in session failed:', error);
+    return res.status(502).json({ error: 'The authentication service is unavailable.' });
+  }
+});
+
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body || {};
   if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
@@ -946,6 +968,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (!authData.access_token) throw new Error('Supabase authentication response did not include an access token.');
 
     loginThrottle.recordSuccess(loginIp, email);
+    await revokeOtherSessions(authData.access_token);
     const lastLogin = new Date().toISOString();
     await supabaseStateRequest(`users?id=eq.${encodeURIComponent(user.id)}`, {
       method: 'PATCH',
@@ -1343,7 +1366,7 @@ async function loadPublicFormBundle(formId: string): Promise<PublicFormLookup> {
     if (!Array.isArray(activityRows)) throw new Error('Supabase returned invalid activity JSON.');
   }
   const activity = activityRows[0];
-  if (!activity || !['active', 'upcoming'].includes(activity.status) || activity.surveyMode === 'offline') {
+  if (!activity || !['active', 'upcoming'].includes(activity.status)) {
     return { status: 410, code: 'EVALUATION_CLOSED', error: 'This evaluation is closed.' };
   }
   const today = new Date().toISOString().slice(0, 10);
@@ -1464,7 +1487,7 @@ app.get('/api/public/forms', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.json(publicForms.flatMap(form => {
       const activity = availableActivities.find(item => item.id === form.activityId || item.assignedFormId === form.id);
-      if (!activity || activity.surveyMode === 'offline') return [];
+      if (!activity) return [];
       const expiration = form.expiresAt || activity.deadline;
       if (expiration && expiration < today) return [];
       return [{ id: form.id, title: form.title, activityTitle: activity.title, activityDate: activity.date, venue: activity.venue }];
@@ -1600,7 +1623,7 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
     customAnswers: structuredClone(answers),
     participantName: 'Anonymous Participant',
     participantEmail: '',
-    participantCategory: 'community_member',
+    participantCategory: req.body?.participantCategory === 'youth_student' ? 'youth_student' : 'community_member',
     controlNumber,
     verificationMethod: 'public_link',
     coreRatings: {},
@@ -1928,7 +1951,7 @@ function ensureActivityEvaluationForm(activity: ServerActivity) {
           ]
         }
       ];
-  const onlineAndOpen = activity.surveyMode !== 'offline' && ['active', 'upcoming'].includes(activity.status);
+  const onlineAndOpen = ['active', 'upcoming'].includes(activity.status);
   const form = {
     ...(existingForm || {}),
     id: formId,
@@ -2734,7 +2757,7 @@ app.put('/api/activities/:id', (req, res) => {
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   if (!parsed.value) return res.status(400).json({ error: 'An activity object is required.' });
   const activityInput = parsed.value;
-  const surveyMode = activityInput.surveyMode ?? activities[idx].surveyMode ?? 'online';
+  const surveyMode = 'online' as const;
   activities[idx] = {
     ...activities[idx],
     ...activityInput,
@@ -3062,9 +3085,7 @@ function restoreServerState(saved: unknown) {
   restoreArray(users, state.users, 'users');
   restoreArray(activities, state.activities, 'activities');
   activities.forEach(activity => {
-    if (!['online', 'offline'].includes(activity.surveyMode ?? '')) {
-      activity.surveyMode = 'online';
-    }
+    activity.surveyMode = 'online';
   });
   restoreArray(evaluations, state.evaluations, 'evaluations');
   restoreArray(auditLogs, state.auditLogs, 'auditLogs');

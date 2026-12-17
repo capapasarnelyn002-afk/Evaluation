@@ -31,6 +31,8 @@ self.addEventListener('install', (event) => {
       const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((match) => match[1]);
       await Promise.all(assets.map((path) => cache.add(path).catch(() => undefined)));
     } catch (error) { /* offline install: nothing more to keep */ }
+    // Keep every open evaluation and survey right away, so a link opened for the first time works offline later.
+    await warmPublicData().catch(() => undefined);
     await self.skipWaiting();
   })());
 });

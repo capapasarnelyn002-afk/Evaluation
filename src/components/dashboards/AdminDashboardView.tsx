@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole, EvaluationSubmission, AIExecutiveReport } from '../../types';
 import { 
@@ -27,7 +27,9 @@ import { AdminMonitoringOverview } from '../admin/AdminMonitoringOverview';
 import { ActivitiesWithBuilder } from '../admin/ActivitiesWithBuilder';
 import { AdminSurveyManager } from '../admin/AdminSurveyManager';
 import { buildLocalReport, reportToHtml, loadReportState, saveReportState } from '../../utils/reportBuilder';
-import { downloadQuestionnaire } from '../../utils/exportData';
+import { downloadQuestionnaire, downloadTables } from '../../utils/exportData';
+import { monthlyResults, monthlyResultsTable } from '../../utils/monthlyResults';
+import { DownloadMenu } from '../admin/DownloadMenu';
 const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
 const WebsiteAppearanceManager = lazy(() => import('../admin/WebsiteAppearanceManager').then(m => ({ default: m.WebsiteAppearanceManager })));
@@ -301,6 +303,8 @@ export const AdminDashboardView: React.FC = () => {
     }
   };
 
+  const monthly = useMemo(() => monthlyResults(activities, evaluations), [activities, evaluations]);
+
   if ((currentView === 'reports' || currentView === 'analytics' || currentView === 'ai_reports') && evaluations.length === 0) {
     return (
       <section className="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xs">
@@ -380,6 +384,36 @@ export const AdminDashboardView: React.FC = () => {
               </div>
 
             </div>
+          </div>
+
+          {/* Monthly results of the training sessions */}
+          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-base text-slate-900">Monthly results of the training sessions</h3>
+                <p className="text-xs text-slate-500 mt-1">Each session is counted in the month of its date. Counts and averages come only from the recorded evaluations.</p>
+              </div>
+              <DownloadMenu label="Download monthly results" csvLabel="CSV, monthly results" onDownload={async format => { await downloadTables([monthlyResultsTable(monthly)], format, 'Monthly results', 1); }} />
+            </div>
+            {monthly.length === 0 ? (
+              <p className="mt-4 text-xs text-slate-500">No training sessions yet.</p>
+            ) : (
+              <div className="mt-4 space-y-5 overflow-x-auto">
+                {monthly.map(result => (
+                  <div key={result.month || 'none'}>
+                    <p className="mb-1.5 text-sm font-bold text-blue-900">{result.label}: {result.sessions.length} session{result.sessions.length === 1 ? '' : 's'}, {result.evaluations} evaluation{result.evaluations === 1 ? '' : 's'}{result.meanRating !== null ? `, mean ${result.meanRating.toFixed(2)} / 5` : ''}</p>
+                    <table className="w-full min-w-[560px] border-collapse text-xs">
+                      <thead><tr className="bg-slate-50 text-left text-slate-600"><th className="border border-slate-200 p-2">Training session</th><th className="border border-slate-200 p-2">Date</th><th className="border border-slate-200 p-2 text-right">Evaluations</th><th className="border border-slate-200 p-2 text-right">Students</th><th className="border border-slate-200 p-2 text-right">Outsiders</th><th className="border border-slate-200 p-2 text-right">Mean (of 5)</th></tr></thead>
+                      <tbody>
+                        {result.sessions.map(session => (
+                          <tr key={session.activityId}><td className="border border-slate-200 p-2 font-medium text-slate-900">{session.title}</td><td className="border border-slate-200 p-2">{session.date}</td><td className="border border-slate-200 p-2 text-right">{session.evaluations}</td><td className="border border-slate-200 p-2 text-right">{session.students}</td><td className="border border-slate-200 p-2 text-right">{session.outsiders}</td><td className="border border-slate-200 p-2 text-right">{session.meanRating !== null ? session.meanRating.toFixed(2) : '–'}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* AI Executive Report Result */}

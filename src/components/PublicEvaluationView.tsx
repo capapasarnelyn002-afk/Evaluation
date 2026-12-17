@@ -172,14 +172,23 @@ const QuestionField: React.FC<{
   }
 
   const choiceOptions = question.type === 'yes_no' ? ['Yes', 'No'] : options;
+  const isRatingType = ['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type);
   return (
     <div id={`q-${question.id}`} role="group" aria-labelledby={`${name}-label`} className={`-m-3 scroll-mt-28 space-y-3 rounded-lg p-3 transition-colors ${error ? 'bg-rose-50 ring-1 ring-rose-300' : ''}`}>
       <p id={`${name}-label`} className="font-semibold text-[var(--brand-accent)]">
         {number}. {question.label}{question.required && <span className="text-rose-600"> *</span>}
       </p>
       {question.description && <p className="text-sm text-slate-600">{question.description}</p>}
+      {isRatingType && (
+        <p className="text-sm italic text-slate-600">
+          Instruction: select one rating from {question.scaleMin ?? 1} to {question.scaleMax ?? 5}
+          {question.scaleMinLabel || question.scaleMaxLabel
+            ? ` (${question.scaleMin ?? 1} = ${question.scaleMinLabel || 'lowest'}, ${question.scaleMax ?? 5} = ${question.scaleMaxLabel || 'highest'})`
+            : ''}.
+        </p>
+      )}
 
-      {['rating_scale', 'star_rating', 'likert_scale', 'linear_scale'].includes(question.type) && (
+      {isRatingType && (
         <RatingChoices question={question} value={value} name={name} onChange={next => onChange(next)} />
       )}
 
@@ -292,6 +301,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [evaluatorType, setEvaluatorType] = useState<'' | 'student' | 'outsider'>('');
   const [reloadKey, setReloadKey] = useState(0);
   const [step, setStep] = useState(0);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -385,7 +395,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
 
   const goBack = () => {
     if (submitted) {
-      setSubmitted(false);
+      window.location.replace('/evaluate');
       return;
     }
     if (formId) window.location.assign('/evaluate');
@@ -452,6 +462,10 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       handleNext();
       return;
     }
+    if (!evaluatorType) {
+      setError('Please choose whether you are a student or an outsider before submitting.');
+      return;
+    }
     if (!consentAccepted) {
       setError('Please confirm the consent statement before submitting.');
       return;
@@ -473,7 +487,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       const response = await publicApi(`/api/public/forms/${encodeURIComponent(bundle.form.id)}/submissions`, {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey.current },
-        body: JSON.stringify({ answers: stripHiddenAnswers(sections, answers), comments, consentAccepted }),
+        body: JSON.stringify({ answers: stripHiddenAnswers(sections, answers), comments, consentAccepted, participantCategory: evaluatorType === 'student' ? 'youth_student' : 'community_member' }),
         signal: AbortSignal.timeout(25_000)
       });
       if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('The submission service returned an invalid response.');
@@ -490,7 +504,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           targetId: bundle.form.id,
           title: bundle.activity.title,
           path: `/api/public/forms/${encodeURIComponent(bundle.form.id)}/submissions`,
-          body: JSON.stringify({ answers: stripHiddenAnswers(sections, answers), comments, consentAccepted })
+          body: JSON.stringify({ answers: stripHiddenAnswers(sections, answers), comments, consentAccepted, participantCategory: evaluatorType === 'student' ? 'youth_student' : 'community_member' })
         });
         if (saved) {
           draft.clear();
@@ -516,6 +530,15 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
       setSubmitted(true);
     }
   }, [queuedId, queuedEntry]);
+
+  // Once an evaluation is sent, the browser Back button must not reopen the form.
+  useEffect(() => {
+    if (!submitted) return;
+    window.history.pushState({ evaluationSent: true }, '', window.location.href);
+    const keepOnThankYou = () => window.history.pushState({ evaluationSent: true }, '', window.location.href);
+    window.addEventListener('popstate', keepOnThankYou);
+    return () => window.removeEventListener('popstate', keepOnThankYou);
+  }, [submitted]);
 
   const startAnother = () => {
     window.location.assign(formId ? `/evaluate/${encodeURIComponent(formId)}` : '/evaluate');
@@ -553,11 +576,11 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
           <button
             type="button"
             onClick={goBack}
-            aria-label={submitted ? 'Back to evaluation' : formId ? 'All evaluations' : 'Back'}
+            aria-label={formId ? 'All evaluations' : 'Back'}
             className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)]"
             style={{ color: theme.accentColor }}
           >
-            <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{submitted ? 'Back to evaluation' : formId ? 'All evaluations' : 'Back'}</span>
+            <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{formId ? 'All evaluations' : 'Back'}</span>
           </button>
         </header>
 
@@ -669,7 +692,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             <h1 className="mt-4 text-2xl font-bold text-[var(--brand-accent)]">Thank you for your feedback</h1>
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">Your evaluation for {bundle.activity.title} has been saved. Your responses help improve SLSU extension services.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button type="button" onClick={goBack} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Return to evaluation</button>
+              <button type="button" onClick={goBack} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Done</button>
               <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">Other active evaluations</a>
             </div>
           </section>
@@ -736,6 +759,17 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                 <label className="block text-sm font-semibold text-[var(--brand-accent)]">Comments and suggestions <span className="font-normal text-slate-600">(optional)</span>
                   <textarea value={comments} onChange={event => setComments(event.target.value)} maxLength={5000} rows={4} className="mt-2 w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" placeholder="Share any additional feedback…" />
                 </label>
+                <fieldset>
+                  <legend className="text-sm font-semibold text-[var(--brand-accent)]">I am a <span className="text-rose-600">*</span></legend>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {([['student', 'Student'], ['outsider', 'Outsider (community member)']] as const).map(([value, label]) => (
+                      <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${evaluatorType === value ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-200'}`}>
+                        <input type="radio" name="evaluator-type" value={value} checked={evaluatorType === value} onChange={() => { setEvaluatorType(value); setError(''); }} />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
                 <label className="flex items-start gap-3 text-sm text-slate-700">
                   <input type="checkbox" checked={consentAccepted} onChange={event => setConsentAccepted(event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand-primary)]" />
                   <span>I agree that my anonymous responses may be used for evaluation, reporting, and improvement of this extension activity.</span>
@@ -754,7 +788,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                   {step === lastStep - 1 ? 'Review answers' : 'Next'}<ArrowRight className="h-4 w-4" />
                 </button>
               ) : (
-                <button type="submit" disabled={isSubmitting || !consentAccepted} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-bold text-white hover:bg-[var(--brand-accent)] disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="submit" disabled={isSubmitting || !consentAccepted || !evaluatorType} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[var(--brand-primary)] px-6 text-sm font-bold text-white hover:bg-[var(--brand-accent)] disabled:cursor-not-allowed disabled:opacity-60">
                   {isSubmitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   {isSubmitting ? 'Submitting…' : 'Submit evaluation'}
                 </button>
