@@ -1678,10 +1678,13 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
     const formRows = await formResponse.json() as any[];
     const form = Array.isArray(formRows) ? formRows[0] : null;
     if (!form) return res.status(404).json({ error: 'That evaluation form no longer exists.' });
-    const activityResponse = await supabaseStateRequest(form.activityId ? `activities?id=eq.${encodeURIComponent(form.activityId)}&select=*&limit=1` : `activities?assignedFormId=eq.${encodeURIComponent(formId)}&select=*&limit=1`);
+    // The reviewer may choose which activity (training session) the paper belongs to; otherwise it is the form's own activity.
+    const chosenActivityId = typeof req.body?.activityId === 'string' ? req.body.activityId : '';
+    if (chosenActivityId && !/^[a-zA-Z0-9_-]{1,128}$/.test(chosenActivityId)) return res.status(400).json({ error: 'The chosen activity is not valid.' });
+    const activityResponse = await supabaseStateRequest(chosenActivityId ? `activities?id=eq.${encodeURIComponent(chosenActivityId)}&select=*&limit=1` : form.activityId ? `activities?id=eq.${encodeURIComponent(form.activityId)}&select=*&limit=1` : `activities?assignedFormId=eq.${encodeURIComponent(formId)}&select=*&limit=1`);
     const activityRows = await activityResponse.json() as ServerActivity[];
     const activity = Array.isArray(activityRows) ? activityRows[0] : null;
-    if (!activity) return res.status(409).json({ error: 'This form is not linked to an activity yet.' });
+    if (!activity) return res.status(chosenActivityId ? 404 : 409).json({ error: chosenActivityId ? 'The chosen activity no longer exists.' : 'This form is not linked to an activity yet. Choose the activity.' });
 
     const validationError = validatePublicAnswers(form, req.body?.answers);
     if (validationError) return res.status(400).json({ error: validationError });

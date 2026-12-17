@@ -23,6 +23,8 @@ export interface ScanSheet {
   /** Items whose value the reviewer changed. */
   corrected: Record<string, boolean>;
   comments: string;
+  /** The activity (training session) this paper belongs to, chosen by the reviewer; the form's own activity when empty. */
+  activityId?: string | null;
   error?: string;
   verifiedAt?: string;
   syncedAt?: string;

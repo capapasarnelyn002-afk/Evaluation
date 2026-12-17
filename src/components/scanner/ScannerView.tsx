@@ -22,7 +22,7 @@ const id = () => crypto.randomUUID();
 const evaluationLink = (formId: string) => `${window.location.origin}/evaluate/${encodeURIComponent(formId)}`;
 
 export const ScannerView: React.FC = () => {
-  const { forms, evaluations } = useApp();
+  const { forms, evaluations, activities } = useApp();
   const client = useRef<OmrClient | null>(null);
   const [sheets, setSheets] = useState<ScanSheet[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -145,7 +145,7 @@ export const ScannerView: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': sheet.id },
         body: JSON.stringify({
-          formId: form.id, answers: buildApiAnswers(form, template, sheet.answers), comments: sheet.answers.texts['__comments__'] || '', consentOnPaper: sheet.answers.consent,
+          formId: form.id, activityId: sheet.activityId || undefined, answers: buildApiAnswers(form, template, sheet.answers), comments: sheet.answers.texts['__comments__'] || '', consentOnPaper: sheet.answers.consent,
           scan: { fileName: sheet.fileName, pages: sheet.pages.length, scannedAt: sheet.createdAt, confidence, correctedCount: Object.values(sheet.corrected).filter(Boolean).length }
         })
       });
@@ -316,7 +316,7 @@ export const ScannerView: React.FC = () => {
       {current && reviewApi && (
         <section className="rounded-xl border border-slate-300 bg-slate-50 p-4">
           <h3 className="font-semibold text-slate-900 mb-3">Review: {current.fileName}</h3>
-          <ScanReview sheet={current} forms={usableForms} template={templateOf(current.formId)} api={reviewApi} />
+          <ScanReview sheet={current} forms={usableForms} activities={activities} template={templateOf(current.formId)} api={reviewApi} />
         </section>
       )}
 

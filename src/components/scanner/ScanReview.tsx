@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, RotateCw, Trash2 } from 'lucide-react';
-import type { EvaluationForm } from '../../types';
+import type { Activity, EvaluationForm } from '../../types';
+import { activityChoices, activityLabel, defaultActivityId } from '../../utils/scanActivity';
 import { applyMatrix } from '../../omr/engine';
 import type { ItemReading } from '../../omr/engine';
 import { missingRequiredText, reviewFlags, type ReviewFlag } from '../../omr/answers';
@@ -82,7 +83,7 @@ const Crop: React.FC<{ image: HTMLImageElement | null; item: PaperItem; reading:
   return <canvas ref={canvas} className="w-full max-h-28 object-contain border border-slate-300 rounded bg-white" />;
 };
 
-export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; template: PaperTemplate | null; api: ReviewApi }> = ({ sheet, forms, template, api }) => {
+export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; activities?: Activity[]; template: PaperTemplate | null; api: ReviewApi }> = ({ sheet, forms, activities = [], template, api }) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [manualForm, setManualForm] = useState(sheet.formId || '');
   const [manualPage, setManualPage] = useState(1);
@@ -107,7 +108,8 @@ export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; t
     const existing = questions.find(question => question.id === item.questionId);
     if (existing) existing.items.push(item); else questions.push({ id: item.questionId, title: item.questionType === 'rubric_table' ? item.label.split(' — ')[0] : item.label, items: [item] });
   }
-  const canConfirm = !!form && !!template && editable && flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !api.busy;
+  const activityId = sheet.activityId || defaultActivityId(form, activities);
+  const canConfirm = !!form && !!template && editable && (!activities.length || !!activityId) && flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !api.busy;
 
   return (
     <div className="grid lg:grid-cols-2 gap-4">
@@ -203,6 +205,14 @@ export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; t
               {forms.map(entry => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
             </select>
           </label>
+          {activities.length > 0 && (
+            <label className="block text-sm font-medium">Activity (the ratings are recorded under this activity)
+              <select disabled={!editable} value={activityId} onChange={event => update({ activityId: event.target.value || null })} className="mt-1 block w-full border rounded px-2 py-1 bg-white">
+                <option value="">Choose the activity…</option>
+                {activityChoices(form, activities).map(entry => <option key={entry.id} value={entry.id}>{activityLabel(entry)}</option>)}
+              </select>
+            </label>
+          )}
           {flags.missingText.length > 0 && <p className="text-xs text-amber-800">Required written answers still empty: {flags.missingText.join(', ')}</p>}
           {!sheet.answers.consent && editable && <p className="text-xs text-amber-800">The consent box must be ticked on the paper before the answers can be saved.</p>}
           {sheet.error && <p className="text-xs text-red-700">{sheet.error}</p>}

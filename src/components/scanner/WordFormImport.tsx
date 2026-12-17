@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, FileText, Loader2, Trash2 } from 'lucide-r
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
 import { readFilledDocx, type FilledEntry } from '../../utils/filledDocx';
+import { activityChoices, activityLabel, defaultActivityId } from '../../utils/scanActivity';
 import { readPdfEntries } from '../../utils/pdfText';
 import { documentTitles, extractFromDocument, formQuestions, summarize, surveyQuestions, type FillQuestion, type FillResult, type FillValue } from '../../utils/fillMatcher';
 import { bestTitleMatch } from '../../utils/titleMatch';
@@ -16,6 +17,8 @@ interface Item {
   target: Target | null;
   matchedBy?: 'title' | 'questions';
   edits: Record<string, FillValue | undefined>;
+  /** The activity the answers are recorded under (evaluation forms only); empty means the form's own activity. */
+  activityId?: string;
   consent: boolean;
   state: 'review' | 'saving' | 'saved' | 'error';
   error?: string;
@@ -26,7 +29,7 @@ const valueText = (value: FillValue | undefined) => (Array.isArray(value) ? valu
 
 /** Filled-in Word questionnaires: the title picks the survey or form, the answers are read from the document and checked by the person before saving. */
 export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void }> = ({ queue, onQueueTaken }) => {
-  const { surveys, forms, refreshAllData, addToast } = useApp();
+  const { surveys, forms, activities, refreshAllData, addToast } = useApp();
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -45,6 +48,8 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
   };
   const readingOf = (item: Item) => extractFromDocument(item.entries, questionsFor(item.target));
   const resultsOf = (item: Item): FillResult[] => readingOf(item).results;
+  const formOf = (item: Item) => (item.target?.kind === 'form' ? forms.find(entry => entry.id === item.target!.id) : undefined);
+  const activityOf = (item: Item) => item.activityId || defaultActivityId(formOf(item), activities);
   const valueOf = (item: Item, result: FillResult) => (result.questionId in item.edits ? item.edits[result.questionId] : result.value);
 
   const addFiles = async (files: File[]) => {
@@ -101,7 +106,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': item.id },
           body: JSON.stringify({
-            formId: item.target.id, answers, comments: '', consentOnPaper: item.consent,
+            formId: item.target.id, activityId: activityOf(item) || undefined, answers, comments: '', consentOnPaper: item.consent,
             scan: { source: 'word', fileName: item.fileName, pages: 1, scannedAt: new Date().toISOString(), correctedCount: Object.keys(item.edits).length }
           })
         });
@@ -166,7 +171,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
           const readSummary = summarize(results, questions, result => valueOf(item, result));
           // A file whose ratings could not be read at all would be saved as an evaluation with no ratings in it.
           const noRatingsRead = readSummary.ratingsTotal > 0 && readSummary.ratingsRead === 0;
-          const canSave = !!item.target && item.state !== 'saving' && item.state !== 'saved' && missingRequired.length === 0 && !noRatingsRead && (!isForm || item.consent);
+          const canSave = !!item.target && item.state !== 'saving' && item.state !== 'saved' && missingRequired.length === 0 && !noRatingsRead && (!isForm || (item.consent && (!activities.length || !!activityOf(item))));
           return (
             <div key={item.id} className="rounded-lg border border-slate-200">
               <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50 p-3">
@@ -223,6 +228,14 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
                       </tbody>
                     </table>
                   </div>
+                  {isForm && activities.length > 0 && (
+                    <label className="mt-3 block text-xs font-semibold text-slate-700">Activity (the ratings are recorded under this activity)
+                      <select aria-label="Activity for these answers" disabled={item.state === 'saved'} value={activityOf(item)} onChange={event => update(item.id, { activityId: event.target.value })} className="mt-1 block w-full max-w-md rounded border border-slate-300 bg-white px-2 py-1.5 text-xs font-normal">
+                        <option value="">Choose the activity…</option>
+                        {activityChoices(formOf(item), activities).map(entry => <option key={entry.id} value={entry.id}>{activityLabel(entry)}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {isForm && item.state !== 'saved' && (
                     <label className="mt-3 flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" checked={item.consent} onChange={event => update(item.id, { consent: event.target.checked })} className="mt-0.5" />The respondent's consent is ticked or stated in this document.</label>
                   )}
