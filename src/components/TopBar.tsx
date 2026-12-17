@@ -38,8 +38,8 @@ export const TopBar: React.FC = () => {
       case 'reports': return 'Evaluation Results, AI Synthesis & Analytics';
       case 'submissions': return 'Participant Evaluation Submissions Feed';
       case 'users': return 'User Management & Role Permissions';
-      case 'appearance': return 'Website Appearance & Typography Settings';
-      case 'login_page': return 'Login Page Design & Branding';
+      case 'appearance': return 'System Settings: Appearance & Typography';
+      case 'login_page': return 'System Settings: Login Page';
       case 'audit': return 'Activity Logs & RA 10173 Audit Trail';
       case 'settings': return 'System Settings & Accreditation Benchmarks';
       case 'account': return 'My Account & Profile Details';

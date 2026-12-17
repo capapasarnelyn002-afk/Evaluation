@@ -7,8 +7,6 @@ import {
   FileSpreadsheet,
   ShieldCheck,
   Settings,
-  Palette,
-  LogIn,
   Calendar,
   ScanLine,
   Sparkles,
@@ -102,8 +100,6 @@ export const Sidebar: React.FC = () => {
         { id: 'users', label: 'User Management', icon: <Users className={icon} /> },
         { id: 'audit', label: 'Activity Logs', icon: <ShieldCheck className={icon} /> },
         { id: 'settings', label: 'System Settings', icon: <Settings className={icon} /> },
-        { id: 'appearance', label: 'Appearance & Typography', icon: <Palette className={icon} /> },
-        { id: 'login_page', label: 'Login Page', icon: <LogIn className={icon} /> },
         { id: 'account', label: 'My Account', icon: <UserCheck className={icon} /> },
       ],
     },
@@ -214,7 +210,7 @@ export const Sidebar: React.FC = () => {
             )}
             <ul className="space-y-0.5">
               {group.items.map((item) => {
-                const isActive = currentView === item.id;
+                const isActive = currentView === item.id || (item.id === 'settings' && (currentView === 'appearance' || currentView === 'login_page'));
                 return (
                   <li key={item.id}>
                     <button

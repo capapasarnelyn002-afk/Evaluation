@@ -39,7 +39,7 @@ type SortOrder = 'asc' | 'desc';
 
 export const AdminDashboardView: React.FC = () => {
   const { 
-    currentView, 
+    currentView, setCurrentView, 
     users, 
     updateUserRole, 
     createUserAccount, 
@@ -935,7 +935,24 @@ export const AdminDashboardView: React.FC = () => {
         </div>
       )}
 
-      {/* View 8: Website Appearance & Branding Customization */}
+      {(currentView === 'settings' || currentView === 'appearance' || currentView === 'login_page') && (
+        <div role="tablist" aria-label="System settings" className="flex flex-wrap gap-1 border-b border-slate-200 mb-4">
+          {([['settings', 'General'], ['appearance', 'Appearance & Typography'], ['login_page', 'Login Page']] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={currentView === id}
+              onClick={() => setCurrentView(id)}
+              className={`px-4 py-2 text-xs font-semibold border-b-2 -mb-px cursor-pointer ${currentView === id ? 'border-blue-900 text-blue-900' : 'border-transparent text-slate-500 hover:text-slate-800'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* View 8: Website Appearance & Branding Customization (a tab of System Settings) */}
       {currentView === 'appearance' && (
         <Suspense fallback={<div className="flex min-h-[30vh] items-center justify-center text-sm text-slate-500" role="status">Loading appearance settings…</div>}>
           <WebsiteAppearanceManager />
