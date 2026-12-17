@@ -125,3 +125,25 @@ test('the summary counts the ratings and the other answers that were read', () =
   const results = [{ questionId: 'a', status: 'filled' as const, value: 5 }, { questionId: 'b', status: 'blank' as const }, { questionId: 'c', status: 'filled' as const, value: 'ok' }];
   assert.deepEqual(summarize(results, questions), { ratingsRead: 1, ratingsTotal: 2, answersRead: 1, answersTotal: 1, meanRating: 5, needsCheck: 0 });
 });
+
+test('rows that do not match by text are paired by position between matched neighbours, even if the counts differ', () => {
+  const form = ratingForm(['The training was clear and easy to understand.', 'Something reworded here entirely.', 'The venue was comfortable.']);
+  const entries = entriesFromXml(doc('<w:tbl>' + row(['Criteria', '1', '2', '3', '4', '5']) +
+    row(['a. The training was clear and easy to understand.', '', '', '', '✓', '']) +
+    row(['b. Totally different wording', '', '', '✓', '', '']) +
+    row(['c. The venue was comfortable.', '✓', '', '', '', '']) +
+    row(['d. An extra row', '', '', '', '', '']) + '</w:tbl>'));
+  assert.deepEqual(extractAnswers(entries, formQuestions(form)).map(item => item.value), [4, 3, 1]);
+});
+
+test('a drawn mark, an unknown symbol and a coloured cell all count as the mark', () => {
+  const cell = (inner: string, fill = '') => `<w:tc><w:tcPr>${fill ? `<w:shd w:val="clear" w:fill="${fill}"/>` : ''}</w:tcPr><w:p>${inner}</w:p></w:tc>`;
+  const label = (t: string) => `<w:tc><w:p><w:r><w:t>${t}</w:t></w:r></w:p></w:tc>`;
+  const tr = (cells: string[]) => `<w:tr>${cells.join('')}</w:tr>`;
+  const form = ratingForm(['One', 'Two', 'Three']);
+  const entries = entriesFromXml(doc('<w:tbl>' + row(['Criteria', '1', '2', '3', '4', '5']) +
+    tr([label('One'), cell(''), cell(''), cell('<w:r><w:drawing/></w:r>'), cell(''), cell('')]) +
+    tr([label('Two'), cell(''), cell('<w:r><w:sym w:font="Wingdings 2" w:char="F050"/></w:r>'), cell(''), cell(''), cell('')]) +
+    tr([label('Three'), cell('', 'D9D9D9'), cell(''), cell(''), cell(''), cell('')]).replace('D9D9D9', 'FFFF00').replace(/<w:tc><w:tcPr><\/w:tcPr><w:p><\/w:p><\/w:tc>/g, '<w:tc><w:tcPr><w:shd w:val="clear" w:fill="auto"/></w:tcPr><w:p/></w:tc>') + '</w:tbl>'));
+  assert.deepEqual(extractAnswers(entries, formQuestions(form)).map(item => item.value), [3, 2, 1]);
+});

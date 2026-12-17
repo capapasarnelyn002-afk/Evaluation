@@ -19,8 +19,7 @@ export const UNCHECKED = '☐';
 
 const CHECKED_GLYPHS = /[☒☑✔✓✅🗹■◉⦿✗✘√]/g;
 const UNCHECKED_GLYPHS = /[☐□○◯]/g;
-// Wingdings / Wingdings 2 characters that Word uses for check boxes.
-const CHECKED_SYMBOLS = new Set(['F0FE', 'F0FD', 'F078', 'F0FC', 'F052', 'F0D6', '2612', '2611']);
+// Wingdings characters that Word uses for an empty check box; any other symbol is a mark.
 const UNCHECKED_SYMBOLS = new Set(['F0A8', 'F06F', 'F0A3', 'F0A1', '2610']);
 
 const clean = (value: string) => value.replace(/[\u00a0\s]+/g, ' ').trim();
@@ -58,7 +57,12 @@ const paragraphText = (p: Element): string => {
       else if (name === 'tab' || name === 'br' || name === 'cr') out += ' ';
       else if (name === 'sym') {
         const code = (attr(el, W_NS, 'char') || '').toUpperCase();
-        out += ` ${CHECKED_SYMBOLS.has(code) ? CHECKED : UNCHECKED_SYMBOLS.has(code) ? UNCHECKED : ''} `;
+        // a symbol that is not an empty box is a mark (check marks come in several Wingdings fonts)
+        out += ` ${UNCHECKED_SYMBOLS.has(code) ? UNCHECKED : CHECKED} `;
+      } else if (name === 'drawing' || name === 'pict' || name === 'object') {
+        // a picture, shape or ink stroke placed on the line (for example a drawn check mark)
+        const hasText = el.getElementsByTagNameNS(W_NS, 't').length > 0;
+        if (!hasText) out += ` ${CHECKED} `; else walk(el);
       } else if (name === 'checkBox') {
         const checked = el.getElementsByTagNameNS(W_NS, 'checked')[0];
         const def = el.getElementsByTagNameNS(W_NS, 'default')[0];
@@ -86,9 +90,17 @@ export function entriesFromXml(xmlText: string): FilledEntry[] {
         if (text) entries.push({ text });
       } else if (el.localName === 'tbl') {
         Array.from(el.childNodes).filter(row => row.nodeType === 1 && (row as Element).localName === 'tr').forEach(row => {
-          const cells = Array.from(row.childNodes)
-            .filter(cell => cell.nodeType === 1 && (cell as Element).localName === 'tc')
-            .map(cell => clean(Array.from((cell as Element).getElementsByTagNameNS(W_NS, 'p')).map(paragraphText).filter(Boolean).join(' ')));
+          const tcs = Array.from(row.childNodes).filter(cell => cell.nodeType === 1 && (cell as Element).localName === 'tc') as Element[];
+          const cells = tcs.map(cell => clean(Array.from(cell.getElementsByTagNameNS(W_NS, 'p')).map(paragraphText).filter(Boolean).join(' ')));
+          // An empty cell that is shaded differently from the other cells of its row was coloured in as the mark.
+          const fills = tcs.map(cell => (Array.from(cell.getElementsByTagNameNS(W_NS, 'shd'))[0]?.getAttribute('w:fill') || 'auto').toUpperCase().replace(/^(FFFFFF|AUTO)$/, 'auto'));
+          if (tcs.length >= 4) {
+            const counts = new Map<string, number>();
+            fills.slice(1).forEach(fill => counts.set(fill, (counts.get(fill) || 0) + 1));
+            const common = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+            const odd = fills.map((fill, index) => ({ fill, index })).filter(item => item.index > 0 && item.fill !== common && item.fill !== 'auto' && !cells[item.index]);
+            if (odd.length === 1 && counts.size > 1) cells[odd[0].index] = CHECKED;
+          }
           if (cells.some(Boolean)) entries.push({ text: cells.filter(Boolean).join(' | '), cells });
         });
       } else if (el.localName === 'sdt' || el.localName === 'sdtContent') {

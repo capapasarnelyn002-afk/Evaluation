@@ -158,10 +158,25 @@ export function extractAnswers(allEntries: FilledEntry[], questions: FillQuestio
   const positional = new Set<number>();
   const ratingIds = questions.map((question, position) => ({ question, position })).filter(item => item.question.kind === 'rating');
   const rows = ratingRowIndexes(entries);
-  if (ratingIds.length && rows.length === ratingIds.length) {
-    ratingIds.forEach((item, order) => {
-      if (anchors[item.position] < 0 || ratingIds.every(other => anchors[other.position] < 0) ) { anchors[item.position] = rows[order]; positional.add(item.position); }
-    });
+  if (ratingIds.length) {
+    if (rows.length === ratingIds.length) {
+      ratingIds.forEach((item, order) => {
+        if (anchors[item.position] < 0) { anchors[item.position] = rows[order]; positional.add(item.position); }
+      });
+    } else {
+      // The counts differ: pair the unmatched questions with the unused rows between two matched neighbours.
+      let order = 0;
+      while (order < ratingIds.length) {
+        if (anchors[ratingIds[order].position] >= 0) { order++; continue; }
+        let last = order;
+        while (last + 1 < ratingIds.length && anchors[ratingIds[last + 1].position] < 0) last++;
+        const before = order > 0 ? anchors[ratingIds[order - 1].position] : -1;
+        const after = last + 1 < ratingIds.length ? anchors[ratingIds[last + 1].position] : entries.length;
+        const free = rows.filter(row => row > before && row < after);
+        if (free.length === last - order + 1) for (let k = order; k <= last; k++) { anchors[ratingIds[k].position] = free[k - order]; positional.add(ratingIds[k].position); }
+        order = last + 1;
+      }
+    }
   }
   // A header row of the rating table: the nearest earlier row that holds the scale numbers.
   const scaleHeader = (anchor: number) => {

@@ -213,6 +213,10 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
                     <label className="mt-3 flex items-start gap-2 text-xs text-slate-700"><input type="checkbox" checked={item.consent} onChange={event => update(item.id, { consent: event.target.checked })} className="mt-0.5" />The respondent's consent is ticked or stated in this document.</label>
                   )}
                   {missingRequired.length > 0 && item.state !== 'saved' && <p className="mt-2 text-xs text-amber-900">Required and still empty: {missingRequired.map(result => questions.find(question => question.id === result.questionId)?.label).join('; ')}. Fill them in above before saving.</p>}
+                  <details className="mt-3 text-xs text-slate-600">
+                    <summary className="cursor-pointer font-medium">What the reader sees in this file (for checking)</summary>
+                    <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-[11px]">{item.entries.map((entry, index) => `${index + 1}. ${entry.cells ? entry.cells.join(' | ') : entry.text}`).join('\n')}</pre>
+                  </details>
                   {item.error && <p role="alert" className="mt-2 text-xs font-semibold text-red-700">{item.error}</p>}
                   <div className="mt-3 flex items-center gap-3">
                     {item.state === 'saved'
