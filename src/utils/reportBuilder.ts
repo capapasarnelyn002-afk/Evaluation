@@ -10,6 +10,18 @@ import type { ResultsModel } from './resultsModel';
 export interface DimensionScore { label: string; key: string; score: number | null }
 export const BENCHMARK = 4;
 
+/** The rating scale and the verbal ranges of the weighted mean, as the manuscript states them (Data analysis and validation). */
+export const VERBAL_SCALE = [
+  { range: '4.21 – 5.00', label: 'Excellent', min: 4.21 },
+  { range: '3.41 – 4.20', label: 'Very Good', min: 3.41 },
+  { range: '2.61 – 3.40', label: 'Good', min: 2.61 },
+  { range: '1.81 – 2.60', label: 'Fair', min: 1.81 },
+  { range: '1.00 – 1.80', label: 'Poor', min: 0 }
+] as const;
+export const verbalRating = (mean: number) => (VERBAL_SCALE.find(step => mean >= step.min) || VERBAL_SCALE[4]).label;
+export const RATING_NAMES = ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
+const percentOf = (n: number, total: number) => (total ? `${Math.round((n / total) * 100)}%` : '0%');
+
 const round = (value: number, digits = 2) => Number(value.toFixed(digits));
 const status = (score: number): KPIItem['status'] => (score >= 4.5 ? 'Excellent' : score >= BENCHMARK ? 'Good' : 'Needs Attention');
 const TOPIC_LABEL: Record<string, string> = { facilities: 'Facilities and venue', speaker_mastery: 'Resource speaker and instruction', logistics: 'Logistics and time management', curriculum: 'Curriculum and content', community_impact: 'Community impact' };
@@ -107,14 +119,14 @@ export function withAnalysis(report: AIExecutiveReport, model: ResultsModel, eva
   const share = (n: number) => (total ? `${n} (${Math.round((n / total) * 100)}%)` : '0');
   const below = model.remediation.length;
   const conclusion = [
-    `Based on ${total} recorded submission${total === 1 ? '' : 's'}, ${model.program} has ${model.mean !== null ? `an overall mean rating of ${model.mean.toFixed(2)} out of 5 (${status(model.mean)})` : 'no numeric ratings yet'}.`,
+    `Based on ${total} recorded submission${total === 1 ? '' : 's'}, ${model.program} has ${model.mean !== null ? `an overall weighted mean rating of ${model.mean.toFixed(2)} out of 5 (${verbalRating(model.mean)})` : 'no numeric ratings yet'}.`,
     model.areas.length ? `${model.areas.length - below} of ${model.areas.length} rated area${model.areas.length === 1 ? '' : 's'} meet the ${BENCHMARK.toFixed(1)} target.` : '',
     below ? `The ${below} area${below === 1 ? '' : 's'} below target should be reviewed first, together with the written comments.` : model.areas.length ? 'No immediate remediation is required; continue monitoring the evaluations.' : ''
   ].filter(Boolean).join(' ');
   return {
     ...report,
     quantitative: {
-      intro: `${ratingsGiven} rating${ratingsGiven === 1 ? '' : 's'} were given in ${total} submission${total === 1 ? '' : 's'}${model.mean !== null ? `; the overall mean is ${model.mean.toFixed(2)} out of 5` : ''}.`,
+      intro: `${ratingsGiven} rating${ratingsGiven === 1 ? '' : 's'} were given in ${total} submission${total === 1 ? '' : 's'}${model.mean !== null ? `; the overall weighted mean is ${model.mean.toFixed(2)} out of 5, interpreted as ${verbalRating(model.mean)}` : ''}.`,
       distribution: model.distribution,
       questions: model.areas.map(area => ({ question: area.label, mean: area.score }))
     },
@@ -135,7 +147,7 @@ export function reportToHtml(report: AIExecutiveReport, institution: string): st
   const qual = report.qualitative;
   const body = `<h2>I. Executive Summary</h2><p>${esc(report.executiveSummary)}</p>`
     + `<h2>II. Key Performance Indicators</h2>${table(['Indicator', 'Value', 'Status', 'Benchmark'], report.keyPerformanceIndicators.map(kpi => [kpi.metric, kpi.value, kpi.status, kpi.benchmark]))}`
-    + `<h2>III. Quantitative Analysis</h2>${quant ? `<p>${esc(quant.intro)}</p>${table(['Rating', 'Number of responses'], quant.distribution.map((n, index) => [String(index + 1), String(n)]))}${table(['Question or area', 'Average (of 5)', `Target ${BENCHMARK.toFixed(1)}`], quant.questions.map(row => [row.question, row.mean.toFixed(2), row.mean >= BENCHMARK ? 'Met' : 'Below target']))}` : '<p><i>Not available.</i></p>'}`
+    + `<h2>III. Quantitative Analysis</h2>${quant ? `<p>${esc(quant.intro)}</p>${table(['Rating', 'Frequency', 'Percentage'], quant.distribution.map((n, index) => [`${index + 1} – ${RATING_NAMES[index]}`, String(n), percentOf(n, quant.distribution.reduce((a, b) => a + b, 0))]))}${table(['Question or area', 'Weighted mean (of 5)', 'Verbal interpretation', `Target ${BENCHMARK.toFixed(1)}`], quant.questions.map(row => [row.question, row.mean.toFixed(2), verbalRating(row.mean), row.mean >= BENCHMARK ? 'Met' : 'Below target']))}<p>Verbal ranges of the weighted mean: ${VERBAL_SCALE.map(step => `${step.range} ${step.label}`).join('; ')}.</p>` : '<p><i>Not available.</i></p>'}`
     + `<h2>IV. Qualitative Analysis</h2>${qual ? `<p>${esc(qual.intro)}</p>${qual.themes.length ? `<p>Common themes: ${esc(qual.themes.join('; '))}.</p>` : ''}` : ''}${table(['Theme', 'Comment from a participant'], report.evidenceQuotes.map(item => [item.theme, `"${item.quote}"`]))}`
     + `<h2>V. Recurring Institutional Strengths</h2>${table(['Area', 'Finding', 'Evidence'], report.recurringStrengths.map(item => [item.topic, item.summary, item.sentimentRatio]))}`
     + `<h2>VI. Areas for Remediation / Interventions</h2>${report.criticalWeaknesses.length ? table(['Area', 'Finding', 'Severity'], report.criticalWeaknesses.map(item => [item.topic, item.summary, item.severity])) : '<p>All measured areas meet the target. No immediate remediation is required.</p>'}`

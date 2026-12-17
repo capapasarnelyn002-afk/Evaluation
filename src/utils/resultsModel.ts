@@ -3,7 +3,7 @@
  * charts, the performance lists, the monthly results and the generated report all agree. Nothing is estimated.
  */
 import type { ActionMatrixRow, Activity, EvaluationSubmission } from '../types';
-import { BENCHMARK, type DimensionScore } from './reportBuilder';
+import { BENCHMARK, verbalRating, type DimensionScore } from './reportBuilder';
 import { ratedAreas, ratingCounts } from './questionRatings';
 
 export interface Area { label: string; score: number }
@@ -26,7 +26,7 @@ const round = (value: number) => Number(value.toFixed(2));
 const priorityOf = (score: number): ActionMatrixRow['priority'] => (score < 3 ? 'High' : score < 3.5 ? 'Medium' : 'Low');
 const UNIT = 'Extension Services Office';
 
-export const meanStatus = (mean: number) => (mean >= 4.5 ? 'Excellent' : mean >= BENCHMARK ? 'Good' : 'Needs Attention');
+export const meanStatus = (mean: number) => verbalRating(mean);
 
 export function buildResultsModel(input: { evaluations: EvaluationSubmission[]; activities: Activity[]; programId: string; programTitle: string }): ResultsModel {
   const { activities, programId } = input;
@@ -40,23 +40,23 @@ export function buildResultsModel(input: { evaluations: EvaluationSubmission[]; 
   const count = (kind: string) => evaluations.filter(entry => entry.sentiment?.overall === kind).length;
   const areas: Area[] = ratedAreas(evaluations).filter((entry): entry is DimensionScore & { score: number } => entry.score !== null).map(entry => ({ label: entry.label, score: entry.score }));
   const strengths = areas.filter(entry => entry.score >= BENCHMARK).sort((a, b) => b.score - a.score).slice(0, 5)
-    .map(entry => ({ ...entry, text: `Rated ${entry.score.toFixed(2)} out of 5, ${(entry.score - BENCHMARK).toFixed(2)} above the ${BENCHMARK.toFixed(1)} target.` }));
+    .map(entry => ({ ...entry, text: `Weighted mean ${entry.score.toFixed(2)} out of 5 (${verbalRating(entry.score)}), ${(entry.score - BENCHMARK).toFixed(2)} above the ${BENCHMARK.toFixed(1)} target.` }));
   const remediation = areas.filter(entry => entry.score < BENCHMARK).sort((a, b) => a.score - b.score)
-    .map(entry => ({ ...entry, text: `Rated ${entry.score.toFixed(2)} out of 5, ${(BENCHMARK - entry.score).toFixed(2)} below the ${BENCHMARK.toFixed(1)} target. Read the written comments for this area to see what needs improvement.` }));
+    .map(entry => ({ ...entry, text: `Weighted mean ${entry.score.toFixed(2)} out of 5 (${verbalRating(entry.score)}), ${(BENCHMARK - entry.score).toFixed(2)} below the ${BENCHMARK.toFixed(1)} target. Read the written comments for this area to see what needs improvement.` }));
   const responseRate = target > 0 ? Math.round((submissions / target) * 100) : null;
 
   const best = [...areas].sort((a, b) => b.score - a.score)[0];
   const worst = [...areas].sort((a, b) => a.score - b.score)[0];
   const summary = [
     `${submissions} evaluation submission${submissions === 1 ? ' was' : 's were'} recorded for ${input.programTitle}.`,
-    mean !== null ? `The overall mean rating is ${mean.toFixed(2)} out of 5 (${meanStatus(mean)}; target ${BENCHMARK.toFixed(1)}).` : 'No numeric ratings were recorded yet.',
+    mean !== null ? `The overall weighted mean rating is ${mean.toFixed(2)} out of 5, interpreted as ${meanStatus(mean)} (target ${BENCHMARK.toFixed(1)}).` : 'No numeric ratings were recorded yet.',
     responseRate !== null ? `${submissions} of ${target} target participants responded (${responseRate}%).` : '',
     best && worst && best.label !== worst.label ? `The highest-rated area is ${best.label} (${best.score.toFixed(2)}) and the lowest-rated area is ${worst.label} (${worst.score.toFixed(2)}).` : best ? `The only rated area is ${best.label} (${best.score.toFixed(2)}).` : ''
   ].filter(Boolean).join(' ');
 
   const matrix: ActionMatrixRow[] = remediation.map(entry => ({
     area: entry.label,
-    findings: `Average ${entry.score.toFixed(2)} / 5, ${(BENCHMARK - entry.score).toFixed(2)} below the ${BENCHMARK.toFixed(1)} target.`,
+    findings: `Weighted mean ${entry.score.toFixed(2)} / 5 (${verbalRating(entry.score)}), ${(BENCHMARK - entry.score).toFixed(2)} below the ${BENCHMARK.toFixed(1)} target.`,
     action: 'Read the written comments for this area and agree on one concrete change before the next session.',
     impact: `Move this area toward the ${BENCHMARK.toFixed(1)} target.`,
     unit: UNIT,

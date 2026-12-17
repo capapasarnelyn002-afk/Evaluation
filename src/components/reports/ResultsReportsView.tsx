@@ -5,7 +5,7 @@ import type { AIExecutiveReport } from '../../types';
 import { apiFetch } from '../../utils/api';
 import { downloadQuestionnaire, downloadTables } from '../../utils/exportData';
 import { monthlyResults, monthlyResultsTable } from '../../utils/monthlyResults';
-import { BENCHMARK, buildLocalReport, loadReportState, printHtml, reportToHtml, saveReportState, scopeLine, withAnalysis, withExactCounts } from '../../utils/reportBuilder';
+import { BENCHMARK, RATING_NAMES, VERBAL_SCALE, verbalRating, buildLocalReport, loadReportState, printHtml, reportToHtml, saveReportState, scopeLine, withAnalysis, withExactCounts } from '../../utils/reportBuilder';
 import { buildResultsModel, meanStatus } from '../../utils/resultsModel';
 import { DownloadMenu } from '../admin/DownloadMenu';
 import { BarChart, ColumnChart, StackedBar } from '../charts/ResultCharts';
@@ -126,8 +126,8 @@ export const ResultsReportsView: React.FC = () => {
             <ReportBlock title="III. Quantitative Analysis">
               {report.quantitative && (<>
                 <p className="mb-2 text-sm text-slate-700">{report.quantitative.intro}</p>
-                <SimpleTable head={['Rating', 'Number of responses']} rows={report.quantitative.distribution.map((n, index) => [String(index + 1), String(n)])} />
-                <div className="mt-3"><SimpleTable head={['Question or area', 'Average (of 5)', `Target ${BENCHMARK.toFixed(1)}`]} rows={report.quantitative.questions.map(row => [row.question, row.mean.toFixed(2), row.mean >= BENCHMARK ? 'Met' : 'Below target'])} /></div>
+                <SimpleTable head={['Rating', 'Frequency', 'Percentage']} rows={report.quantitative.distribution.map((n, index, all) => { const sum = all.reduce((a, b) => a + b, 0); return [`${index + 1} – ${RATING_NAMES[index]}`, String(n), `${sum ? Math.round((n / sum) * 100) : 0}%`]; })} />
+                <div className="mt-3"><SimpleTable head={['Question or area', 'Weighted mean (of 5)', 'Verbal interpretation', `Target ${BENCHMARK.toFixed(1)}`]} rows={report.quantitative.questions.map(row => [row.question, row.mean.toFixed(2), verbalRating(row.mean), row.mean >= BENCHMARK ? 'Met' : 'Below target'])} /></div>
               </>)}
             </ReportBlock>
             <ReportBlock title="IV. Qualitative Analysis">
@@ -164,8 +164,8 @@ export const ResultsReportsView: React.FC = () => {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div>
             <h3 className="mb-2 text-sm font-bold text-slate-900">A. Rating Distribution</h3>
-            <ColumnChart title="Number of responses per rating" items={model.distribution.map((n, index) => ({ label: `Rating ${index + 1}`, value: n }))} />
-            <p className="mt-1 text-xs text-slate-500">{total} rating{total === 1 ? '' : 's'} counted in all rating questions.</p>
+            <ColumnChart title="Number of responses per rating" items={model.distribution.map((n, index) => ({ label: `${index + 1} – ${RATING_NAMES[index]}`, value: n, note: total ? `${Math.round((n / total) * 100)}%` : '0%' }))} />
+            <p className="mt-1 text-xs text-slate-500">{total} rating{total === 1 ? '' : 's'} counted in all rating questions (frequency and percentage).</p>
           </div>
           <div>
             <h3 className="mb-2 text-sm font-bold text-slate-900">B. Sentiment of the Comments</h3>
@@ -178,7 +178,8 @@ export const ResultsReportsView: React.FC = () => {
         </div>
         <div className="mt-6">
           <h3 className="mb-2 text-sm font-bold text-slate-900">C. Average Rating per Question</h3>
-          {model.areas.length ? <BarChart title="Average rating per question" max={5} target={BENCHMARK} items={model.areas.map(area => ({ label: area.label, value: area.score }))} /> : <p className="text-sm text-slate-500">No ratings recorded yet.</p>}
+          <p className="mb-2 text-xs text-slate-500">Weighted mean on the 5-point scale. Verbal ranges: {VERBAL_SCALE.map(step => `${step.range} ${step.label}`).join(' · ')}.</p>
+          {model.areas.length ? <BarChart title="Average rating per question" max={5} target={BENCHMARK} items={model.areas.map(area => ({ label: area.label, value: area.score, note: verbalRating(area.score) }))} /> : <p className="text-sm text-slate-500">No ratings recorded yet.</p>}
         </div>
       </Section>
 

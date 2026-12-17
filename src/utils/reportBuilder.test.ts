@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { EvaluationSubmission } from '../types';
 import type { Activity } from '../types';
-import { buildLocalReport, reportToHtml, withAnalysis } from './reportBuilder.ts';
+import { buildLocalReport, reportToHtml, verbalRating, withAnalysis } from './reportBuilder.ts';
 import { buildResultsModel } from './resultsModel.ts';
 
 const evalOf = (rating: number, overall: 'positive' | 'neutral' | 'negative', topics: string[], text = ''): EvaluationSubmission => ({
@@ -91,8 +91,14 @@ test('the generated report has the eight sections, real quotes and the counted a
   const report = withAnalysis(fabricated, model, evaluations);
   assert.deepEqual(report.evidenceQuotes.map(item => item.quote), ['Great trainer', 'The room was hot']);
   assert.deepEqual(report.quantitative?.distribution, [0, 0, 2, 1, 1]);
-  assert.ok(report.conclusion?.includes('overall mean rating of 3.75'));
+  assert.ok(report.conclusion?.includes('overall weighted mean rating of 3.75'));
   const html = reportToHtml(report, 'SLSU');
   for (const heading of ['I. Executive Summary', 'II. Key Performance Indicators', 'III. Quantitative Analysis', 'IV. Qualitative Analysis', 'V. Recurring Institutional Strengths', 'VI. Areas for Remediation', 'VII. AI Strategic Recommendations', 'VIII. Conclusion']) assert.ok(html.includes(heading), heading);
   assert.equal(html.includes('Invented by the AI'), false);
+  assert.ok(html.includes('Very Good') && html.includes('Percentage') && html.includes('4.21 – 5.00 Excellent'));
+});
+
+test('the verbal ranges are the ones of the manuscript', () => {
+  const labels = [5, 4.21, 4.2, 3.41, 3.4, 2.61, 2.6, 1.81, 1.8, 1].map(verbalRating);
+  assert.deepEqual(labels, ['Excellent', 'Excellent', 'Very Good', 'Very Good', 'Good', 'Good', 'Fair', 'Fair', 'Poor', 'Poor']);
 });
