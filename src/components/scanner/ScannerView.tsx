@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CheckCircle2, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
+import { Camera, CheckCircle2, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
 import { ACCEPTED, OmrClient, fileToPages, rotateBlob, type WorkerReading } from '../../omr/pipeline';
@@ -235,6 +235,10 @@ export const ScannerView: React.FC = () => {
           <label className="mt-2 inline-block px-4 py-2 rounded-lg bg-slate-900 text-white text-sm cursor-pointer">
             Choose files<input type="file" multiple accept={`${ACCEPTED},.docx`} className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
           </label>
+          <label className="mt-2 ml-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm cursor-pointer">
+            <Camera className="w-4 h-4" />Scan with phone camera<input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
+          </label>
+          <p className="mt-2 text-xs text-slate-500">On a phone, "Scan with phone camera" opens the camera: place the paper flat in good light, keep it upright and take the whole page. Add one photo per page.</p>
           <p className="mt-2 text-xs text-slate-500">Scan from the IRIScan Express software, save as PDF, JPG or PNG (300 dpi, upright, whole page), then import the file. TIFF is not supported by browsers.</p>
           {busy && <p className="mt-2 text-sm text-blue-700 inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" />{progress || 'Working…'}</p>}
         </div>
