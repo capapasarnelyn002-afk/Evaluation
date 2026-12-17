@@ -5,7 +5,7 @@ import { activityChoices, activityLabel, defaultActivityId } from '../../utils/s
 import { applyMatrix } from '../../omr/engine';
 import type { ItemReading } from '../../omr/engine';
 import { missingRequiredText, reviewFlags, type ReviewFlag } from '../../omr/answers';
-import type { PaperItem, PaperTemplate } from '../../omr/template';
+import { formatSerial, type PaperItem, type PaperTemplate } from '../../omr/template';
 import type { ScanSheet } from '../../omr/scanStore';
 
 export interface ReviewApi {
@@ -83,7 +83,20 @@ const Crop: React.FC<{ image: HTMLImageElement | null; item: PaperItem; reading:
   return <canvas ref={canvas} className="w-full max-h-28 object-contain border border-slate-300 rounded bg-white" />;
 };
 
-export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; activities?: Activity[]; template: PaperTemplate | null; api: ReviewApi }> = ({ sheet, forms, activities = [], template, api }) => {
+export interface SerialInfo {
+  /** The sheet number printed on the paper, or null for sheets printed before sheet numbers existed. */
+  serial: string | null;
+  /** The pages of this scan carry different sheet numbers. */
+  mixed: boolean;
+  /** Non-empty when the server says this sheet was already saved: the message to show. */
+  saved: string;
+  /** The server could not be asked (offline or an error); the server still refuses a duplicate when the sheet is sent. */
+  notChecked: boolean;
+  /** Another scan in this list has the same sheet number. */
+  sameInList: boolean;
+}
+
+export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; activities?: Activity[]; template: PaperTemplate | null; serial?: SerialInfo; api: ReviewApi }> = ({ sheet, forms, activities = [], template, serial, api }) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [manualForm, setManualForm] = useState(sheet.formId || '');
   const [manualPage, setManualPage] = useState(1);
@@ -109,10 +122,21 @@ export const ScanReview: React.FC<{ sheet: ScanSheet; forms: EvaluationForm[]; a
     if (existing) existing.items.push(item); else questions.push({ id: item.questionId, title: item.questionType === 'rubric_table' ? item.label.split(' — ')[0] : item.label, items: [item] });
   }
   const activityId = sheet.activityId || defaultActivityId(form, activities);
-  const canConfirm = !!form && !!template && editable && (!activities.length || !!activityId) && flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !api.busy;
+  const serialBlocked = !!serial && (serial.mixed || !!serial.saved || serial.sameInList);
+  const canConfirm = !serialBlocked && !!form && !!template && editable && (!activities.length || !!activityId) && flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !api.busy;
+
+  const banner = !serial ? null
+    : serial.mixed ? { tone: 'red', text: 'The pages of this scan have different sheet numbers, so they are not from the same paper. Remove the page that does not belong, or scan them again as separate sheets.' }
+    : serial.saved ? { tone: 'red', text: `${serial.saved} It cannot be saved again.` }
+    : serial.sameInList ? { tone: 'red', text: `Another scan in this list has the same sheet number (${formatSerial(serial.serial!)}). Keep only one of them.` }
+    : serial.serial && serial.notChecked ? { tone: 'amber', text: `Sheet no. ${formatSerial(serial.serial)}. The system could not check whether it was saved before. The server will refuse it if it was.` }
+    : serial.serial ? { tone: 'green', text: `Sheet no. ${formatSerial(serial.serial)}: not saved before.` }
+    : page?.reading?.ok ? { tone: 'amber', text: 'No sheet number: this paper was printed before sheet numbers were added. Check by hand that it has not been saved already.' }
+    : null;
 
   return (
     <div className="grid lg:grid-cols-2 gap-4">
+      {banner && <p role="status" className={`lg:col-span-2 rounded-lg border px-3 py-2 text-sm ${banner.tone === 'red' ? 'border-red-300 bg-red-50 text-red-900' : banner.tone === 'amber' ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-300 bg-emerald-50 text-emerald-900'}`}>{banner.text}</p>}
       <div>
         <div className="flex flex-wrap items-center gap-2 mb-2 text-sm">
           {sheet.pages.map((entry, index) => (

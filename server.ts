@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
+import { SHEET_SERIAL_PATTERN, alreadySavedMessage, classifySave, savedSheetFrom, sheetControlNumber, sheetMark, type SavedSheet } from './src/utils/sheetSerial.js';
 import { stripHiddenAnswers, validateFormLogic, visibleQuestionIds } from './src/utils/formLogic.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
 import { createLoginThrottle } from './src/utils/loginThrottle.js';
@@ -1662,6 +1663,28 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
   }
 });
 
+// Printed sheets carry a serial (8 characters, 40 bits). One paper may only be saved once per form: the control number
+// is built from form + serial, and the database's UNIQUE index on controlNumber enforces it even if two requests race.
+const findSavedSheet = async (controlNumber: string): Promise<SavedSheet | null> => {
+  const response = await supabaseStateRequest(`evaluations?controlNumber=eq.${encodeURIComponent(controlNumber)}&select=id,submittedAt,deviceInfo&limit=1`);
+  const rows = await response.json() as Array<{ id: string; submittedAt?: string; deviceInfo?: string }>;
+  return Array.isArray(rows) && rows[0] ? savedSheetFrom(rows[0]) : null;
+};
+
+// Before the admin confirms a sheet: has this printed sheet been saved already?
+app.get('/api/admin/scanned-evaluations/serial', async (req, res) => {
+  const formId = typeof req.query.formId === 'string' ? req.query.formId : '';
+  const serial = typeof req.query.serial === 'string' ? req.query.serial.toUpperCase() : '';
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId) || !SHEET_SERIAL_PATTERN.test(serial)) return res.status(400).json({ error: 'A form and a valid sheet number are required.' });
+  try {
+    const saved = await findSavedSheet(sheetControlNumber(formId, serial));
+    return res.json(saved ? { saved: true, savedAt: saved.savedAt, savedBy: saved.savedBy, message: alreadySavedMessage(saved) } : { saved: false });
+  } catch (error) {
+    console.error('Failed to check the sheet serial:', error);
+    return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'The sheet number could not be checked right now.' });
+  }
+});
+
 // Answers read from a scanned paper questionnaire and confirmed by an admin on the review screen.
 app.post('/api/admin/scanned-evaluations', async (req, res) => {
   const account = res.locals.user as ServerUser;
@@ -1669,11 +1692,18 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
   if (!/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(idempotencyKey)) return res.status(400).json({ error: 'A valid submission token is required.' });
   const formId = typeof req.body?.formId === 'string' ? req.body.formId : '';
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId)) return res.status(400).json({ error: 'Choose the evaluation form this paper belongs to.' });
-  const controlNumber = `SCAN-${idempotencyKey}`;
+  const serialInput = req.body?.scan && typeof req.body.scan.serial === 'string' ? req.body.scan.serial.toUpperCase() : '';
+  if (serialInput && !SHEET_SERIAL_PATTERN.test(serialInput)) return res.status(400).json({ error: 'The sheet number is not valid.' });
+  // Sheets with a serial are keyed by form + serial; old sheets without one stay keyed by the scan's own token.
+  const controlNumber = serialInput ? sheetControlNumber(formId, serialInput) : `SCAN-${idempotencyKey}`;
   try {
-    const priorResponse = await supabaseStateRequest(`evaluations?controlNumber=eq.${encodeURIComponent(controlNumber)}&select=id&limit=1`);
-    const priorRows = await priorResponse.json() as Array<{ id: string }>;
-    if (Array.isArray(priorRows) && priorRows[0]) return res.status(200).json({ success: true, submissionId: priorRows[0].id, duplicate: true });
+    const prior = await findSavedSheet(controlNumber);
+    const outcome = classifySave(prior, serialInput, idempotencyKey);
+    if (prior && outcome !== 'new') {
+      // The same scan sent again (a network retry) is accepted as already done; a different scan of the same paper is refused.
+      if (outcome === 'retry') return res.status(200).json({ success: true, submissionId: prior.id, duplicate: true });
+      return res.status(409).json({ code: 'SHEET_ALREADY_SAVED', error: alreadySavedMessage(prior), savedAt: prior.savedAt, savedBy: prior.savedBy });
+    }
     const formResponse = await supabaseStateRequest(`evaluation_forms?id=eq.${encodeURIComponent(formId)}&select=*&limit=1`);
     const formRows = await formResponse.json() as any[];
     const form = Array.isArray(formRows) ? formRows[0] : null;
@@ -1726,6 +1756,7 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
       consentAccepted: true,
       adminFollowUpStatus: 'none'
     };
+    if (serialInput) evaluation.deviceInfo = `${evaluation.deviceInfo} ${sheetMark(serialInput, account.name, idempotencyKey)}`;
     const insertResponse = await supabaseStateRequest('evaluations?on_conflict=controlNumber&select=id', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=representation' },
@@ -1733,7 +1764,12 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
     });
     const insertedRows = await insertResponse.json() as Array<{ id: string }>;
     if (!Array.isArray(insertedRows)) throw new Error('Supabase returned invalid scanned submission insert JSON.');
-    if (!insertedRows[0]) return res.status(200).json({ success: true, duplicate: true });
+    if (!insertedRows[0]) {
+      // Another request saved the same control number between our check and our insert: the database refused the second one.
+      const winner = await findSavedSheet(controlNumber);
+      if (winner && classifySave(winner, serialInput, idempotencyKey) === 'duplicate') return res.status(409).json({ code: 'SHEET_ALREADY_SAVED', error: alreadySavedMessage(winner), savedAt: winner.savedAt, savedBy: winner.savedBy });
+      return res.status(200).json({ success: true, duplicate: true });
+    }
     auditLogs.unshift({
       id: `log-${randomUUID()}`,
       timestamp: receivedAt,
@@ -1741,7 +1777,7 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
       action: 'SCANNED_EVALUATION_IMPORTED',
       resourceId: insertedRows[0].id,
       participantControlNumber: controlNumber,
-      reason: `Imported a scanned questionnaire (${clean(scan.fileName, 120)}, confidence ${confidence}%, ${corrected} corrected)`
+      reason: `Imported a scanned questionnaire (${clean(scan.fileName, 120)}, confidence ${confidence}%, ${corrected} corrected${serialInput ? `, sheet ${serialInput}` : ', no sheet number'})`
     });
     lastSnapshotHydratedAt = 0;
     return res.status(201).json({ success: true, submissionId: insertedRows[0].id });

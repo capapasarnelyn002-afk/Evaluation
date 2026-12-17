@@ -7,6 +7,7 @@ import { OmrClient, fileToPages, rotateBlob, type WorkerReading } from '../../om
 import { STATUS_LABEL, loadSheets, removeSheet, saveSheet, type ScanSheet, type ScanStatus } from '../../omr/scanStore';
 import { answersFromReadings, buildApiAnswers, emptyAnswers } from '../../omr/answers';
 import { groupPages } from '../../omr/group';
+import { sheetSerial } from '../../omr/sheetInfo';
 import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi } from './ScanReview';
 import { PaperSheetSvg } from './PaperSheetSvg';
 import { generateSerial } from '../../omr/template';
@@ -66,6 +67,9 @@ export const ScannerView: React.FC = () => {
 
   /** The template of a sheet: the layout it was printed with (read from its pages), or the latest for a new print. */
   const layoutOfSheet = (sheet?: ScanSheet | null) => { const read = sheet?.pages.find(page => page.reading?.ok)?.reading; return read ? read.layout ?? 1 : undefined; }; // readings saved before layouts existed are layout 1
+  // Duplicate-paper protection: what the server says about each printed sheet number, asked before the admin confirms.
+  const [serialChecks, setSerialChecks] = useState<Record<string, { saved: boolean; message?: string } | 'failed'>>({});
+  const serialKey = (formId: string | null, serial: string | null) => (formId && serial ? `${formId}:${serial}` : '');
   const templateOf = (formId: string | null, sheet?: ScanSheet | null) => (formId ? getClient().template(formId, layoutOfSheet(sheet)) : null);
 
   const [scanMode, setScanMode] = useState(false);
@@ -97,7 +101,7 @@ export const ScannerView: React.FC = () => {
           try { reading = await omr.read(blobs[index]); } catch { reading = { ok: false, reason: 'marks_not_found', baseline: 0, items: {} }; }
           pages.push({ id: id(), blob: blobs[index], reading });
         }
-        const groups = groupPages(pages.map(page => ({ ok: !!page.reading?.ok, code: page.reading?.code, page: page.reading?.page, total: page.reading?.total })));
+        const groups = groupPages(pages.map(page => ({ ok: !!page.reading?.ok, code: page.reading?.code, page: page.reading?.page, total: page.reading?.total, serial: page.reading?.serial })));
         for (const group of groups) {
           const groupPagesList = group.map(index => pages[index]);
           const first = groupPagesList.find(page => page.reading?.ok);
@@ -152,11 +156,11 @@ export const ScannerView: React.FC = () => {
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': sheet.id },
         body: JSON.stringify({
           formId: form.id, activityId: sheet.activityId || undefined, answers: buildApiAnswers(form, template, sheet.answers), comments: sheet.answers.texts['__comments__'] || '', consentOnPaper: sheet.answers.consent,
-          scan: { fileName: sheet.fileName, pages: sheet.pages.length, scannedAt: sheet.createdAt, confidence, correctedCount: Object.values(sheet.corrected).filter(Boolean).length }
+          scan: { serial: sheetSerial(sheet.pages).serial || undefined, fileName: sheet.fileName, pages: sheet.pages.length, scannedAt: sheet.createdAt, confidence, correctedCount: Object.values(sheet.corrected).filter(Boolean).length }
         })
       });
       if (response.ok) { await persist({ ...sheet, status: 'SYNCED', syncedAt: new Date().toISOString(), error: undefined }); return; }
-      const body = await response.json().catch(() => ({})) as { error?: string };
+      const body = await response.json().catch(() => ({})) as { error?: string; code?: string };
       if ([400, 404, 409, 413, 422].includes(response.status)) await persist({ ...sheet, status: 'FAILED', error: body.error || 'The server rejected these answers.' });
       else await persist({ ...sheet, status: 'PENDING_SYNC', error: response.status === 401 || response.status === 403 ? 'Sign in again to send this sheet. It is kept on this device.' : 'The server could not be reached. It will be sent again automatically.' });
     } catch {
@@ -187,7 +191,8 @@ export const ScannerView: React.FC = () => {
       const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
       if (!form || !template) continue;
       const flags = sheetFlags(sheet, form, template);
-      if (flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent) confirmSheet(sheet.id);
+      const info = serialInfoOf(sheet);
+      if (flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !info.mixed && !info.saved && !info.sameInList) confirmSheet(sheet.id);
     }
   };
   const deleteSheet = async (sheet: ScanSheet) => {
@@ -197,6 +202,14 @@ export const ScannerView: React.FC = () => {
     await removeSheet(sheet.id).catch(() => undefined);
   };
 
+  /** What the review screen must show about the paper's serial. */
+  const serialInfoOf = (sheet: ScanSheet) => {
+    const { serial, mixed } = sheetSerial(sheet.pages);
+    const key = serialKey(sheet.formId, serial);
+    const check = key ? serialChecks[key] : undefined;
+    const sameInList = !!serial && sheets.some(other => other.id !== sheet.id && other.formId === sheet.formId && other.status !== 'FAILED' && sheetSerial(other.pages).serial === serial);
+    return { serial, mixed, saved: check && check !== 'failed' && check.saved ? check.message || 'This sheet was already saved.' : '', notChecked: !!serial && (check === 'failed' || (!check && !online)), sameInList };
+  };
   const counts = useMemo(() => {
     const result: Record<string, number> = {};
     for (const sheet of sheets) result[sheet.status] = (result[sheet.status] || 0) + 1;
@@ -210,7 +223,8 @@ export const ScannerView: React.FC = () => {
     const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
     if (!form || !template) return false;
     const flags = sheetFlags(sheet, form, template);
-    return flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent;
+    const info = serialInfoOf(sheet);
+    return flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !info.mixed && !info.saved && !info.sameInList;
   }).length;
 
   const reviewApi: ReviewApi | null = current ? {
@@ -228,6 +242,19 @@ export const ScannerView: React.FC = () => {
     confirm: () => confirmSheet(current.id)
   } : null;
 
+  const currentSerial = current ? sheetSerial(current.pages) : null;
+  const currentKey = current && currentSerial ? serialKey(current.formId, currentSerial.serial) : '';
+  useEffect(() => {
+    if (!current || !currentKey || !currentSerial?.serial || serialChecks[currentKey] || !online) return;
+    let live = true;
+    void apiFetch(`/api/admin/scanned-evaluations/serial?formId=${encodeURIComponent(current.formId!)}&serial=${encodeURIComponent(currentSerial.serial)}`)
+      .then(async response => {
+        const body = await response.json().catch(() => ({})) as { saved?: boolean; message?: string };
+        if (live) setSerialChecks(previous => ({ ...previous, [currentKey]: response.ok ? { saved: !!body.saved, message: body.message } : 'failed' }));
+      })
+      .catch(() => { if (live) setSerialChecks(previous => ({ ...previous, [currentKey]: 'failed' })); });
+    return () => { live = false; };
+  }, [current?.id, currentKey, online]);
   const printTemplate = printForm ? templateOf(printForm) : null;
   const startPrint = () => setPrintSerials(Array.from({ length: Math.max(1, Math.min(200, copies)) }, () => generateSerial()));
   useEffect(() => {
@@ -331,7 +358,7 @@ export const ScannerView: React.FC = () => {
       {current && reviewApi && (
         <section className="rounded-xl border border-slate-300 bg-slate-50 p-4">
           <h3 className="font-semibold text-slate-900 mb-3">Review: {current.fileName}</h3>
-          <ScanReview sheet={current} forms={usableForms} activities={activities} template={templateOf(current.formId, current)} api={reviewApi} />
+          <ScanReview sheet={current} forms={usableForms} activities={activities} template={templateOf(current.formId, current)} serial={serialInfoOf(current)} api={reviewApi} />
         </section>
       )}
 
