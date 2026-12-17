@@ -84,7 +84,7 @@ export const Sidebar: React.FC = () => {
       label: 'Manage',
       items: [
         { id: 'activities', label: 'Activities, Forms & Surveys', icon: <Calendar className={icon} />, badge: activities.length },
-        { id: 'scanner', label: 'OCR Document Scanner', icon: <ScanLine className={icon} /> },
+        { id: 'scanner', label: 'OMR Scanner', icon: <ScanLine className={icon} /> },
       ],
     },
     {

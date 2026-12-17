@@ -1,6 +1,6 @@
-# OCR Document Scanner (paper questionnaires)
+# OMR Scanner (paper questionnaires)
 
-Admin page **OCR Document Scanner** (`#/scanner`). It reads scans of paper questionnaires that were printed from this system, lets an admin check them, and saves them as normal evaluation records.
+Admin page **OMR Scanner** (Optical Mark Recognition) (`#/scanner`). It reads scans of paper questionnaires that were printed from this system, lets an admin check them, and saves them as normal evaluation records.
 
 ## How it works
 1. **Print** a blank sheet: *Print a blank scannable questionnaire* → choose a form → print at 100 % on A4. The layout is generated from the form itself (`src/omr/template.ts`), so no question ids are hard-coded and every form works. Each page has four black corner squares and a small code strip that says which form and which page it is.
