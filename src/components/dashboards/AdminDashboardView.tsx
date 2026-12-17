@@ -28,6 +28,7 @@ import { ActivitiesWithBuilder } from '../admin/ActivitiesWithBuilder';
 import { buildLocalReport, reportToHtml, loadReportState, saveReportState } from '../../utils/reportBuilder';
 import { downloadQuestionnaire, downloadTables } from '../../utils/exportData';
 import { monthlyResults, monthlyResultsTable } from '../../utils/monthlyResults';
+import { questionAverages } from '../../utils/questionRatings';
 import { DownloadMenu } from '../admin/DownloadMenu';
 const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
@@ -140,6 +141,10 @@ export const AdminDashboardView: React.FC = () => {
         : null
     };
   }).filter(dimension => dimension.score !== null);
+  // The five fixed dimensions only match forms that use those exact words. Any other form (a scanned paper, a Word form,
+  // a custom form) is shown question by question, so its ratings are never left out of the results.
+  const questionDimensions = useMemo(() => questionAverages(reportEvaluations), [reportEvaluations]);
+  const resultDimensions = questionDimensions.length > reportDimensions.length ? questionDimensions : reportDimensions;
 
   // Filter submissions
   const filteredSubmissions = evaluations.filter(sub => {
@@ -266,7 +271,7 @@ export const AdminDashboardView: React.FC = () => {
         setAiReport(aiResult.report); setReportSource('ai'); setReportProgram(program);
         addToast({ type: 'success', title: 'Executive Report Generated', description: 'Written by the AI service from the recorded submissions. Use Download report (Word, SLSU letterhead) to save it.' });
       } else {
-        const report = buildLocalReport(reportEvaluations, reportDimensions, program, systemSettings.institutionName, today);
+        const report = buildLocalReport(reportEvaluations, resultDimensions, program, systemSettings.institutionName, today);
         setAiReport(report); setReportSource('data'); setReportProgram(program);
         addToast({ type: 'success', title: 'Executive Report Generated', description: 'Built from the recorded ratings and comments. Use Download report (Word, SLSU letterhead) to save it.' });
       }
@@ -540,7 +545,7 @@ export const AdminDashboardView: React.FC = () => {
           {/* Dimensional Analytics Performance */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
             <h3 className="font-bold text-sm text-slate-900">
-              Institutional Core Evaluation Dimension Scores
+              {resultDimensions === questionDimensions ? 'Average Rating per Question' : 'Institutional Core Evaluation Dimension Scores'}
             </h3>
             <p className="text-xs text-slate-500">
               Overall beneficiary ratings measured across key institutional parameters against AACCUP Level III targets.
@@ -548,7 +553,7 @@ export const AdminDashboardView: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
               {[
-                ...reportDimensions.map(dimension => ({
+                ...resultDimensions.map(dimension => ({
                   ...dimension,
                   benchmark: systemSettings.targetSatisfactionMean
                 }))
