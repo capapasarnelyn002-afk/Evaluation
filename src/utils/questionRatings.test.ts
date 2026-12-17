@@ -29,3 +29,12 @@ test('a question nobody rated is left out and an empty list gives nothing', () =
   assert.deepEqual(questionAverages([evaluation({ q1: 0 })]), []);
   assert.deepEqual(questionAverages([]), []);
 });
+
+test('the rating spread counts every 1 to 5 given, from answers or saved ratings', async () => {
+  const { ratingCounts } = await import('./questionRatings.ts');
+  assert.deepEqual(ratingCounts([
+    evaluation({ q1: 5, q2: 4, q3: { Knowledge: 5, Clarity: 4 } }),
+    evaluation({ q1: 4, q2: 4 }, { 'q3:Knowledge': 3, 'q3:Clarity': 4 })
+  ]), [0, 0, 1, 5, 2]);
+  assert.deepEqual(ratingCounts([]), [0, 0, 0, 0, 0]);
+});

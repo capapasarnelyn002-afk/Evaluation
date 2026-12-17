@@ -28,7 +28,8 @@ import { ActivitiesWithBuilder } from '../admin/ActivitiesWithBuilder';
 import { buildLocalReport, reportToHtml, scopeLine, withExactCounts, loadReportState, saveReportState } from '../../utils/reportBuilder';
 import { downloadQuestionnaire, downloadTables } from '../../utils/exportData';
 import { monthlyResults, monthlyResultsTable } from '../../utils/monthlyResults';
-import { questionAverages } from '../../utils/questionRatings';
+import { questionAverages, ratingCounts } from '../../utils/questionRatings';
+import { BarChart, ChartCard, ColumnChart, StackedBar } from '../charts/ResultCharts';
 import { DownloadMenu } from '../admin/DownloadMenu';
 const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
@@ -403,6 +404,10 @@ export const AdminDashboardView: React.FC = () => {
               <p className="mt-4 text-xs text-slate-500">No training sessions yet.</p>
             ) : (
               <div className="mt-4 space-y-5 overflow-x-auto">
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-slate-700">Evaluations received per month (the mean rating is under each month)</p>
+                  <ColumnChart title="Evaluations per month" items={monthly.map(result => ({ label: result.label, value: result.evaluations, note: result.meanRating !== null ? `mean ${result.meanRating.toFixed(2)}` : 'no ratings' }))} />
+                </div>
                 {monthly.map(result => (
                   <div key={result.month || 'none'}>
                     <p className="mb-1.5 text-sm font-bold text-blue-900">{result.label}: {result.sessions.length} session{result.sessions.length === 1 ? '' : 's'}, {result.evaluations} evaluation{result.evaluations === 1 ? '' : 's'}{result.meanRating !== null ? `, mean ${result.meanRating.toFixed(2)} / 5` : ''}</p>
@@ -547,6 +552,29 @@ export const AdminDashboardView: React.FC = () => {
             </div>
           )}
 
+          {/* Results at a glance, as graphs */}
+          {reportEvaluations.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <ChartCard title="Rating spread" hint="How many times each rating from 1 to 5 was given, in all the rating questions.">
+                <ColumnChart title="Ratings given" items={ratingCounts(reportEvaluations).map((count, index) => ({ label: `${index + 1}`, value: count }))} />
+              </ChartCard>
+              <ChartCard title="Sentiment of the comments" hint="Each submission counted once, by the tone of its written comments.">
+                <StackedBar title="Sentiment" parts={[
+                  { label: 'Positive', value: reportEvaluations.filter(entry => entry.sentiment?.overall === 'positive').length, colour: '#15803d' },
+                  { label: 'Neutral', value: reportEvaluations.filter(entry => entry.sentiment?.overall === 'neutral').length, colour: '#94a3b8' },
+                  { label: 'Negative', value: reportEvaluations.filter(entry => entry.sentiment?.overall === 'negative').length, colour: '#b91c1c' }
+                ]} />
+              </ChartCard>
+              {selectedActivityFilter === 'all' && programOptions.length > 1 && (
+                <div className="lg:col-span-2">
+                  <ChartCard title="Submissions per program" hint="The same counts as the program list above.">
+                    <BarChart title="Submissions per program" max={Math.max(...programOptions.map(option => option.count))} digits={0} items={programOptions.map(option => ({ label: option.title, value: option.count }))} />
+                  </ChartCard>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Dimensional Analytics Performance */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
             <h3 className="font-bold text-sm text-slate-900">
@@ -556,41 +584,17 @@ export const AdminDashboardView: React.FC = () => {
               Overall beneficiary ratings measured across key institutional parameters against AACCUP Level III targets.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-              {[
-                ...resultDimensions.map(dimension => ({
-                  ...dimension,
-                  benchmark: systemSettings.targetSatisfactionMean
-                }))
-              ].map(dim => {
-                if (dim.score === null) {
-                  return (
-                    <div key={dim.key} className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-500">
-                      {dim.label}: no recorded ratings.
-                    </div>
-                  );
-                }
-                const gap = Number((dim.score - dim.benchmark).toFixed(2));
-                return (
-                  <div key={dim.key} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-700">{dim.label}</span>
-                      <span className="font-bold text-blue-800 tabular-nums text-sm">{dim.score} / 5.0</span>
-                    </div>
-                    <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
-                      <div 
-                        className="bg-blue-800 h-full rounded-full"
-                        style={{ width: `${(dim.score / 5) * 100}%` }} 
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Benchmark: {dim.benchmark}</span>
-                      <span className={`font-bold ${gap < 0 ? 'text-amber-700' : 'text-blue-700'}`}>{gap === 0 ? 'On target' : gap > 0 ? `+${gap.toFixed(2)} above target` : `${Math.abs(gap).toFixed(2)} below target`}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {resultDimensions.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">No recorded ratings yet.</p>
+            ) : (
+              <div className="pt-2">
+                <BarChart title="Average rating" max={5} target={systemSettings.targetSatisfactionMean} items={resultDimensions.filter(dimension => dimension.score !== null).map(dimension => ({ label: dimension.label, value: dimension.score as number }))} />
+                {(() => {
+                  const below = resultDimensions.filter(dimension => dimension.score !== null && (dimension.score as number) < systemSettings.targetSatisfactionMean);
+                  return <p className="mt-3 text-xs text-slate-600">{below.length ? `${below.length} of ${resultDimensions.length} below the target of ${systemSettings.targetSatisfactionMean}: ${below.map(dimension => `${dimension.label} (${dimension.score})`).join('; ')}.` : `All ${resultDimensions.length} meet the target of ${systemSettings.targetSatisfactionMean}.`}</p>;
+                })()}
+              </div>
+            )}
           </div>
 
           {/* Ask AI Natural Language Query Box */}

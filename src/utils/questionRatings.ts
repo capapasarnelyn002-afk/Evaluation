@@ -34,3 +34,24 @@ export function questionAverages(evaluations: EvaluationSubmission[]): Dimension
   }
   return Array.from(groups.entries()).map(([key, group]) => ({ label: group.label, key, score: Number((group.total / group.count).toFixed(2)) }));
 }
+
+/** How many ratings of 1, 2, 3, 4 and 5 were given in all the rating questions (index 0 is the count of 1s). */
+export function ratingCounts(evaluations: EvaluationSubmission[]): number[] {
+  const counts = [0, 0, 0, 0, 0];
+  const add = (value: unknown) => { const score = valid(value); if (score !== null) counts[Math.min(5, Math.max(1, Math.round(score))) - 1]++; };
+  for (const evaluation of evaluations) {
+    for (const section of evaluation.formSnapshot?.sections || []) {
+      for (const question of section.questions || []) {
+        const answer = evaluation.customAnswers?.[question.id];
+        if (RATING_TYPES.includes(question.type)) add(valid(answer) ?? evaluation.specificRatings?.[question.id]);
+        else if (question.type === 'rubric_table') {
+          for (const criterion of question.criteria || []) {
+            const given = answer && typeof answer === 'object' ? (answer as Record<string, unknown>)[criterion] : undefined;
+            add(valid(given) ?? evaluation.specificRatings?.[`${question.id}:${criterion}`]);
+          }
+        }
+      }
+    }
+  }
+  return counts;
+}
