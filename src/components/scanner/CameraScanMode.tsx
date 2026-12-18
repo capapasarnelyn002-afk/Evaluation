@@ -134,7 +134,7 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
       const shot: Shot = {
         id: crypto.randomUUID(), file, url: URL.createObjectURL(blob), flattened,
         status: check ? 'checking' : 'taken',
-        note: flattened ? (check ? 'Checking…' : 'Straightened and cropped.') : 'Corner squares not found: kept as a plain photo. It may not be readable; retake if you can.'
+        note: flattened ? (check ? 'Checking…' : 'Straightened and cropped.') : 'The 4 black corner squares were not all visible. Hold the phone a little farther so the whole page fits, lay the paper flat, avoid shadow and glare, then retake.'
       };
       setShots(current => [...current, shot]);
       takenAt.current = previous.current;

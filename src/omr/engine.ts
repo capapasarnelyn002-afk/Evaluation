@@ -147,9 +147,9 @@ export function findMarks(img: GrayImage, threshold: number): Point[] | null {
       if (py < h - 1 && dark[p + w] && !seen[p + w]) { seen[p + w] = 1; stack.push(p + w); }
     }
     const bw = maxX - minX + 1, bh = maxY - minY + 1, longest = Math.max(bw, bh);
-    const ratio = longest / w;
+    const ratio = longest / Math.min(w, h); // relative to the short side, so a sideways or wide camera frame works too
     const side = Math.sqrt(area);
-    if (ratio < 0.02 || ratio > 0.075) continue;
+    if (ratio < 0.015 || ratio > 0.075) continue;
     if (Math.max(bw, bh) / Math.min(bw, bh) > 1.6) continue;
     if (area / (bw * bh) < 0.4 || longest > side * 1.6) continue;
     const cx = sumX / area, cy = sumY / area;
