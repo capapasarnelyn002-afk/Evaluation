@@ -259,7 +259,7 @@ export const ScannerView: React.FC = () => {
           <p className="mt-2 text-sm text-slate-700">Drop PDF or Word (.docx) files here, or choose the kind of file (a PDF saved from Word is read by its text):</p>
           <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
             {([
-              { key: 'pdf', label: 'Printer scanner (PDF)', accept: 'application/pdf,.pdf', icon: <FileUp className="w-4 h-4" />, tone: 'bg-slate-900' },
+              { key: 'pdf', label: 'PDF file', accept: 'application/pdf,.pdf', icon: <FileUp className="w-4 h-4" />, tone: 'bg-slate-900' },
               { key: 'word', label: 'Word file (.docx)', accept: '.docx', icon: <FileUp className="w-4 h-4" />, tone: 'bg-blue-900' },
             ] as const).map(option => (
               <label key={option.key} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer ${option.tone} ${busy ? 'opacity-60' : ''}`}>
@@ -271,9 +271,9 @@ export const ScannerView: React.FC = () => {
             <button type="button" disabled={busy} onClick={() => setScanMode(true)} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer bg-teal-700 ${busy ? 'opacity-60' : ''}`}><ScanLine className="w-4 h-4" />Scan mode (live camera)</button>
           </div>
           {scanMode && <CameraScanMode onClose={() => setScanMode(false)} check={blob => getClient().read(blob)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files, true); }} />}
-          <p className="mt-2 text-xs text-slate-500"><strong>Printer / flatbed scanner (Epson, Canon, HP, Brother, IRIScan…):</strong> put the answered forms in the scanner, scan at 300 dpi (black and white or gray, or color) and save as PDF, then press "Printer scanner (PDF)" and choose the file. Put every sheet of the batch (all pages, upright) in one PDF: each paper is checked and saved to its activity automatically.</p>
+          <p className="mt-2 text-xs text-slate-500">Choose "PDF file" and select the scanned PDF. Put every sheet of the batch (all pages, upright) in one PDF: each paper is checked and saved to its activity automatically.</p>
           <p className="mt-2 text-xs text-slate-500">On a phone, use "Scan mode (live camera)": place the paper flat in good light, keep it upright and take the whole page, one photo per page.</p>
-          <p className="mt-2 text-xs text-slate-500">Scanner files: 300 dpi, upright, whole page, no cropping of the black corner squares. A browser cannot control a scanner directly, so the scanner's own software (Windows Scan, Epson Scan, Canon IJ Scan Utility, HP Smart) makes the PDF.</p>
+          <p className="mt-2 text-xs text-slate-500">PDF files: 300 dpi, upright, whole page, no cropping of the black corner squares.</p>
           {busy && <p className="mt-2 text-sm text-blue-700 inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" />{progress || 'Working…'}</p>}
         </div>
         {message && <p role="status" className="mt-3 text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{message}</p>}
