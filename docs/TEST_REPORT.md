@@ -62,3 +62,6 @@ Executed in the development workspace with `npm test`, `npm run lint` and `npm r
 | Review flags | Flags for multiple, uncertain, low confidence, required blank and unreadable pages on both layouts. | `answers.test.ts` |
 
 A browser run with a mocked API (Playwright, not part of the repository) uploaded printed-sheet PDFs and checked the review banners: new sheet, already saved (Confirm disabled), old sheet without a number, same paper twice in the list. **Not tested**: the live server route against the real database (the duplicate rule rests on the existing unique index on `controlNumber`, which was confirmed in the live schema with a read-only query), real paper, real cameras.
+
+## Scan originals API (automated, mocked Supabase)
+`src/utils/scanImagesApi.test.ts`: refused without sign-in, bad id/page, non-JPEG and oversized images store nothing; a valid page is stored once (second send is a no-op) with its sha256; the list returns a signed link. Not yet tested against the live bucket or with real phone photos.

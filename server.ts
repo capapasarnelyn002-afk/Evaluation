@@ -1827,6 +1827,67 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
   }
 });
 
+// Original page images of scanned papers: a private storage bucket, written and read only through the server.
+const SCAN_BUCKET = 'scan-originals';
+const MAX_SCAN_IMAGE_BYTES = 3 * 1024 * 1024;
+function storageHeaders(extra: Record<string, string> = {}) {
+  if (!supabaseUrl || !supabaseSecretKey) throw new Error('Supabase storage is not configured on the server.');
+  return { apikey: supabaseSecretKey, ...(supabaseSecretKey.startsWith('sb_secret_') ? {} : { Authorization: `Bearer ${supabaseSecretKey}` }), ...extra };
+}
+
+app.post('/api/admin/scanned-evaluations/:id/images', async (req, res) => {
+  const account = res.locals.user as ServerUser;
+  const evaluationId = String(req.params.id || '');
+  if (!/^eval-[\da-f-]{36}$/i.test(evaluationId)) return res.status(400).json({ error: 'The evaluation is not valid.' });
+  const page = Number(req.body?.page);
+  if (!Number.isInteger(page) || page < 1 || page > 20) return res.status(400).json({ error: 'The page number is not valid.' });
+  const data = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
+  if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) return res.status(400).json({ error: 'A JPEG image is required.' });
+  const bytes = Buffer.from(data, 'base64');
+  if (bytes.length < 1000 || bytes.length > MAX_SCAN_IMAGE_BYTES) return res.status(400).json({ error: 'The image is empty or larger than 3 MB.' });
+  if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return res.status(400).json({ error: 'Only JPEG images are accepted.' });
+  try {
+    const evaluation = await supabaseStateRequest(`evaluations?id=eq.${encodeURIComponent(evaluationId)}&verificationMethod=eq.scanned_questionnaire&select=id`);
+    const found = await evaluation.json() as Array<{ id: string }>;
+    if (!found.length) return res.status(404).json({ error: 'This scanned evaluation was not found.' });
+    const existing = await (await supabaseStateRequest(`scan_images?evaluationId=eq.${encodeURIComponent(evaluationId)}&page=eq.${page}&select=id`)).json() as unknown[];
+    if (existing.length) return res.json({ success: true, duplicate: true });
+    const path = `${evaluationId}/page-${page}.jpg`;
+    const upload = await fetch(`${supabaseUrl}/storage/v1/object/${SCAN_BUCKET}/${path}`, {
+      method: 'POST', headers: storageHeaders({ 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }), body: bytes, signal: AbortSignal.timeout(20_000)
+    });
+    if (!upload.ok) { console.error(`Scan image upload failed with HTTP ${upload.status}.`); return res.status(502).json({ error: 'The image could not be stored.' }); }
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    await supabaseStateRequest('scan_images', { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ evaluationId, page, path, sha256 }) });
+    auditLogs.unshift({ id: `log-${randomUUID()}`, timestamp: new Date().toISOString(), adminName: account.name, action: 'SCAN_IMAGE_STORED', resourceId: evaluationId, reason: `Stored page ${page} of the original scan (${bytes.length} bytes)` } as any);
+    return res.status(201).json({ success: true });
+  } catch (error) {
+    console.error('Failed to store the scan image:', error);
+    return res.status(503).json({ error: 'The image could not be stored right now.' });
+  }
+});
+
+app.get('/api/admin/scanned-evaluations/:id/images', async (req, res) => {
+  const evaluationId = String(req.params.id || '');
+  if (!/^eval-[\da-f-]{36}$/i.test(evaluationId)) return res.status(400).json({ error: 'The evaluation is not valid.' });
+  try {
+    const rows = await (await supabaseStateRequest(`scan_images?evaluationId=eq.${encodeURIComponent(evaluationId)}&select=page,path,sha256,createdAt&order=page.asc`)).json() as Array<{ page: number; path: string; sha256: string; createdAt: string }>;
+    const images = [];
+    for (const row of rows) {
+      const signed = await fetch(`${supabaseUrl}/storage/v1/object/sign/${SCAN_BUCKET}/${row.path}`, {
+        method: 'POST', headers: storageHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ expiresIn: 600 }), signal: AbortSignal.timeout(8_000)
+      });
+      if (!signed.ok) continue;
+      const { signedURL } = await signed.json() as { signedURL?: string };
+      if (signedURL) images.push({ page: row.page, createdAt: row.createdAt, url: `${supabaseUrl}/storage/v1${signedURL}` });
+    }
+    return res.json({ images });
+  } catch (error) {
+    console.error('Failed to read the scan images:', error);
+    return res.status(503).json({ error: 'The images could not be read right now.' });
+  }
+});
+
 // Forms endpoints
 const completedEvaluationImports = new Map<string, { form: any; activity: ServerActivity }>();
 const completedFormImports = new Map<string, any>();

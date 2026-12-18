@@ -159,6 +159,27 @@ export const ScannerView: React.FC = () => {
   };
 
 
+
+  const storeOriginals = async (evaluationId: string, sheet: ScanSheet) => {
+    for (let index = 0; index < sheet.pages.length; index++) {
+      try {
+        const bitmap = await createImageBitmap(sheet.pages[index].blob);
+        const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const jpeg = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.7));
+        if (!jpeg) continue;
+        const bytes = new Uint8Array(await jpeg.arrayBuffer());
+        let binary = ''; for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+        await apiFetch(`/api/admin/scanned-evaluations/${encodeURIComponent(evaluationId)}/images`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ page: index + 1, imageBase64: btoa(binary) })
+        });
+      } catch { /* the original image is optional; the evaluation itself is saved */ }
+    }
+  };
+
   const syncOne = useCallback(async (sheet: ScanSheet) => {
     const form = forms.find(entry => entry.id === sheet.formId);
     const template = form ? templateOf(form.id, sheet) : null;
@@ -176,7 +197,13 @@ export const ScannerView: React.FC = () => {
           scan: { serial: sheetSerial(sheet.pages).serial || undefined, fileName: sheet.fileName, pages: sheet.pages.length, scannedAt: sheet.createdAt, confidence, correctedCount: Object.values(sheet.corrected).filter(Boolean).length }
         })
       });
-      if (response.ok) { await persist({ ...sheet, status: 'SYNCED', syncedAt: new Date().toISOString(), error: undefined }); return; }
+      if (response.ok) {
+        const saved = await response.clone().json().catch(() => ({})) as { submissionId?: string };
+        await persist({ ...sheet, status: 'SYNCED', syncedAt: new Date().toISOString(), error: undefined });
+        // The original page images are kept in the private bucket; if this fails the answers are already saved.
+        if (saved.submissionId) void storeOriginals(saved.submissionId, sheet);
+        return;
+      }
       const body = await response.json().catch(() => ({})) as { error?: string; code?: string };
       if ([400, 404, 409, 413, 422].includes(response.status)) await persist({ ...sheet, status: 'FAILED', error: body.error || 'The server rejected these answers.' });
       else await persist({ ...sheet, status: 'PENDING_SYNC', error: response.status === 401 || response.status === 403 ? 'Sign in again to send this sheet. It is kept on this device.' : 'The server could not be reached. It will be sent again automatically.' });

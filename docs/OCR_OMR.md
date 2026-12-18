@@ -79,3 +79,9 @@ Tested with synthetic camera frames (tilted and sideways sheets on a table, shee
 - "PDF file" and "Word file (.docx)" accept many files in one go.
 - Filled Word/PDF questionnaires: the title in each file picks the form or survey (and, failing that, an activity whose title matches). With "Save automatically…" ticked (remembered on this device; off by default because it confirms consent), every clear file is saved to the form's activity; a file with an unknown title, unclear marks, a missing required answer, no readable ratings or no matching activity is **not** saved and stays listed with the reason.
 - Scanned (printed-sheet) PDFs: each paper is checked and saved to the activity of its form, as described under Scan mode.
+
+## Original scan images (private storage)
+
+- Migration `supabase/migrations/20261218_scan_originals.sql`: private bucket `scan-originals` (JPEG, max 5 MB) and table `scan_images` (evaluation, page, path, sha256; RLS on, no policies, so only the server can use it). Existing tables and records are untouched.
+- After a scanned paper is saved, the browser sends each page as a JPEG (max side 1800 px) to `POST /api/admin/scanned-evaluations/:id/images` (admin only, JPEG signature and 3 MB limit checked, one image per page, audit entry `SCAN_IMAGE_STORED`). If this step fails the answers stay saved.
+- Admins open the images from the "Original" link next to a Scanned record in the Submissions Feed (`GET …/images`, 10-minute signed links). Records saved before this change, and Word imports, have no image.

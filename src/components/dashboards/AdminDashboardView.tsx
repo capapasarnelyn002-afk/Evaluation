@@ -23,6 +23,7 @@ import { ResultsReportsView } from '../reports/ResultsReportsView';
 const ScannerView = lazy(() => import('../scanner/ScannerView').then(module => ({ default: module.ScannerView })));
 const LoginPageManager = lazy(() => import('../admin/LoginPageManager').then(m => ({ default: m.LoginPageManager })));
 const WebsiteAppearanceManager = lazy(() => import('../admin/WebsiteAppearanceManager').then(m => ({ default: m.WebsiteAppearanceManager })));
+import { ScanOriginalsModal } from '../scanner/ScanOriginalsModal';
 import { AdminAccountView } from '../admin/AdminAccountView';
 
 type SortField = 'date' | 'rating' | 'control';
@@ -62,6 +63,7 @@ export const AdminDashboardView: React.FC = () => {
 
   // User management modal
   const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [originalsOf, setOriginalsOf] = useState<string | null>(null);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserRole, setNewUserRole] = useState<UserRole>('participant');
@@ -456,6 +458,7 @@ export const AdminDashboardView: React.FC = () => {
                       <td className="px-5 py-3.5 font-mono text-blue-900 font-bold">
                         {sub.controlNumber}
                         {sub.verificationMethod === 'scanned_questionnaire' && <span className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800">Scanned</span>}
+                        {sub.verificationMethod === 'scanned_questionnaire' && <button type="button" onClick={() => setOriginalsOf(sub.id)} className="ml-2 align-middle text-[10px] font-semibold underline text-slate-700">Original</button>}
                       </td>
 
                       <td className="px-4 py-3.5">
@@ -834,6 +837,8 @@ export const AdminDashboardView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {originalsOf && <ScanOriginalsModal evaluationId={originalsOf} onClose={() => setOriginalsOf(null)} />}
 
       {/* Modal: Update Status */}
       {statusTarget && (
