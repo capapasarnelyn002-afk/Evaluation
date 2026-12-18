@@ -145,6 +145,20 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
   }, [check, runCheck]);
 
   const [attempt, setAttempt] = useState(0);
+
+  // Scan in portrait, like the paper: lock the screen upright where the browser allows it (Android Chrome needs full screen for this).
+  useEffect(() => {
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+    let locked = false;
+    void (async () => {
+      try { await document.documentElement.requestFullscreen?.(); } catch { /* not allowed here: the lock below may still work */ }
+      try { await orientation.lock?.('portrait'); locked = true; } catch { /* iPhone and some browsers cannot lock: the page still works upright */ }
+    })();
+    return () => {
+      if (locked) { try { orientation.unlock?.(); } catch { /* ignore */ } }
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
   const photoInput = useRef<HTMLInputElement>(null);
 
   // Open the rear camera. From the best picture to the most basic request, so every phone, tablet and laptop camera can open.
@@ -156,7 +170,8 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
       return;
     }
     const ladder: MediaStreamConstraints[] = [
-      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 }, aspectRatio: { ideal: 3 / 4 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' }, aspectRatio: { ideal: 3 / 4 } }, audio: false },
       { video: { facingMode: { ideal: 'environment' } }, audio: false },
       { video: true, audio: false }
     ];
