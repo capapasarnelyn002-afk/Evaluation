@@ -47,14 +47,14 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone }) => {
 
   useEffect(() => {
     let cancelled = false;
-    if (!navigator.mediaDevices?.getUserMedia) { setError('This browser cannot open the camera here. Use "Camera (take photo)" instead.'); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { setError('This browser cannot open the camera here. Use a PDF file from the scanner instead.'); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 } }, audio: false })
       .then(stream => {
         if (cancelled) { stream.getTracks().forEach(track => track.stop()); return; }
         streamRef.current = stream;
         if (videoRef.current) { videoRef.current.srcObject = stream; void videoRef.current.play().catch(() => undefined); }
       })
-      .catch(() => setError('The camera could not be opened. Allow camera access for this site, or use "Camera (take photo)" instead.'));
+      .catch(() => setError('The camera could not be opened. Allow camera access for this site, or use a PDF file from the scanner instead.'));
     return () => { cancelled = true; streamRef.current?.getTracks().forEach(track => track.stop()); };
   }, []);
 
