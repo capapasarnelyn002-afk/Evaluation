@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, CheckCircle2, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
+import { Camera, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
-import { OmrClient, fileToPages, rotateBlob, type WorkerReading } from '../../omr/pipeline';
+import { OmrClient, fileToPages, type WorkerReading } from '../../omr/pipeline';
 import { STATUS_LABEL, loadSheets, removeSheet, saveSheet, type ScanSheet, type ScanStatus } from '../../omr/scanStore';
 import { answersFromReadings, buildApiAnswers, emptyAnswers } from '../../omr/answers';
 import { groupPages } from '../../omr/group';
 import { sheetSerial } from '../../omr/sheetInfo';
-import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi } from './ScanReview';
+import { mergedReadings, sheetConfidence, sheetFlags } from './ScanReview';
 import { PaperSheetSvg } from './PaperSheetSvg';
 import { generateSerial } from '../../omr/template';
 import { WordFormImport } from './WordFormImport';
@@ -74,7 +74,7 @@ export const ScannerView: React.FC = () => {
   const templateOf = (formId: string | null, sheet?: ScanSheet | null) => (formId ? getClient().template(formId, layoutOfSheet(sheet)) : null);
 
   const [scanMode, setScanMode] = useState(false);
-  const importFiles = async (files: FileList | File[], autoSave = false) => {
+  const importFiles = async (files: FileList | File[], cameraRun = false, autoSave = true) => {
     const all = Array.from(files);
     // Word files go to the Word import, which reads typed answers and ticked boxes directly.
     const words = all.filter(file => /\.docx$/i.test(file.name));
@@ -94,7 +94,7 @@ export const ScannerView: React.FC = () => {
     try {
       // Scan mode: every photo taken in one run belongs to the same stack, so the pages are grouped across photos
       // (sheet number + page number), not one sheet per photo.
-      const units: Array<{ name: string; files: File[] }> = autoSave ? [{ name: 'Scan mode', files: list }] : list.map(file => ({ name: file.name, files: [file] }));
+      const units: Array<{ name: string; files: File[] }> = cameraRun ? [{ name: 'Scan mode', files: list }] : list.map(file => ({ name: file.name, files: [file] }));
       for (const unit of units) {
         const blobs: Blob[] = [];
         for (const file of unit.files) {
@@ -158,29 +158,6 @@ export const ScannerView: React.FC = () => {
     setMessage(`Scan mode: ${savedCount} paper(s) sent to be saved automatically${list.length > savedCount ? `, ${list.length - savedCount} not saved (the reason is in the list below)` : ''}.`);
   };
 
-  const mutate = (sheetId: string, change: (sheet: ScanSheet) => ScanSheet) => {
-    const current = sheetsRef.current.find(entry => entry.id === sheetId);
-    if (current) void persist(change(current));
-  };
-
-  const rereadPage = async (sheetId: string, pageId: string, forced?: { formId: string; page: number }, blobOverride?: Blob) => {
-    const sheet = sheetsRef.current.find(entry => entry.id === sheetId);
-    const page = sheet?.pages.find(entry => entry.id === pageId);
-    if (!sheet || !page) return;
-    setBusy(true);
-    try {
-      const blob = blobOverride ?? page.blob;
-      const reading = await getClient().read(blob, forced);
-      const pages = sheet.pages.map(entry => entry.id === pageId ? { ...entry, blob, reading } : entry);
-      const next: ScanSheet = { ...sheet, pages, formId: sheet.formId ?? reading.formId ?? forced?.formId ?? null };
-      const incoming = reading.ok ? reading.items : {};
-      const answers = { ...next.answers, choices: { ...next.answers.choices }, consent: next.answers.consent };
-      for (const [key, value] of Object.entries(incoming)) { if (key === '__consent__') answers.consent = value.selected.length > 0; else answers.choices[key] = [...value.selected]; }
-      const corrected = { ...next.corrected }, reviewed = { ...next.reviewed };
-      for (const key of Object.keys(incoming)) { delete corrected[key]; delete reviewed[key]; }
-      await persist({ ...next, answers, corrected, reviewed });
-    } finally { setBusy(false); }
-  };
 
   const syncOne = useCallback(async (sheet: ScanSheet) => {
     const form = forms.find(entry => entry.id === sheet.formId);
@@ -225,16 +202,6 @@ export const ScannerView: React.FC = () => {
     return () => { window.clearInterval(timer); window.removeEventListener('online', syncAll); };
   }, [syncAll, waiting]);
 
-  const confirmSheet = (sheetId: string) => mutate(sheetId, sheet => ({ ...sheet, status: 'VERIFIED', verifiedAt: new Date().toISOString(), error: undefined }));
-  const confirmClean = () => {
-    for (const sheet of sheets.filter(entry => entry.status === 'REVIEW_REQUIRED')) {
-      const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
-      if (!form || !template) continue;
-      const flags = sheetFlags(sheet, form, template);
-      const info = serialInfoOf(sheet);
-      if (flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !info.mixed && !info.saved && !info.sameInList) confirmSheet(sheet.id);
-    }
-  };
   const deleteSheet = async (sheet: ScanSheet) => {
     if (['PENDING_SYNC', 'SYNCING', 'VERIFIED'].includes(sheet.status)) { setMessage('This sheet has not reached the server yet, so it cannot be removed.'); return; }
     if (!window.confirm('Remove this scan from this device? This cannot be undone.')) return;
@@ -242,14 +209,6 @@ export const ScannerView: React.FC = () => {
     await removeSheet(sheet.id).catch(() => undefined);
   };
 
-  /** What the review screen must show about the paper's serial. */
-  const serialInfoOf = (sheet: ScanSheet) => {
-    const { serial, mixed } = sheetSerial(sheet.pages);
-    const key = serialKey(sheet.formId, serial);
-    const check = key ? serialChecks[key] : undefined;
-    const sameInList = !!serial && sheets.some(other => other.id !== sheet.id && other.formId === sheet.formId && other.status !== 'FAILED' && sheetSerial(other.pages).serial === serial);
-    return { serial, mixed, saved: check && check !== 'failed' && check.saved ? check.message || 'This sheet was already saved.' : '', notChecked: !!serial && (check === 'failed' || (!check && !online)), sameInList };
-  };
   const counts = useMemo(() => {
     const result: Record<string, number> = {};
     for (const sheet of sheets) result[sheet.status] = (result[sheet.status] || 0) + 1;
@@ -258,30 +217,6 @@ export const ScannerView: React.FC = () => {
   const scannedInSystem = useMemo(() => evaluations.filter(entry => entry.verificationMethod === 'scanned_questionnaire').length, [evaluations]);
   const shown = sheets.filter(sheet => filter === 'ALL' || sheet.status === filter);
   const current = sheets.find(sheet => sheet.id === selected) || null;
-  const cleanCount = sheets.filter(sheet => {
-    if (sheet.status !== 'REVIEW_REQUIRED') return false;
-    const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
-    if (!form || !template) return false;
-    const flags = sheetFlags(sheet, form, template);
-    const info = serialInfoOf(sheet);
-    return flags.open.length === 0 && flags.missingText.length === 0 && sheet.answers.consent && !info.mixed && !info.saved && !info.sameInList;
-  }).length;
-
-  const reviewApi: ReviewApi | null = current ? {
-    busy,
-    change: sheet => void persist(sheet),
-    rotate: async (pageId, degrees) => { const page = current.pages.find(entry => entry.id === pageId); if (page) await rereadPage(current.id, pageId, undefined, await rotateBlob(page.blob, degrees)); },
-    removePage: pageId => mutate(current.id, sheet => ({ ...sheet, pages: sheet.pages.filter(entry => entry.id !== pageId) })),
-    movePage: (pageId, direction) => mutate(current.id, sheet => {
-      const index = sheet.pages.findIndex(entry => entry.id === pageId), target = index + direction;
-      if (index < 0 || target < 0 || target >= sheet.pages.length) return sheet;
-      const pages = [...sheet.pages]; [pages[index], pages[target]] = [pages[target], pages[index]];
-      return { ...sheet, pages };
-    }),
-    reread: (pageId, forced) => void rereadPage(current.id, pageId, forced),
-    confirm: () => confirmSheet(current.id)
-  } : null;
-
   const currentSerial = current ? sheetSerial(current.pages) : null;
   const currentKey = current && currentSerial ? serialKey(current.formId, currentSerial.serial) : '';
   useEffect(() => {
@@ -369,7 +304,6 @@ export const ScannerView: React.FC = () => {
 
       <WordFormImport queue={wordQueue} onQueueTaken={() => setWordQueue([])} />
 
-      {cleanCount > 0 && <button onClick={confirmClean} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Confirm {cleanCount} sheet(s) with no flagged items</button>}
 
       <section className="rounded-xl border border-slate-200 bg-white divide-y">
         {shown.length === 0 && <p className="p-5 text-sm text-slate-500">No scans here yet.</p>}
@@ -394,13 +328,6 @@ export const ScannerView: React.FC = () => {
           );
         })}
       </section>
-
-      {current && reviewApi && (
-        <section className="rounded-xl border border-slate-300 bg-slate-50 p-4">
-          <h3 className="font-semibold text-slate-900 mb-3">Review: {current.fileName}</h3>
-          <ScanReview sheet={current} forms={usableForms} activities={activities} template={templateOf(current.formId, current)} serial={serialInfoOf(current)} api={reviewApi} />
-        </section>
-      )}
 
       {printTemplate && printSerials.length > 0 && createPortal(
         <div id="omr-print-root">

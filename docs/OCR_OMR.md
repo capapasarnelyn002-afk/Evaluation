@@ -55,4 +55,4 @@ Papers taken in Scan mode no longer open the Review panel. All photos taken in o
 - Saved automatically (status VERIFIED, then sent by the normal sync) only when **every** answer is clear, the consent box is ticked on the paper, no required written answer is missing, the sheet number was not already scanned, and the activity is known (the activity linked to the form).
 - Anything doubtful is **not** guessed and **not** saved. It is listed as Failed with the reason and "Scan the paper again".
 - Handwritten comments are not read by the camera (no OCR). Papers whose required written answers cannot be read are therefore not auto-saved.
-- Upload mode (PDF/photo files) still uses the Review panel.
+- The Review panel was removed everywhere: PDF and photo uploads use the same automatic check and save. Papers that fail are listed as Failed with the reason and must be scanned again.
