@@ -62,3 +62,11 @@ Executed in the development workspace with `npm test`, `npm run lint` and `npm r
 | Review flags | Flags for multiple, uncertain, low confidence, required blank and unreadable pages on both layouts. | `answers.test.ts` |
 
 A browser run with a mocked API (Playwright, not part of the repository) uploaded printed-sheet PDFs and checked the review banners: new sheet, already saved (Confirm disabled), old sheet without a number, same paper twice in the list. **Not tested**: the live server route against the real database (the duplicate rule rests on the existing unique index on `controlNumber`, which was confirmed in the live schema with a read-only query), real paper, real cameras.
+
+## QF-EX13 scanner (branch feature/qf-ex13-scanner)
+
+Command: `npm test` (new files `src/omr/qf13/qf13.test.ts`, `qf13Api.test.ts`), `npm run lint`, and a browser test on a 390 px phone viewport (Playwright, mock API).
+
+Tested on: rendered copies (150 dpi) of the real QF-EX13 files supplied (blank English, answered English, answered Bisaya, two pages each), plus SIMULATED photographs made from them (tilt 8 and -12 degrees, keystone perspective, dark, shadow, blur + noise, sideways/upside-down) and simulated pen marks (tick, slash, cross, double mark, light pencil, speck). In these, ratings were read in the right column, blanks stayed blank, and doubtful or double marks were sent to review; in the simulated runs no rating was silently wrong. Two pages joined as one respondent (also when given in the wrong order); a missing or repeated page was reported. Server: consent verification required separately, same files refused twice, system-sheet consent rule unchanged.
+
+NOT tested: real photographs of real filled papers (none were available), real pen/pencil variety, real phone cameras. No accuracy figure is claimed.

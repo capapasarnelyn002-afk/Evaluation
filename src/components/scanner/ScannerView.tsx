@@ -12,6 +12,7 @@ import { ScanReview, mergedReadings, sheetConfidence, sheetFlags, type ReviewApi
 import { PaperSheetSvg } from './PaperSheetSvg';
 import { generateSerial } from '../../omr/template';
 import { WordFormImport } from './WordFormImport';
+import { QfScanner } from './QfScanner';
 import { CameraScanMode } from './CameraScanMode';
 import { hasReadableText, readPdfEntries } from '../../utils/pdfText';
 
@@ -327,6 +328,7 @@ export const ScannerView: React.FC = () => {
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2"><span className="block text-xl font-bold leading-none text-emerald-900">{scannedInSystem}</span><span className="block text-xs mt-1 text-emerald-900">Scanned records in the system</span></div>
       </section>
 
+      <QfScanner />
       <WordFormImport queue={wordQueue} onQueueTaken={() => setWordQueue([])} />
 
       {cleanCount > 0 && <button onClick={confirmClean} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm inline-flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Confirm {cleanCount} sheet(s) with no flagged items</button>}

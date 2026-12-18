@@ -7,7 +7,7 @@ import { checkDatabaseHealth } from './lib/databaseHealth.js';
 import { normalizeActivityInput } from './src/utils/activityInput.js';
 import { createControlNumber, createEvaluationId } from './src/utils/evaluationIdentifiers.js';
 import { deviceKind, isSessionAllowed, readDeviceSessions, registerSession, releaseSession, replacedMessage, sessionIdFromToken, type DeviceKind, type DeviceSessions } from './src/utils/deviceSessions.js';
-import { SHEET_SERIAL_PATTERN, alreadySavedMessage, classifySave, savedSheetFrom, sheetControlNumber, sheetMark, type SavedSheet } from './src/utils/sheetSerial.js';
+import { PAPER_FINGERPRINT_PATTERN, SHEET_SERIAL_PATTERN, alreadySavedMessage, classifySave, fingerprintControlNumber, savedSheetFrom, sheetControlNumber, sheetMark, type SavedSheet } from './src/utils/sheetSerial.js';
 import { stripHiddenAnswers, validateFormLogic, visibleQuestionIds } from './src/utils/formLogic.js';
 import { sanitizeLoginPage } from './src/utils/loginPage.js';
 import { createLoginThrottle } from './src/utils/loginThrottle.js';
@@ -1715,9 +1715,11 @@ const findSavedSheet = async (controlNumber: string): Promise<SavedSheet | null>
 app.get('/api/admin/scanned-evaluations/serial', async (req, res) => {
   const formId = typeof req.query.formId === 'string' ? req.query.formId : '';
   const serial = typeof req.query.serial === 'string' ? req.query.serial.toUpperCase() : '';
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId) || !SHEET_SERIAL_PATTERN.test(serial)) return res.status(400).json({ error: 'A form and a valid sheet number are required.' });
+  const fingerprint = typeof req.query.fingerprint === 'string' ? req.query.fingerprint.toLowerCase() : '';
+  const validKey = fingerprint ? PAPER_FINGERPRINT_PATTERN.test(fingerprint) : SHEET_SERIAL_PATTERN.test(serial);
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId) || !validKey) return res.status(400).json({ error: 'A form and a valid sheet number are required.' });
   try {
-    const saved = await findSavedSheet(sheetControlNumber(formId, serial));
+    const saved = await findSavedSheet(fingerprint ? fingerprintControlNumber(formId, fingerprint) : sheetControlNumber(formId, serial));
     return res.json(saved ? { saved: true, savedAt: saved.savedAt, savedBy: saved.savedBy, message: alreadySavedMessage(saved) } : { saved: false });
   } catch (error) {
     console.error('Failed to check the sheet serial:', error);
@@ -1734,11 +1736,16 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId)) return res.status(400).json({ error: 'Choose the evaluation form this paper belongs to.' });
   const serialInput = req.body?.scan && typeof req.body.scan.serial === 'string' ? req.body.scan.serial.toUpperCase() : '';
   if (serialInput && !SHEET_SERIAL_PATTERN.test(serialInput)) return res.status(400).json({ error: 'The sheet number is not valid.' });
+  // Original SLSU QF-EX13 papers (no printed serial, no consent box) come from the QF-EX13 scanner and are keyed by a fingerprint of the files.
+  const isQf13 = req.body?.scan?.source === 'qf_ex13';
+  const fingerprintInput = isQf13 && typeof req.body.scan.fingerprint === 'string' ? req.body.scan.fingerprint.toLowerCase() : '';
+  if (isQf13 && !PAPER_FINGERPRINT_PATTERN.test(fingerprintInput)) return res.status(400).json({ error: 'The scanned file fingerprint is missing.' });
   // Sheets with a serial are keyed by form + serial; old sheets without one stay keyed by the scan's own token.
-  const controlNumber = serialInput ? sheetControlNumber(formId, serialInput) : `SCAN-${idempotencyKey}`;
+  const paperKey = serialInput || fingerprintInput;
+  const controlNumber = serialInput ? sheetControlNumber(formId, serialInput) : isQf13 ? fingerprintControlNumber(formId, fingerprintInput) : `SCAN-${idempotencyKey}`;
   try {
     const prior = await findSavedSheet(controlNumber);
-    const outcome = classifySave(prior, serialInput, idempotencyKey);
+    const outcome = classifySave(prior, paperKey, idempotencyKey);
     if (prior && outcome !== 'new') {
       // The same scan sent again (a network retry) is accepted as already done; a different scan of the same paper is refused.
       if (outcome === 'retry') return res.status(200).json({ success: true, submissionId: prior.id, duplicate: true });
@@ -1758,7 +1765,12 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
 
     const validationError = validatePublicAnswers(form, req.body?.answers);
     if (validationError) return res.status(400).json({ error: validationError });
-    if (req.body?.consentOnPaper !== true) return res.status(400).json({ error: 'The respondent\'s consent tick on the paper must be confirmed.' });
+    // System-printed sheets keep their consent tick on the paper. The original QF-EX13 form has no such box, so there the administrator
+    // must confirm, separately and by name, that consent was obtained; it is recorded in the audit log, not inside the answers.
+    const legacyConsent = req.body?.legacyConsent;
+    if (isQf13) {
+      if (legacyConsent?.verified !== true) return res.status(400).json({ error: 'The administrator must confirm that the respondent\'s consent was obtained separately before this can be saved.' });
+    } else if (req.body?.consentOnPaper !== true) return res.status(400).json({ error: 'The respondent\'s consent tick on the paper must be confirmed.' });
     const answers = stripHiddenAnswers(form.sections || [], req.body.answers as Record<string, unknown>);
     const commentsInput = typeof req.body?.comments === 'string' ? req.body.comments : '';
     if (commentsInput.length > 5000) return res.status(400).json({ error: 'Comments must be 5,000 characters or fewer.' });
@@ -1789,14 +1801,16 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
       submissionSource: 'offline_synced',
       submittedAt: receivedAt,
       syncedAt: receivedAt,
-      deviceInfo: scan.source === 'word'
+      deviceInfo: isQf13
+        ? `Scanned original SLSU QF-EX13 paper (${scan.language === 'bisaya' ? 'Bisaya' : 'English'}): ${clean(scan.pages, 20)} page(s); ratings read automatically (average confidence ${confidence}%), ${corrected} answer(s) corrected by the administrator; consent verified separately by ${account.name} on ${new Date().toISOString()}; confirmed by ${account.name}${scan.scannedAt ? `; scanned ${clean(scan.scannedAt, 40)}` : ''}`
+        : scan.source === 'word'
         ? `Filled Word questionnaire: file "${clean(scan.fileName, 120)}"; answers read from the document, ${corrected} answer(s) corrected, confirmed by ${account.name}${scan.scannedAt ? `; imported ${clean(scan.scannedAt, 40)}` : ''}`
         : `Scanned paper questionnaire: file "${clean(scan.fileName, 120)}", page ${clean(scan.pages, 20)}; read automatically (average confidence ${confidence}%), ${corrected} answer(s) corrected, confirmed by ${account.name}${scan.scannedAt ? `; scanned ${clean(scan.scannedAt, 40)}` : ''}`,
       verified: true,
       consentAccepted: true,
       adminFollowUpStatus: 'none'
     };
-    if (serialInput) evaluation.deviceInfo = `${evaluation.deviceInfo} ${sheetMark(serialInput, account.name, idempotencyKey)}`;
+    if (paperKey) evaluation.deviceInfo = `${evaluation.deviceInfo} ${sheetMark(paperKey, account.name, idempotencyKey)}`;
     const insertResponse = await supabaseStateRequest('evaluations?on_conflict=controlNumber&select=id', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=representation' },
@@ -1807,7 +1821,7 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
     if (!insertedRows[0]) {
       // Another request saved the same control number between our check and our insert: the database refused the second one.
       const winner = await findSavedSheet(controlNumber);
-      if (winner && classifySave(winner, serialInput, idempotencyKey) === 'duplicate') return res.status(409).json({ code: 'SHEET_ALREADY_SAVED', error: alreadySavedMessage(winner), savedAt: winner.savedAt, savedBy: winner.savedBy });
+      if (winner && classifySave(winner, paperKey, idempotencyKey) === 'duplicate') return res.status(409).json({ code: 'SHEET_ALREADY_SAVED', error: alreadySavedMessage(winner), savedAt: winner.savedAt, savedBy: winner.savedBy });
       return res.status(200).json({ success: true, duplicate: true });
     }
     auditLogs.unshift({
@@ -1817,8 +1831,19 @@ app.post('/api/admin/scanned-evaluations', async (req, res) => {
       action: 'SCANNED_EVALUATION_IMPORTED',
       resourceId: insertedRows[0].id,
       participantControlNumber: controlNumber,
-      reason: `Imported a scanned questionnaire (${clean(scan.fileName, 120)}, confidence ${confidence}%, ${corrected} corrected${serialInput ? `, sheet ${serialInput}` : ', no sheet number'})`
+      reason: `Imported a scanned questionnaire (${clean(scan.fileName, 120)}, confidence ${confidence}%, ${corrected} corrected${serialInput ? `, sheet ${serialInput}` : isQf13 ? ', original QF-EX13 paper' : ', no sheet number'})`
     });
+    if (isQf13) {
+      auditLogs.unshift({
+        id: `log-${randomUUID()}`,
+        timestamp: receivedAt,
+        adminName: account.name,
+        action: 'LEGACY_CONSENT_VERIFIED',
+        resourceId: insertedRows[0].id,
+        participantControlNumber: controlNumber,
+        reason: `${account.name} confirmed that the respondent's consent for this original QF-EX13 paper was obtained separately (verified ${receivedAt}).`
+      });
+    }
     lastSnapshotHydratedAt = 0;
     return res.status(201).json({ success: true, submissionId: insertedRows[0].id });
   } catch (error) {

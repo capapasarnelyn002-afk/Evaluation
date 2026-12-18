@@ -5,9 +5,12 @@
  * end of the record's device note so a second request can tell a network retry from a second scan of the same paper.
  */
 export const SHEET_SERIAL_PATTERN = /^[0-9A-HJKMNP-TV-Z]{8}$/;
-const SHEET_MARK = /\[sheet ([0-9A-HJKMNP-TV-Z]{8}); saved-by (.+); scan ([0-9a-f-]{36})\]$/i;
+/** Original SLSU QF-EX13 papers have no printed serial. They are recognised by a fingerprint of the uploaded files (32 hex characters), which keeps the very same photo or PDF from being saved twice. */
+export const PAPER_FINGERPRINT_PATTERN = /^[0-9a-f]{32}$/;
+const SHEET_MARK = /\[sheet ([0-9A-HJKMNP-TV-Z]{8}|[0-9a-f]{32}); saved-by (.+); scan ([0-9a-f-]{36})\]$/i;
 
 export const sheetControlNumber = (formId: string, serial: string) => `SCAN-S-${formId}-${serial}`;
+export const fingerprintControlNumber = (formId: string, fingerprint: string) => `SCAN-Q-${formId}-${fingerprint}`;
 export const sheetMark = (serial: string, savedBy: string, scanId: string) =>
   `[sheet ${serial}; saved-by ${savedBy.replace(/[\u0000-\u001F\u007F;[\]]/g, ' ').replace(/ +/g, ' ').slice(0, 80).trim() || 'an administrator'}; scan ${scanId.toLowerCase()}]`;
 

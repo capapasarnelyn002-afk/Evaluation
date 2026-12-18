@@ -47,3 +47,22 @@ Scans, readings and corrections are kept in the browser's IndexedDB (`eseda-scan
 - Original scan files stay with the staff; the system stores the file name and page count, not the images. (Storing the images in a private bucket is not built: it needs a storage bucket and was left until it is approved.)
 - The sheet serial stops the same *printed sheet* being saved twice. It cannot tell that two different papers were filled in by the same person.
 - Very large batches (hundreds of pages) are processed one page at a time; keep batches to about 50–100 pages for memory reasons.
+
+## SLSU QF-EX13 Paper Scanner (original forms, no corner marks)
+
+A separate reader for the ORIGINAL SLSU "Extension Activity Evaluation Form" (Doc. Code SLSU-QF-EX13, Revision 02), English and Bisaya. The system-printed sheet scanner above is unchanged. Code: `src/omr/qf13/`, screen: `src/components/scanner/QfScanner.tsx` (section "SLSU QF-EX13 Paper Scanner" on the Scanner page).
+
+**How it reads (no corner squares, no OpenCV, no OCR library; plain TypeScript):**
+1. `paper.ts` finds the sheet (largest bright area) and straightens it by perspective transform; if no sheet stands out, the whole picture is the page. Sideways or upside-down pages are tried in every quarter turn.
+2. `grid.ts` removes lighting differences and small skew, finds the ruled rating table from its horizontal rules and the five equal narrow columns (1-5), and measures each row's own column positions (so crooked photos still work). Heading rows with merged cells are kept as rows.
+3. `read.ts` measures ink in every cell: BLANK (no ink, never 0), MARKED (one clear mark), MULTIPLE (two marks), UNCERTAIN (faint, light-pencil only, or rival ink). Only a clear single mark is taken, and only when its confidence is at least 0.8 and the rows are matched with certainty.
+4. `sheet.ts` joins all pages of one respondent: the page whose first row is the CRITERIA heading goes first, rows of all pages are counted and matched to the 30 printed rows (22 ratings + 8 headings). A wrong row count, a missing or repeated page, or ink in a heading row is reported, and the admin must tick that the rows were checked before saving.
+5. `formMap.ts` pairs the 22 criteria with the 22 rating questions of the form imported from the QF-EX13 Word file (in order, wording shown), and builds the answers for the existing API. Blank rows are left out (no answer), never saved as 0.
+
+**Not done automatically:** participant details (name, venue, age ...) and the six written answers are NOT read; the admin types them from the paper (no handwriting OCR is included). Speaker names are not captured.
+
+**Consent:** the original form has no consent box. The admin ticks a separate verification; the server (`legacyConsent.verified`) requires it for `scan.source = "qf_ex13"`, writes a `LEGACY_CONSENT_VERIFIED` audit-log entry (admin, time) and a note in the record's `deviceInfo`. It is not stored among the answers. System-printed sheets still require their own consent tick and cannot use this path.
+
+**Duplicates:** there is no printed sheet number, so the control number is `SCAN-Q-<form>-<fingerprint>` (fingerprint of the uploaded files); the existing UNIQUE index on `controlNumber` refuses the very same files twice (HTTP 409). A second photograph of the same paper cannot be recognised. No database migration.
+
+**Tested vs not tested:** see `docs/TEST_REPORT.md`. Thresholds (`T_MARK` 0.02, `T_BLANK` 0.008, firm/light ink levels) were chosen on rendered copies of the real form and SIMULATED photographs. They are NOT calibrated on real photographed papers; run a field test (docs/OMR_FIELD_TEST.md) before relying on it.
