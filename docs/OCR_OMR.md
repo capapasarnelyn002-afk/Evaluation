@@ -73,3 +73,9 @@ Tested with synthetic camera frames (tilted and sideways sheets on a table, shee
 - Scan mode asks for a portrait picture (3:4) and locks the screen to portrait where the browser allows it (full screen on Android Chrome); iPhone cannot lock, but the camera still asks for a portrait picture.
 - Corner-square finder: square size is now judged against the short side of the picture (so wide/sideways frames and a paper held farther away are found); added stress tests (blur, noise, dim light, shadow, far away, sideways).
 - The "PDF file" button is now "Printer scanner (PDF)": scan answered forms with the printer/flatbed scanner software (300 dpi), save one PDF per batch, upload it; each paper is checked and saved automatically.
+
+## Several files at once, saved to the matching activity
+
+- "PDF file" and "Word file (.docx)" accept many files in one go.
+- Filled Word/PDF questionnaires: the title in each file picks the form or survey (and, failing that, an activity whose title matches). With "Save automatically…" ticked (remembered on this device; off by default because it confirms consent), every clear file is saved to the form's activity; a file with an unknown title, unclear marks, a missing required answer, no readable ratings or no matching activity is **not** saved and stays listed with the reason.
+- Scanned (printed-sheet) PDFs: each paper is checked and saved to the activity of its form, as described under Scan mode.

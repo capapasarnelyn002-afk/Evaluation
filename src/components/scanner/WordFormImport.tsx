@@ -49,7 +49,11 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
   const readingOf = (item: Item) => extractFromDocument(item.entries, questionsFor(item.target));
   const resultsOf = (item: Item): FillResult[] => readingOf(item).results;
   const formOf = (item: Item) => (item.target?.kind === 'form' ? forms.find(entry => entry.id === item.target!.id) : undefined);
-  const activityOf = (item: Item) => item.activityId || defaultActivityId(formOf(item), activities);
+  const [autoSave, setAutoSave] = useState(() => { try { return localStorage.getItem('wordImportAutoSave') === '1'; } catch { return false; } });
+  const chooseAutoSave = (value: boolean) => { setAutoSave(value); try { localStorage.setItem('wordImportAutoSave', value ? '1' : '0'); } catch { /* not saved */ } };
+  // The activity of the form; failing that, the activity whose title matches a title written in the file.
+  const activityOf = (item: Item) => item.activityId || defaultActivityId(formOf(item), activities)
+    || (bestTitleMatch(item.titles, activities, activity => activity.title)?.item.id ?? '');
   const valueOf = (item: Item, result: FillResult) => (result.questionId in item.edits ? item.edits[result.questionId] : result.value);
 
   const addFiles = async (files: File[]) => {
@@ -79,6 +83,23 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
     }
     setItems(current => [...current, ...added]);
     setBusy(false);
+    if (autoSave) {
+      // Every file that is clear is saved to its activity by itself; anything doubtful stays in the list with the reason.
+      const waiting: Item[] = [];
+      for (const item of added) {
+        const questions = questionsFor(item.target), results = resultsOf(item);
+        const isForm = item.target?.kind === 'form';
+        const read = summarize(results, questions, result => result.value);
+        const problem = !item.target ? 'The title of this file does not match any form or survey.'
+          : results.some(result => result.status === 'unclear') ? 'Some answers are unclear (double or unexpected marks).'
+          : results.some((result, index) => questions[index]?.required && (result.value === undefined || result.value === '')) ? 'A required answer is missing.'
+          : read.ratingsTotal > 0 && read.ratingsRead === 0 ? 'No ratings could be read from this file.'
+          : isForm && activities.length && !activityOf(item) ? 'No activity matches this file.' : '';
+        if (problem) { update(item.id, { state: 'error', error: `Not saved automatically. ${problem} Check it below.` }); continue; }
+        waiting.push({ ...item, consent: true });
+      }
+      for (const item of waiting) { update(item.id, { consent: true }); await save(item); }
+    }
   };
   useEffect(() => {
     if (!queue.length) return;
@@ -157,6 +178,7 @@ export const WordFormImport: React.FC<{ queue: File[]; onQueueTaken: () => void 
           <input ref={input} type="file" multiple accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={busy}
             onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ''; if (files.length) void addFiles(files); }} />
         </label>
+        <label className="inline-flex max-w-md items-start gap-2 text-xs text-slate-700"><input type="checkbox" className="mt-0.5" checked={autoSave} onChange={event => chooseAutoSave(event.target.checked)} />Save automatically to the matching activity after reading. I confirm the respondents gave their consent on these forms.</label>
         {busy && <span className="inline-flex items-center gap-1.5 text-sm text-blue-700"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Reading…</span>}
         <span className="text-xs text-slate-500">Ticked boxes (Word check boxes, ☒ ☑ ✔, [x]), an X or ✓ under a rating number, and typed answers are recognised. Scanned pictures of paper still use the scanner below.</span>
       </div>
