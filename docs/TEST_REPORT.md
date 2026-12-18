@@ -65,3 +65,7 @@ A browser run with a mocked API (Playwright, not part of the repository) uploade
 
 ## Scan originals API (automated, mocked Supabase)
 `src/utils/scanImagesApi.test.ts`: refused without sign-in, bad id/page, non-JPEG and oversized images store nothing; a valid page is stored once (second send is a no-op) with its sha256; the list returns a signed link. Not yet tested against the live bucket or with real phone photos.
+
+## Public link closes when the target number of evaluators is reached
+- `server.ts` (`activityTargetReached`): the public form (GET) and the submission (POST) answer 410 `TARGET_REACHED` once the activity has as many evaluations as its target participants. Raising the target on the activity reopens the link. A target of 0 means no limit. A repeated send of an already saved response still returns success.
+- Not tested against the live database; type check and the existing 180 automated tests pass. Several people submitting at the very same moment can go over the target by a few.

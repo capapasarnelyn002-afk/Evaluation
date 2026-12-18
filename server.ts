@@ -1382,6 +1382,19 @@ type PublicFormLookup =
   | { form: any; activity: ServerActivity; status?: never; code?: never; error?: never }
   | { form?: never; activity?: never; status: number; code: string; error: string };
 
+const TARGET_REACHED_MESSAGE = 'This evaluation is closed because all expected evaluators have already responded.';
+
+// Once every expected participant (the activity's target number) has an evaluation, the public link stops accepting
+// answers. The admin can reopen it by raising the target number on the activity.
+async function activityTargetReached(activity: ServerActivity): Promise<boolean> {
+  const target = Number(activity.totalTargetParticipants);
+  if (!Number.isFinite(target) || target <= 0) return false;
+  const response = await supabaseStateRequest(`evaluations?activityId=eq.${encodeURIComponent(activity.id)}&select=id&limit=${Math.floor(target)}`);
+  const rows = await response.json() as Array<{ id: string }>;
+  if (!Array.isArray(rows)) throw new Error('Supabase returned invalid evaluation count JSON.');
+  return rows.length >= target;
+}
+
 async function loadPublicFormBundle(formId: string): Promise<PublicFormLookup> {
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(formId)) {
     return { status: 400, code: 'INVALID_EVALUATION_ID', error: 'Invalid evaluation link.' };
@@ -1545,6 +1558,7 @@ app.get('/api/public/forms/:id', async (req, res) => {
     const lookup = await loadPublicFormBundle(req.params.id);
     if (lookup.status !== undefined) return res.status(lookup.status).json({ code: lookup.code, error: lookup.error });
     const { form, activity } = lookup;
+    if (await activityTargetReached(activity)) return res.status(410).json({ code: 'TARGET_REACHED', error: TARGET_REACHED_MESSAGE });
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       form: {
@@ -1622,6 +1636,7 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
     const priorRows = await priorResponse.json() as Array<{ id: string }>;
     if (!Array.isArray(priorRows)) throw new Error('Supabase returned invalid submission lookup JSON.');
     if (priorRows[0]) return res.status(200).json({ success: true, submissionId: priorRows[0].id });
+    if (await activityTargetReached(bundle.activity)) return res.status(410).json({ code: 'TARGET_REACHED', error: TARGET_REACHED_MESSAGE });
   } catch (error) {
     console.error('Failed to check public submission idempotency:', error);
     return res.status(503).json({ code: 'DATABASE_UNAVAILABLE', error: 'Submissions are temporarily unavailable. Please try again.' });

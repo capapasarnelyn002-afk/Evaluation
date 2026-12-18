@@ -355,7 +355,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             }
             if (response.status === 404) throw new Error('This evaluation was not found.');
             if (response.status === 409) throw new Error('This evaluation has not been published yet.');
-            if (response.status === 410) throw new Error('This evaluation is closed.');
+            if (response.status === 410) throw new Error(data?.code === 'TARGET_REACHED' && typeof data?.error === 'string' ? data.error : 'This evaluation is closed.');
             if (response.status === 503) throw new Error('The evaluation database is temporarily unavailable. Please try again.');
             throw new Error(typeof data?.error === 'string' ? data.error : 'The evaluation could not be loaded.');
           }
