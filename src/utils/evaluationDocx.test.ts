@@ -28,6 +28,8 @@ test('Word evaluation form becomes fields, rating rows and open questions', () =
   assert.equal(all.find(q => q.label.startsWith('Previous training'))?.options?.length, 3);
   const rating = all.find(q => q.label === 'The training was clear.');
   assert.equal(rating?.type, 'rating_scale');
+  assert.equal(rating?.required, true, 'ratings must be answered');
+  assert.equal(all.find(q => q.label === 'Resource Speaker 1: Was well prepared.')?.required, true);
   assert.equal(rating?.scaleMax, 5);
   assert.equal(rating?.scaleMinLabel, 'Unsatisfactory (Poor)');
   assert.equal(rating?.scaleMaxLabel, 'Outstanding');

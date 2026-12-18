@@ -185,6 +185,8 @@ export const buildDocxEvaluationDraft = (blocks: DocxBlock[], fileTitle: string)
       add(current, {
         label: group ? `${group}: ${question}` : question,
         type: 'rating_scale',
+        // Every rating must be answered, except Resource Speaker 2 and 3: an activity may have only one speaker.
+        required: !/^Resource Speaker\s*[2-9]/i.test(group ?? ''),
         scaleMin,
         scaleMax,
         scaleMinLabel: ratingLabels[scaleMin],
