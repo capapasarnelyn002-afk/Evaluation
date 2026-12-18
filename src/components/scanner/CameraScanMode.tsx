@@ -169,7 +169,10 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
       setError('This browser cannot open the live camera here (it needs a secure https page and an up-to-date browser such as Chrome, Safari, Edge or Firefox). Use the phone camera button below instead.');
       return;
     }
+    // A phone held upright must give an upright (tall) picture; asking for a wide size made some phones send a small wide picture.
+    const upright = window.innerHeight > window.innerWidth;
     const ladder: MediaStreamConstraints[] = [
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: upright ? 1440 : 1920 }, height: { ideal: upright ? 1920 : 1440 }, aspectRatio: { ideal: upright ? 3 / 4 : 4 / 3 } }, audio: false },
       { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 }, aspectRatio: { ideal: 3 / 4 } }, audio: false },
       { video: { facingMode: { ideal: 'environment' }, aspectRatio: { ideal: 3 / 4 } }, audio: false },
       { video: { facingMode: { ideal: 'environment' } }, audio: false },
@@ -185,7 +188,15 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
           const video = videoRef.current;
           if (video) {
             video.srcObject = stream;
-            video.onloadedmetadata = () => setVideoSize({ width: video.videoWidth, height: video.videoHeight });
+            video.onloadedmetadata = async () => {
+              // Upright phone but a wide picture: ask the camera for the tall shape once, so the sheet fills the screen.
+              if (upright && video.videoWidth > video.videoHeight) {
+                const track = stream.getVideoTracks()[0];
+                try { await track?.applyConstraints({ width: { ideal: video.videoHeight }, height: { ideal: video.videoWidth }, aspectRatio: { ideal: 3 / 4 } }); } catch { /* keep the picture the camera gives */ }
+                await new Promise(resolve => setTimeout(resolve, 300));
+              }
+              setVideoSize({ width: video.videoWidth, height: video.videoHeight });
+            };
             void video.play().catch(() => undefined);
           }
           return;
