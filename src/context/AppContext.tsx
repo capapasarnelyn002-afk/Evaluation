@@ -518,7 +518,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
-        signal: AbortSignal.timeout(10_000)
+        signal: AbortSignal.timeout(25_000)
       });
       if (res.ok) {
         const data = await res.json();
@@ -545,9 +545,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         return false;
       }
-    } catch {
+    } catch (error) {
       if (attemptId !== authAttempt.current) return false;
-      const message = 'The authentication service is unavailable.';
+      const timedOut = error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError');
+      const message = timedOut ? 'Sign-in took too long (the server may be waking up). Please press Sign in again.' : 'The authentication service is unavailable.';
       setLoginError(message);
       addToast({ type: 'error', title: 'Sign In Failed', description: message });
       return false;
