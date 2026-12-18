@@ -13,6 +13,7 @@ import { PaperSheetSvg } from './PaperSheetSvg';
 import { generateSerial } from '../../omr/template';
 import { WordFormImport } from './WordFormImport';
 import { CameraScanMode } from './CameraScanMode';
+import { defaultActivityId } from '../../utils/scanActivity';
 import { hasReadableText, readPdfEntries } from '../../utils/pdfText';
 
 const STATUS_STYLE: Record<ScanStatus, string> = {
@@ -73,7 +74,7 @@ export const ScannerView: React.FC = () => {
   const templateOf = (formId: string | null, sheet?: ScanSheet | null) => (formId ? getClient().template(formId, layoutOfSheet(sheet)) : null);
 
   const [scanMode, setScanMode] = useState(false);
-  const importFiles = async (files: FileList | File[]) => {
+  const importFiles = async (files: FileList | File[], autoSave = false) => {
     const all = Array.from(files);
     // Word files go to the Word import, which reads typed answers and ticked boxes directly.
     const words = all.filter(file => /\.docx$/i.test(file.name));
@@ -89,14 +90,21 @@ export const ScannerView: React.FC = () => {
     if (!usableForms.length) { setMessage('Create an evaluation form first: the scanner recognises sheets printed from your forms.'); return; }
     setBusy(true); setMessage('');
     const omr = getClient();
+    const created: ScanSheet[] = [];
     try {
-      for (const file of list) {
-        let blobs: Blob[];
-        try { blobs = await fileToPages(file, (done, total) => setProgress(`${file.name}: preparing page ${done} of ${total}`)); }
-        catch (error) { setMessage(error instanceof Error ? error.message : `"${file.name}" could not be opened.`); continue; }
+      // Scan mode: every photo taken in one run belongs to the same stack, so the pages are grouped across photos
+      // (sheet number + page number), not one sheet per photo.
+      const units: Array<{ name: string; files: File[] }> = autoSave ? [{ name: 'Scan mode', files: list }] : list.map(file => ({ name: file.name, files: [file] }));
+      for (const unit of units) {
+        const blobs: Blob[] = [];
+        for (const file of unit.files) {
+          try { blobs.push(...await fileToPages(file, (done, total) => setProgress(`${file.name}: preparing page ${done} of ${total}`))); }
+          catch (error) { setMessage(error instanceof Error ? error.message : `"${file.name}" could not be opened.`); }
+        }
+        if (!blobs.length) continue;
         const pages: ScanSheet['pages'] = [];
         for (let index = 0; index < blobs.length; index++) {
-          setProgress(`${file.name}: reading page ${index + 1} of ${blobs.length}`);
+          setProgress(`${unit.name}: reading page ${index + 1} of ${blobs.length}`);
           let reading: WorkerReading;
           try { reading = await omr.read(blobs[index]); } catch { reading = { ok: false, reason: 'marks_not_found', baseline: 0, items: {} }; }
           pages.push({ id: id(), blob: blobs[index], reading });
@@ -106,16 +114,48 @@ export const ScannerView: React.FC = () => {
           const groupPagesList = group.map(index => pages[index]);
           const first = groupPagesList.find(page => page.reading?.ok);
           const sheet: ScanSheet = {
-            id: id(), createdAt: new Date().toISOString(), fileName: file.name, formId: first?.reading?.formId ?? null, status: 'REVIEW_REQUIRED',
+            id: id(), createdAt: new Date().toISOString(), fileName: unit.name, formId: first?.reading?.formId ?? null, status: 'REVIEW_REQUIRED',
             pages: groupPagesList, answers: emptyAnswers(), reviewed: {}, corrected: {}, comments: ''
           };
           sheet.answers = answersFromReadings(mergedReadings(sheet));
-          await persist(sheet);
+          if (autoSave) created.push(sheet); else await persist(sheet);
         }
       }
+      if (autoSave) await saveScanned(created);
     } finally { setBusy(false); setProgress(''); }
     const linked = Array.from(new Set(sheetsRef.current.filter(entry => entry.formId).map(entry => entry.formId as string))).slice(-3);
     if (linked.length) setMessage(`Imported. Evaluation link${linked.length > 1 ? 's' : ''}: ${linked.map(formId => `${forms.find(entry => entry.id === formId)?.title || formId} → ${evaluationLink(formId)}`).join('  |  ')}`);
+  };
+
+  /**
+   * Scan mode (live camera): every paper that was read cleanly is saved straight away under its activity. A paper with anything doubtful
+   * (an unclear or double mark, an unreadable page, an unticked consent box, a written answer that is required, a repeated sheet) is NOT
+   * saved and NOT guessed: it is listed with the reason, to be scanned again.
+   */
+  const saveScanned = async (list: ScanSheet[]) => {
+    const seen = new Set<string>();
+    let savedCount = 0;
+    for (const sheet of list) {
+      const form = forms.find(entry => entry.id === sheet.formId), template = templateOf(sheet.formId, sheet);
+      let problem = '';
+      if (!form || !template) problem = 'The form of this paper was not recognised, or a page could not be read.';
+      else {
+        const flags = sheetFlags(sheet, form, template);
+        const info = sheetSerial(sheet.pages);
+        const key = info.serial ? `${form.id}:${info.serial}` : '';
+        const activityId = defaultActivityId(form, activities);
+        if (flags.all.some(flag => flag.reason === 'unreadable_page')) problem = 'A page of this paper could not be read.';
+        else if (flags.open.length) problem = `${flags.open.length} answer(s) were unclear (faint, double or missing marks).`;
+        else if (flags.missingText.length) problem = `Required written answers cannot be read from the camera: ${flags.missingText.join(', ')}.`;
+        else if (!sheet.answers.consent) problem = 'The consent box is not ticked on the paper.';
+        else if (info.mixed) problem = 'The pages have different sheet numbers.';
+        else if (key && (seen.has(key) || sheetsRef.current.some(other => other.formId === sheet.formId && other.status !== 'FAILED' && sheetSerial(other.pages).serial === info.serial))) problem = 'This sheet was already scanned.';
+        else if (activities.length && !activityId) problem = 'No activity is linked to this form.';
+        if (!problem) { if (key) seen.add(key); savedCount++; await persist({ ...sheet, activityId, status: 'VERIFIED', verifiedAt: new Date().toISOString(), error: undefined }); continue; }
+      }
+      await persist({ ...sheet, status: 'FAILED', error: `Not saved. ${problem} Scan the paper again.` });
+    }
+    setMessage(`Scan mode: ${savedCount} paper(s) sent to be saved automatically${list.length > savedCount ? `, ${list.length - savedCount} not saved (the reason is in the list below)` : ''}.`);
   };
 
   const mutate = (sheetId: string, change: (sheet: ScanSheet) => ScanSheet) => {
@@ -296,7 +336,7 @@ export const ScannerView: React.FC = () => {
             ))}
             <button type="button" disabled={busy} onClick={() => setScanMode(true)} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer bg-teal-700 ${busy ? 'opacity-60' : ''}`}><ScanLine className="w-4 h-4" />Scan mode (live camera)</button>
           </div>
-          {scanMode && <CameraScanMode onClose={() => setScanMode(false)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files); }} />}
+          {scanMode && <CameraScanMode onClose={() => setScanMode(false)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files, true); }} />}
           <p className="mt-2 text-xs text-slate-500"><strong>Scanner (IRIScan):</strong> scan with the scanner software, save as PDF, then choose "PDF file".</p>
           <p className="mt-2 text-xs text-slate-500">On a phone, "Camera" opens the camera: place the paper flat in good light, keep it upright and take the whole page. Add one photo per page.</p>
           <p className="mt-2 text-xs text-slate-500">Scanner files: 300 dpi, upright, whole page.</p>

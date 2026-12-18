@@ -47,3 +47,12 @@ Scans, readings and corrections are kept in the browser's IndexedDB (`eseda-scan
 - Original scan files stay with the staff; the system stores the file name and page count, not the images. (Storing the images in a private bucket is not built: it needs a storage bucket and was left until it is approved.)
 - The sheet serial stops the same *printed sheet* being saved twice. It cannot tell that two different papers were filled in by the same person.
 - Very large batches (hundreds of pages) are processed one page at a time; keep batches to about 50–100 pages for memory reasons.
+
+## Scan mode (live camera): automatic save
+
+Papers taken in Scan mode no longer open the Review panel. All photos taken in one run are grouped into papers by sheet number and page number, then each paper is checked:
+
+- Saved automatically (status VERIFIED, then sent by the normal sync) only when **every** answer is clear, the consent box is ticked on the paper, no required written answer is missing, the sheet number was not already scanned, and the activity is known (the activity linked to the form).
+- Anything doubtful is **not** guessed and **not** saved. It is listed as Failed with the reason and "Scan the paper again".
+- Handwritten comments are not read by the camera (no OCR). Papers whose required written answers cannot be read are therefore not auto-saved.
+- Upload mode (PDF/photo files) still uses the Review panel.
