@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
+import { FileUp, Loader2, Printer, ScanLine, Trash2, WifiOff } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { apiFetch } from '../../utils/api';
 import { OmrClient, fileToPages, type WorkerReading } from '../../omr/pipeline';
@@ -246,7 +246,7 @@ export const ScannerView: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2"><ScanLine className="w-5 h-5" />OMR Scanner (Optical Mark Recognition)</h2>
-            <p className="text-sm text-slate-600 mt-1 max-w-3xl">Import scans of paper questionnaires printed from this system. Marked circles and boxes are read automatically; you check every sheet before it is saved. Handwritten text is shown as a picture for you to type in.</p>
+            <p className="text-sm text-slate-600 mt-1 max-w-3xl">Import scans of paper questionnaires printed from this system. Marked circles and boxes are read automatically; clear sheets are saved automatically; unclear ones are listed as failed so you can scan them again. Handwritten text is shown as a picture for you to type in.</p>
           </div>
           <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full ${online ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>{online ? 'Online: confirmed sheets are sent automatically' : <><WifiOff className="w-3.5 h-3.5" />Offline: scans are kept on this device</>}</span>
         </div>
@@ -261,11 +261,10 @@ export const ScannerView: React.FC = () => {
             {([
               { key: 'pdf', label: 'PDF file', accept: 'application/pdf,.pdf', icon: <FileUp className="w-4 h-4" />, tone: 'bg-slate-900' },
               { key: 'word', label: 'Word file (.docx)', accept: '.docx', icon: <FileUp className="w-4 h-4" />, tone: 'bg-blue-900' },
-              { key: 'camera', label: 'Camera (take photo)', accept: 'image/*', icon: <Camera className="w-4 h-4" />, tone: 'bg-emerald-700', capture: true },
             ] as const).map(option => (
               <label key={option.key} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer ${option.tone} ${busy ? 'opacity-60' : ''}`}>
                 {option.icon}{option.label}
-                <input type="file" multiple={option.key !== 'camera'} accept={option.accept} {...('capture' in option ? { capture: 'environment' as const } : {})} className="sr-only" disabled={busy}
+                <input type="file" multiple accept={option.accept} className="sr-only" disabled={busy}
                   onChange={event => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
               </label>
             ))}
@@ -273,7 +272,7 @@ export const ScannerView: React.FC = () => {
           </div>
           {scanMode && <CameraScanMode onClose={() => setScanMode(false)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files, true); }} />}
           <p className="mt-2 text-xs text-slate-500"><strong>Scanner (IRIScan):</strong> scan with the scanner software, save as PDF, then choose "PDF file".</p>
-          <p className="mt-2 text-xs text-slate-500">On a phone, "Camera" opens the camera: place the paper flat in good light, keep it upright and take the whole page. Add one photo per page.</p>
+          <p className="mt-2 text-xs text-slate-500">On a phone, use "Scan mode (live camera)": place the paper flat in good light, keep it upright and take the whole page, one photo per page.</p>
           <p className="mt-2 text-xs text-slate-500">Scanner files: 300 dpi, upright, whole page.</p>
           {busy && <p className="mt-2 text-sm text-blue-700 inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" />{progress || 'Working…'}</p>}
         </div>
