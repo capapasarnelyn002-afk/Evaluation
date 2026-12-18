@@ -144,24 +144,51 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
     } finally { capturing.current = false; setBusy(false); }
   }, [check, runCheck]);
 
-  // Open the rear camera.
+  const [attempt, setAttempt] = useState(0);
+  const photoInput = useRef<HTMLInputElement>(null);
+
+  // Open the rear camera. From the best picture to the most basic request, so every phone, tablet and laptop camera can open.
   useEffect(() => {
     let cancelled = false;
-    if (!navigator.mediaDevices?.getUserMedia) { setError('This browser cannot open the camera here. Upload photos or a PDF of the sheets instead.'); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 } }, audio: false })
-      .then(stream => {
-        if (cancelled) { stream.getTracks().forEach(track => track.stop()); return; }
-        streamRef.current = stream;
-        const video = videoRef.current;
-        if (video) {
-          video.srcObject = stream;
-          video.onloadedmetadata = () => setVideoSize({ width: video.videoWidth, height: video.videoHeight });
-          void video.play().catch(() => undefined);
+    setError('');
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setError('This browser cannot open the live camera here (it needs a secure https page and an up-to-date browser such as Chrome, Safari, Edge or Firefox). Use the phone camera button below instead.');
+      return;
+    }
+    const ladder: MediaStreamConstraints[] = [
+      { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' } }, audio: false },
+      { video: true, audio: false }
+    ];
+    (async () => {
+      let lastError: unknown = null;
+      for (const constraints of ladder) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          if (cancelled) { stream.getTracks().forEach(track => track.stop()); return; }
+          streamRef.current = stream;
+          const video = videoRef.current;
+          if (video) {
+            video.srcObject = stream;
+            video.onloadedmetadata = () => setVideoSize({ width: video.videoWidth, height: video.videoHeight });
+            void video.play().catch(() => undefined);
+          }
+          return;
+        } catch (failure) {
+          lastError = failure;
+          const name = failure instanceof DOMException ? failure.name : '';
+          if (name === 'NotAllowedError' || name === 'SecurityError') break; // asking again with other settings will not help
         }
-      })
-      .catch(() => setError('The camera could not be opened. Allow camera access for this site, or upload photos or a PDF of the sheets instead.'));
-    return () => { cancelled = true; streamRef.current?.getTracks().forEach(track => track.stop()); };
-  }, []);
+      }
+      if (cancelled) return;
+      const name = lastError instanceof DOMException ? lastError.name : '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') setError('Camera access is blocked. Tap the lock or camera icon in the address bar, allow Camera for this site, then press Try again. You can also use the phone camera button below.');
+      else if (name === 'NotFoundError' || name === 'OverconstrainedError') setError('No camera was found on this device. Use the phone camera button below, or upload a PDF from the scanner.');
+      else if (name === 'NotReadableError' || name === 'AbortError') setError('The camera is being used by another app or tab. Close it, then press Try again.');
+      else setError('The camera could not be opened. Press Try again, or use the phone camera button below.');
+    })();
+    return () => { cancelled = true; streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null; };
+  }, [attempt]);
 
   // Free the thumbnail pictures when the screen closes.
   useEffect(() => () => { shotsRef.current.forEach(shot => URL.revokeObjectURL(shot.url)); }, []);
@@ -236,7 +263,17 @@ export const CameraScanMode: React.FC<Props> = ({ onClose, onDone, check }) => {
       </div>
 
       <div className="relative flex-1 min-h-0 overflow-hidden">
-        {error ? <p className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white">{error}</p> : (
+        {error ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-sm text-white">
+            <p>{error}</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setAttempt(value => value + 1)} className="px-4 py-2 rounded-lg bg-white/15 cursor-pointer">Try again</button>
+              <button type="button" onClick={() => photoInput.current?.click()} className="px-4 py-2 rounded-lg bg-emerald-600 cursor-pointer">Phone camera</button>
+            </div>
+            <input ref={photoInput} type="file" accept="image/*" capture="environment" multiple className="sr-only" aria-label="Take a photo with the phone camera app"
+              onChange={event => { const files = Array.from(event.target.files || []); event.target.value = ''; if (files.length) onDone(files); }} />
+          </div>
+        ) : (
           <>
             <video ref={videoRef} playsInline muted className="absolute inset-0 w-full h-full object-contain" />
             {videoSize.width > 0 && (

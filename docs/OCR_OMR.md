@@ -69,3 +69,4 @@ Scan mode works like a phone scanner app, but it looks for the four printed corn
 5. **Done** sends the pages to the normal automatic check and save described above.
 
 Tested with synthetic camera frames (tilted and sideways sheets on a table, sheet too far, sheet partly out of view; `src/omr/liveScan.test.ts`) and in Chrome with a fake camera stream. It has **not** yet been measured on real phones and real paper: test it with your own phones, light and pens.
+- Camera access: the Permissions-Policy header now allows the camera for this site (it was blocked by camera=()). Scan mode tries three camera settings (best to basic), gives a specific message and a Try again button, and has a Phone camera button (the phone's own camera app) as a fallback for any device or browser.
