@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isAnswerRequired } from '../utils/requiredQuestions';
 import { stripHiddenAnswers, visibleQuestionIds } from '../utils/formLogic';
 import { OfflineBanner, SavedOnDevicePanel } from './OfflineBanner';
 import { DraftNotice } from './DraftNotice';
@@ -118,7 +119,7 @@ const emptyAnswer = (value: unknown) =>
 const isInfoQuestion = (question: FormQuestion) => ['instructions', 'section_title'].includes(question.type);
 
 const questionError = (question: FormQuestion, value: unknown): string => {
-  if (!question.required || isInfoQuestion(question)) return '';
+  if (!isAnswerRequired(question) || isInfoQuestion(question)) return '';
   if (emptyAnswer(value)) return 'This question is required.';
   if (question.type === 'multiple_choice') {
     const min = question.minSelections || 1;
@@ -148,7 +149,7 @@ const RatingChoices: React.FC<{
         const selected = String(value ?? '') === String(score);
         return (
           <label key={score} className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-[var(--brand-primary)] focus-within:ring-offset-2 ${selected ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-            <input className="sr-only" type="radio" name={name} value={score} required={question.required} checked={selected} onChange={() => onChange(score)} />
+            <input className="sr-only" type="radio" name={name} value={score} required={isAnswerRequired(question)} checked={selected} onChange={() => onChange(score)} />
             <span className="inline-flex items-center gap-1.5 font-semibold">{selected && <Check className="h-4 w-4" aria-hidden="true" />}{label}</span>
           </label>
         );
@@ -176,7 +177,7 @@ const QuestionField: React.FC<{
   return (
     <div id={`q-${question.id}`} role="group" aria-labelledby={`${name}-label`} className={`-m-3 scroll-mt-28 space-y-3 rounded-lg p-3 transition-colors ${error ? 'bg-rose-50 ring-1 ring-rose-300' : ''}`}>
       <p id={`${name}-label`} className="font-semibold text-[var(--brand-accent)]">
-        {number}. {question.label}{question.required && <span className="text-rose-600"> *</span>}
+        {number}. {question.label}{isAnswerRequired(question) && <span className="text-rose-600"> *</span>}
       </p>
       {question.description && <p className="text-sm text-slate-600">{question.description}</p>}
       {isRatingType && (
@@ -196,7 +197,7 @@ const QuestionField: React.FC<{
         <div className="grid gap-2 sm:grid-cols-2">
           {choiceOptions.map(option => (
             <label key={option} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${value === option ? 'border-[var(--brand-primary)] bg-[var(--choice-selected-bg,#EAF3FC)] text-[var(--choice-selected-text,#003366)]' : 'border-slate-200'}`}>
-              <input type="radio" name={name} value={option} required={question.required} checked={value === option} onChange={() => onChange(option)} />
+              <input type="radio" name={name} value={option} required={isAnswerRequired(question)} checked={value === option} onChange={() => onChange(option)} />
               <span className="flex-1">{option}</span>
               {value === option && <Check className="h-4 w-4 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />}
             </label>
@@ -205,7 +206,7 @@ const QuestionField: React.FC<{
       )}
 
       {question.type === 'dropdown' && (
-        <select aria-label={question.label} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm" required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)}>
+        <select aria-label={question.label} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm" required={isAnswerRequired(question)} value={String(value ?? '')} onChange={event => onChange(event.target.value)}>
           <option value="">Select an answer</option>
           {options.map(option => <option key={option} value={option}>{option}</option>)}
         </select>
@@ -228,12 +229,12 @@ const QuestionField: React.FC<{
 
       {['short_text', 'paragraph', 'long_text', 'email', 'date', 'time', 'number'].includes(question.type) && (
         question.type === 'paragraph' || question.type === 'long_text'
-          ? <textarea aria-label={question.label} rows={4} maxLength={10000} required={question.required} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" />
+          ? <textarea aria-label={question.label} rows={4} maxLength={10000} required={isAnswerRequired(question)} value={String(value ?? '')} onChange={event => onChange(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100" />
           : <input
               aria-label={question.label}
               type={question.type === 'short_text' ? 'text' : question.type}
               maxLength={question.type === 'short_text' || question.type === 'email' ? 10000 : undefined}
-              required={question.required}
+              required={isAnswerRequired(question)}
               value={String(value ?? '')}
               onChange={event => onChange(question.type === 'number' ? (event.target.value === '' ? '' : Number(event.target.value)) : event.target.value)}
               className="w-full rounded-lg border border-slate-200 px-3 py-3 text-sm focus:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -253,7 +254,7 @@ const QuestionField: React.FC<{
                         const score = (question.scaleMin ?? 1) + index;
                         const label = options[index] || String(score);
                         return <label key={score} className="flex min-h-11 cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
-                          <input type="radio" name={`${name}-${row}`} required={question.required} checked={Number(rowValue) === score} onChange={() => onChange({ ...(value as object || {}), [row]: score })} />
+                          <input type="radio" name={`${name}-${row}`} required={isAnswerRequired(question)} checked={Number(rowValue) === score} onChange={() => onChange({ ...(value as object || {}), [row]: score })} />
                           {label}
                         </label>;
                       })
@@ -265,7 +266,7 @@ const QuestionField: React.FC<{
                           <input
                             type={question.type === 'multiple_choice_grid' ? 'radio' : 'checkbox'}
                             name={`${name}-${row}`}
-                            required={question.required && question.type === 'multiple_choice_grid'}
+                            required={isAnswerRequired(question) && question.type === 'multiple_choice_grid'}
                             checked={selected}
                             onChange={event => {
                               if (question.type === 'multiple_choice_grid') onChange({ ...(value as object || {}), [row]: option });

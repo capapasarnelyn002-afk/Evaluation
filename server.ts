@@ -1,4 +1,5 @@
 import express from 'express';
+import { isMandatoryRating } from './src/utils/requiredQuestions.js';
 import dotenv from 'dotenv';
 import { GoogleGenAI } from '@google/genai';
 import { createHash, randomUUID } from 'node:crypto';
@@ -466,7 +467,7 @@ app.post('/api/evaluations', (req, res) => {
     for (const question of questions) {
       const answer = answers[question.id];
       const isEmpty = answer === undefined || answer === null || answer === '' || (Array.isArray(answer) && answer.length === 0);
-      if (question.required && isEmpty) return res.status(400).json({ error: `A response is required for "${question.label}".` });
+      if ((question.required || (payload.submissionSource !== 'offline_synced' && isMandatoryRating(question))) && isEmpty) return res.status(400).json({ error: `A response is required for "${question.label}".` });
       if (isEmpty) continue;
       if (['single_choice', 'dropdown'].includes(question.type) && !(question.options || []).includes(answer)) return res.status(400).json({ error: `The response for "${question.label}" is not an allowed option.` });
       if (question.type === 'yes_no' && !['Yes', 'No'].includes(answer)) return res.status(400).json({ error: `The response for "${question.label}" must be Yes or No.` });
@@ -1439,7 +1440,7 @@ type PublicValidationForm = {
   sections: Array<{ questions: PublicValidationQuestion[] }>;
 };
 
-export function validatePublicAnswers(form: PublicValidationForm, answers: unknown): string | null {
+export function validatePublicAnswers(form: PublicValidationForm, answers: unknown, rules: { requireRatings?: boolean } = {}): string | null {
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return 'Form answers are required.';
   const values = answers as Record<string, unknown>;
   const questions = (form.sections || []).flatMap((section: any) => section.questions || []);
@@ -1452,7 +1453,7 @@ export function validatePublicAnswers(form: PublicValidationForm, answers: unkno
     const answer = values[question.id];
     if (['instructions', 'section_title'].includes(question.type)) continue;
     if (!shown.has(question.id)) continue;
-    if (question.required && isEmptyAnswer(answer)) return `A response is required for "${question.label}".`;
+    if ((question.required || (rules.requireRatings && isMandatoryRating(question))) && isEmptyAnswer(answer)) return `A response is required for "${question.label}".`;
     if (isEmptyAnswer(answer)) continue;
 
     const options: string[] = Array.isArray(question.options) ? question.options : [];
@@ -1642,7 +1643,7 @@ app.post('/api/public/forms/:id/submissions', async (req, res) => {
     return res.status(503).json({ error: 'Submissions are temporarily unavailable. Please try again later.' });
   }
 
-  const validationError = validatePublicAnswers(bundle.form, req.body?.answers);
+  const validationError = validatePublicAnswers(bundle.form, req.body?.answers, { requireRatings: true });
   if (validationError) return res.status(400).json({ error: validationError });
   if (req.body?.consentAccepted !== true) return res.status(400).json({ error: 'Please confirm the privacy notice before submitting.' });
 

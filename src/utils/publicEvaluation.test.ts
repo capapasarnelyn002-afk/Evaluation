@@ -48,3 +48,16 @@ test('rejects malformed free-text and email responses', () => {
   assert.match(validatePublicAnswers(textForm, { email: 'person@example.edu', text: 'x'.repeat(10001) }) || '', /Text/);
 });
 
+
+test('on the public form every rating question must be rated, even when the form does not mark it required', () => {
+  const optional = { sections: [{ questions: [
+    { id: 'r1', label: 'The training was clear.', type: 'rating_scale', required: false, scaleMin: 1, scaleMax: 5 },
+    { id: 'r2', label: 'The materials were useful.', type: 'rating_scale', required: false, scaleMin: 1, scaleMax: 5 },
+    { id: 'c', label: 'Comments', type: 'long_text', required: false }
+  ] }] };
+  assert.match(validatePublicAnswers(optional, { r1: 5 }, { requireRatings: true }) || '', /materials were useful/);
+  assert.match(validatePublicAnswers(optional, {}, { requireRatings: true }) || '', /A response is required/);
+  assert.equal(validatePublicAnswers(optional, { r1: 5, r2: 3 }, { requireRatings: true }), null, 'comments stay optional');
+  // The paper-scan and Word-import path does not pass the rule: a respondent may leave a row blank on paper.
+  assert.equal(validatePublicAnswers(optional, { r1: 5 }), null);
+});
