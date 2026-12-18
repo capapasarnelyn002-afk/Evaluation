@@ -270,7 +270,7 @@ export const ScannerView: React.FC = () => {
             ))}
             <button type="button" disabled={busy} onClick={() => setScanMode(true)} className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-white text-sm cursor-pointer bg-teal-700 ${busy ? 'opacity-60' : ''}`}><ScanLine className="w-4 h-4" />Scan mode (live camera)</button>
           </div>
-          {scanMode && <CameraScanMode onClose={() => setScanMode(false)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files, true); }} />}
+          {scanMode && <CameraScanMode onClose={() => setScanMode(false)} check={blob => getClient().read(blob)} onDone={files => { setScanMode(false); if (files.length) void importFiles(files, true); }} />}
           <p className="mt-2 text-xs text-slate-500"><strong>Scanner (IRIScan):</strong> scan with the scanner software, save as PDF, then choose "PDF file".</p>
           <p className="mt-2 text-xs text-slate-500">On a phone, use "Scan mode (live camera)": place the paper flat in good light, keep it upright and take the whole page, one photo per page.</p>
           <p className="mt-2 text-xs text-slate-500">Scanner files: 300 dpi, upright, whole page.</p>

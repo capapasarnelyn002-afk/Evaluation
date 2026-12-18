@@ -57,3 +57,15 @@ Papers taken in Scan mode no longer open the Review panel. All photos taken in o
 - Handwritten comments are not read by the camera (no OCR). Papers whose required written answers cannot be read are therefore not auto-saved.
 - The Review panel was removed everywhere: PDF and photo uploads use the same automatic check and save. Papers that fail are listed as Failed with the reason and must be scanned again.
 - The separate "Camera (take photo)" button was removed; photos are taken only with Scan mode (live camera).
+
+## Scan mode (live camera): how a page is taken
+
+Scan mode works like a phone scanner app, but it looks for the four printed corner squares instead of guessing the paper's edges (`src/omr/liveScan.ts`, `src/components/scanner/CameraScanMode.tsx`):
+
+1. **Aiming.** About four times a second a small copy of the camera picture (480 px wide) is checked with the same corner finder the reader uses. When all four squares are found and the shape looks like an A4 sheet (right proportions, not at a steep angle, big enough in the frame), the sheet is outlined in green. Otherwise white corner guides and "Fit the whole sheet in view" are shown.
+2. **Auto-capture.** The page is taken by itself once all four corners are found and the sheet has stayed still for about 1.2 seconds. After a page is taken, the next one is taken only when the sheet leaves the view or a different/moved sheet appears, so holding one page does not take it twice. The round button still takes a page by hand at any time.
+3. **Straighten and crop.** The corners are found again on the full-size picture and the page is warped (perspective correction) into a flat A4 picture, 1240 × 1754 px (about 150 dpi). If the corners cannot be found (a page taken by hand), the plain photo is kept and marked as possibly unreadable.
+4. **Quick check.** Each page is read right away and its thumbnail shows ✓ (all marks clear, with the page number), ⚠ (unclear or double marks) or ✗ (not readable, with the reason). Tap a thumbnail to see the page large and **Retake** it.
+5. **Done** sends the pages to the normal automatic check and save described above.
+
+Tested with synthetic camera frames (tilted and sideways sheets on a table, sheet too far, sheet partly out of view; `src/omr/liveScan.test.ts`) and in Chrome with a fake camera stream. It has **not** yet been measured on real phones and real paper: test it with your own phones, light and pens.
