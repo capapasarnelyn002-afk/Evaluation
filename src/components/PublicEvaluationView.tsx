@@ -694,7 +694,6 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">Your evaluation for {bundle.activity.title} has been saved. Your responses help improve SLSU extension services.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={goBack} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Done</button>
-              <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">Other active evaluations</a>
             </div>
           </section>
         ) : bundle ? (
