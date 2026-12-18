@@ -8,7 +8,8 @@
  * real batch of filled papers; see docs/OCR_OMR.md.
  */
 import type { GrayImage } from '../engine';
-import { findGrid, type Grid, type GridFailure } from './grid';
+import { findGrid, inkOf, type Grid, type GridFailure } from './grid';
+import { straightenByTable } from './mesh';
 import { PAGE_WIDTH, findPaperQuad, resizeToWidth, rotateGray, warpPaper } from './paper';
 
 /** Ink share of a cell at or above which a mark is clear / below which the cell is clean paper. */
@@ -36,7 +37,7 @@ export interface PageReading {
   corrected?: GrayImage;
   grid?: Grid;
   /** How the paper was found: by its edges, or the whole picture was taken as the page. */
-  paper?: 'edges' | 'whole_picture';
+  paper?: 'edges' | 'whole_picture' | 'table_rules';
   /** The first table row is the "CRITERIA 1 2 3 4 5" heading, i.e. this is the first page of the form. */
   hasHeading: boolean;
   rows: RowReading[];
@@ -70,8 +71,8 @@ export function decideRow(inks: number[]): { status: RowStatus; selected: number
 }
 
 /** Reads the table of an upright page picture. */
-function readTable(page: GrayImage): { ok: boolean; reason?: GridFailure; corrected: GrayImage; grid?: Grid; rows: RowReading[]; hasHeading: boolean; noiseFloor: number } {
-  const found = findGrid(page);
+function readTable(page: GrayImage, known?: Grid): { ok: boolean; reason?: GridFailure; corrected: GrayImage; grid?: Grid; rows: RowReading[]; hasHeading: boolean; noiseFloor: number } {
+  const found = known ? { grid: known, page, ...inkOf(page), turned: 0 as const } : findGrid(page);
   if (!found.grid) return { ok: false, reason: found.reason, corrected: found.page, rows: [], hasHeading: false, noiseFloor: 0 };
   const { grid, firm, faint } = found;
   const width = found.page.width;
@@ -103,18 +104,35 @@ function readTable(page: GrayImage): { ok: boolean; reason?: GridFailure; correc
 /** Reads one page picture (photograph, scan or PDF page) of the QF-EX13 form, whatever its orientation. */
 export function readQfPage(img: GrayImage): PageReading {
   if (img.width < 200 || img.height < 200) return { ok: false, reason: 'empty_image', hasHeading: false, rows: [], noiseFloor: 0 };
-  const attempts: Array<{ page: GrayImage; paper: 'edges' | 'whole_picture' }> = [];
+  const attempts: Array<{ page: GrayImage; paper: 'edges' | 'whole_picture' | 'table_rules'; grid?: Grid }> = [];
   const quad = findPaperQuad(img);
-  if (quad) { const page = warpPaper(img, quad.corners); if (page) attempts.push({ page, paper: 'edges' }); }
+  if (quad) {
+    const page = warpPaper(img, quad.corners);
+    // The corners found may be numbered from another corner of the sheet, which lays the straightened page on its side.
+    if (page) for (const turn of [0, 270, 90] as const) attempts.push({ page: turn ? rotateGray(page, turn) : page, paper: 'edges' });
+  }
   // Whole picture as the page: a flat scan, or a close-up in which the paper fills the frame. Tried in every quarter turn.
   for (const turn of (img.width > img.height ? [90, 270, 0, 180] : [0, 180, 90, 270]) as Array<0 | 90 | 180 | 270>) {
     attempts.push({ page: resizeToWidth(rotateGray(img, turn), PAGE_WIDTH), paper: 'whole_picture' });
   }
   let failure: GridFailure = 'no_table';
-  for (const attempt of attempts) {
-    const result = readTable(attempt.page);
-    if (result.ok) return { ...result, paper: attempt.paper };
-    failure = result.reason ?? failure;
+  const tryAll = (list: typeof attempts): PageReading | null => {
+    for (const attempt of list) {
+      const result = readTable(attempt.page, attempt.grid);
+      if (result.ok) return { ...result, paper: attempt.paper };
+      failure = result.reason ?? failure;
+    }
+    return null;
+  };
+  const first = tryAll(attempts);
+  if (first) return first;
+  // Last resort, tried only when the ways above found no table: the page redrawn from the printed table's own rules.
+  const byRules: typeof attempts = [];
+  for (const turn of (img.width > img.height ? [90, 270, 0, 180] : [0, 180, 90, 270]) as Array<0 | 90 | 180 | 270>) {
+    const straightened = straightenByTable(turn ? rotateGray(img, turn) : img);
+    if (straightened) byRules.push({ page: straightened.page, grid: straightened.grid, paper: 'table_rules' });
   }
+  const second = tryAll(byRules);
+  if (second) return second;
   return { ok: false, reason: failure, hasHeading: false, rows: [], noiseFloor: 0 };
 }

@@ -66,3 +66,9 @@ A separate reader for the ORIGINAL SLSU "Extension Activity Evaluation Form" (Do
 **Duplicates:** there is no printed sheet number, so the control number is `SCAN-Q-<form>-<fingerprint>` (fingerprint of the uploaded files); the existing UNIQUE index on `controlNumber` refuses the very same files twice (HTTP 409). A second photograph of the same paper cannot be recognised. No database migration.
 
 **Tested vs not tested:** see `docs/TEST_REPORT.md`. Thresholds (`T_MARK` 0.02, `T_BLANK` 0.008, firm/light ink levels) were chosen on rendered copies of the real form and SIMULATED photographs. They are NOT calibrated on real photographed papers; run a field test (docs/OMR_FIELD_TEST.md) before relying on it.
+
+## QF-EX13 on real phone photos: straightening by the table's own rules
+
+A real phone photo (paper cut off at the top and bottom, strong tilt and keystone) was not found by the paper-edge method. `src/omr/qf13/mesh.ts` is now the last resort of `readQfPage`: it finds the table's rules as straight lines (Hough, up to about 17 degrees of tilt), takes the six equally spaced rating-column rules, places every row rule, and redraws the page so each cell is a rectangle. It runs only when the earlier methods find no table, so earlier behaviour is unchanged.
+
+Real result (one photo, `fixtures/real-photo-p1.png`, see the test): the table is found and the ticks of rows II.a to IV.c fall in the right columns. Limits seen in that same photo: thin hand-drawn ticks are all shown as "uncertain" (never accepted as clear), and one or two faint row rules were missed, so two rows were joined (the sheet is then not "aligned" and needs the row check). This is one photo, not a field test: no accuracy figure is claimed.

@@ -176,3 +176,21 @@ test('a clear mark needs a trustworthy row match: with a wrong row count it goes
   assert.equal(rowVerdict(entry, lonely.aligned, undefined, false).verdict, 'review');
   assert.equal(rowVerdict(entry, lonely.aligned, undefined, true).verdict, 'clear');
 });
+
+// A real photograph of the printed form taken with a phone (screenshot of the camera preview; the paper is cut off at the top and bottom,
+// strongly tilted, thin hand-drawn ticks). Read by eye: the ticks of rows IIa..IVc are in columns 4,4,3 | 5,5 | 3,3,3.
+test('real phone photo: the table is found by its own rules and the ticks fall in the right columns', async () => {
+  const { PNG } = await import('pngjs');
+  const png = PNG.sync.read(fs.readFileSync(fileURLToPath(new URL('./fixtures/real-photo-p1.png', import.meta.url))));
+  const data = new Uint8Array(png.width * png.height);
+  for (let i = 0; i < data.length; i++) data[i] = Math.round(0.299 * png.data[i * 4] + 0.587 * png.data[i * 4 + 1] + 0.114 * png.data[i * 4 + 2]);
+  const reading = readQfPage({ width: png.width, height: png.height, data });
+  assert.equal(reading.ok, true);
+  assert.equal(reading.paper, 'table_rules');
+  assert.ok(reading.rows.length >= 19, `rows found: ${reading.rows.length}`);
+  const picked = reading.rows.map(row => (row.selected.length === 1 ? row.selected[0] : 0));
+  const text = picked.join(',');
+  assert.ok(text.includes('4,4,3,0,5,5,0,3,3,3'), `read columns: ${text}`);
+  // Thin hand-drawn ticks are never accepted as clear answers: they go to the reviewer.
+  assert.ok(reading.rows.every(row => row.status !== 'marked' || row.confidence >= 0.8));
+});
