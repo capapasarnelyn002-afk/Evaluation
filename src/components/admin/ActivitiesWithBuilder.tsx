@@ -11,7 +11,7 @@ type Tab = 'activities' | 'forms' | 'surveys';
 
 /** Activities, their Evaluation Forms (after) and Surveys (before) on one page; the data of the surveys and the evaluations stays separate. */
 export const ActivitiesWithBuilder: React.FC<{ startOn?: Tab }> = ({ startOn = 'activities' }) => {
-  const { forms, activities, surveys } = useApp();
+  const { activities, surveys } = useApp();
   const firstTab: Tab = !SURVEYS_ENABLED && startOn === 'surveys' ? 'activities' : startOn;
   const [tab, setTab] = useState<Tab>(firstTab);
   const [surveyTitle, setSurveyTitle] = useState('');
@@ -27,7 +27,7 @@ export const ActivitiesWithBuilder: React.FC<{ startOn?: Tab }> = ({ startOn = '
     <div className="space-y-4">
       <div role="tablist" aria-label={SURVEYS_ENABLED ? 'Activities, evaluation forms and surveys' : 'Activities and evaluation forms'} className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
         {tabButton('activities', <Calendar className="h-4 w-4" aria-hidden="true" />, `Activities (${activities.length})`)}
-        {tabButton('forms', <FileEdit className="h-4 w-4" aria-hidden="true" />, `Evaluation Forms - after (${forms.length})`)}
+        {tabButton('forms', <FileEdit className="h-4 w-4" aria-hidden="true" />, 'Evaluation Forms')}
         {SURVEYS_ENABLED && tabButton('surveys', <ClipboardList className="h-4 w-4" aria-hidden="true" />, `Surveys - before (${surveys.length})`)}
       </div>
       {SURVEYS_ENABLED && tab === 'surveys' && withoutSurvey.length > 0 && (
