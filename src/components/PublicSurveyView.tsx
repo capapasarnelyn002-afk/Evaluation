@@ -4,7 +4,7 @@ import { DraftNotice } from './DraftNotice';
 import { usePersistentDraft } from '../utils/usePersistentDraft';
 import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
 import { isNetworkFailure } from '../utils/offlineQueue';
-import { ArrowLeft, Check, CheckCircle2, ClockAlert, LoaderCircle, Lock, Send, ShieldCheck, SearchX } from 'lucide-react';
+import { Check, CheckCircle2, ClockAlert, LoaderCircle, Lock, Send, ShieldCheck, SearchX } from 'lucide-react';
 import type { WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
 import type { PublicSurveyQuestion } from '../utils/publicSurvey';
@@ -344,10 +344,11 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
         <Icon className="mx-auto h-12 w-12 text-slate-400" aria-hidden="true" />
         <h1 className="mt-4 text-xl font-bold text-[var(--brand-accent)]">{closed ? 'This survey is not open' : 'Survey unavailable'}</h1>
         <p role={problem?.retry ? 'alert' : 'status'} className="mx-auto mt-2 max-w-md text-sm text-slate-600">{problem?.message}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {problem?.retry && <button type="button" onClick={() => setReloadKey(current => current + 1)} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Try again</button>}
-          <a href="/evaluate" className="inline-flex min-h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-[var(--choice-selected-bg,#EAF3FC)]">See open evaluations and surveys</a>
-        </div>
+        {problem?.retry && (
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button type="button" onClick={() => setReloadKey(current => current + 1)} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Try again</button>
+          </div>
+        )}
       </section>
     );
   };
@@ -373,15 +374,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
               <p className="truncate text-sm font-semibold" style={{ color: theme.headerTextColor }}>{theme.headerSubtitle || theme.siteTagline}</p>
             </div>
           </div>
-          {isPreview ? (
-            <span className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold opacity-70" style={{ color: theme.accentColor }}>
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span>
-            </span>
-          ) : (
-            <a href="/evaluate" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50" style={{ color: theme.accentColor }}>
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">All forms</span><span className="sr-only sm:hidden">All forms</span>
-            </a>
-          )}
+          {/* A participant who opened this survey link sees only this survey: no way to the list of other open forms. */}
         </header>
 
         {isLoading ? (
@@ -394,7 +387,6 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
             online={offline.online}
             sending={offline.sending}
             onAnother={() => window.location.assign(`/survey/${encodeURIComponent(survey.id)}`)}
-            listHref="/evaluate"
             cardClass={card}
           />
         ) : submitted ? (
@@ -402,7 +394,7 @@ export const PublicSurveyView: React.FC<{ surveyId: string; theme: WebsiteTheme;
             <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--brand-secondary)]" aria-hidden="true" />
             <h1 className="mt-4 text-2xl font-bold text-[var(--brand-accent)]">Thank you!</h1>
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">Your response to “{survey.title}” has been saved. Your answers help improve SLSU extension services.</p>
-            <a href="/evaluate" className="mt-6 inline-flex min-h-11 items-center rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">See other open evaluations and surveys</a>
+            <p className="mt-6 text-sm font-medium text-slate-700">You may now close this page.</p>
           </section>
         ) : (
           <form noValidate onSubmit={event => void handleSubmit(event)} className="space-y-4">

@@ -6,7 +6,7 @@ import { DraftNotice } from './DraftNotice';
 import { usePersistentDraft } from '../utils/usePersistentDraft';
 import { offlineQueue, useOfflineQueue } from '../utils/offlineQueueStore';
 import { isNetworkFailure } from '../utils/offlineQueue';
-import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock, ExternalLink, Inbox, ListChecks, LoaderCircle, MapPin, Search, Send } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock, Inbox, ListChecks, LoaderCircle, MapPin, Search, Send } from 'lucide-react';
 import { FormQuestion, WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
 import { SURVEYS_ENABLED } from '../features';
@@ -396,11 +396,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
   }, [formId, reloadKey]);
 
   const goBack = () => {
-    if (submitted) {
-      window.location.replace('/evaluate');
-      return;
-    }
-    if (formId) window.location.assign('/evaluate');
+    if (window.history.length > 1) window.history.back();
     else if (window.history.length > 1) window.history.back();
     else window.location.assign('/');
   };
@@ -575,15 +571,16 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
               </p>
             </div>
           </div>
-          <button
+          {/* A participant who opened a direct link sees only that form: no way to the list of other open forms. */}
+          {!formId && <button
             type="button"
             onClick={goBack}
-            aria-label={formId ? 'All evaluations' : 'Back'}
+            aria-label="Back"
             className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)]"
             style={{ color: theme.accentColor }}
           >
-            <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{formId ? 'All evaluations' : 'Back'}</span>
-          </button>
+            <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Back</span>
+          </button>}
         </header>
 
         {isLoading ? (
@@ -593,7 +590,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             <p role="alert" className="text-sm text-rose-700">{error}</p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <button type="button" onClick={() => setReloadKey(current => current + 1)} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white">Retry</button>
-              {formId ? <a href="/evaluate" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-[var(--brand-accent)]">View available evaluations <ExternalLink className="h-4 w-4" /></a> : <button type="button" onClick={goBack} className="min-h-11 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-[var(--brand-accent)]">Back</button>}
+              {!formId && <button type="button" onClick={goBack} className="min-h-11 rounded-lg border border-slate-200 px-4 text-sm font-semibold text-[var(--brand-accent)]">Back</button>}
             </div>
           </section>
         ) : !formId ? (
@@ -685,7 +682,6 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             online={offline.online}
             sending={offline.sending}
             onAnother={startAnother}
-            listHref="/evaluate"
             cardClass="rounded-xl border border-slate-200 bg-white shadow-sm"
           />
         ) : bundle && submitted ? (
@@ -693,9 +689,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             <CheckCircle2 className="mx-auto h-14 w-14 text-[var(--brand-secondary)]" />
             <h1 className="mt-4 text-2xl font-bold text-[var(--brand-accent)]">Thank you for your feedback</h1>
             <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">Your evaluation for {bundle.activity.title} has been saved. Your responses help improve SLSU extension services.</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <button type="button" onClick={goBack} className="min-h-11 rounded-lg bg-[var(--brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--brand-accent)]">Done</button>
-            </div>
+            <p className="mt-6 text-sm font-medium text-slate-700">You may now close this page.</p>
           </section>
         ) : bundle ? (
           <form noValidate onSubmit={event => void handleSubmit(event)} className="space-y-4">

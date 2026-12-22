@@ -97,7 +97,8 @@ export const SavedOnDevicePanel: React.FC<{
   online: boolean;
   sending: boolean;
   onAnother: () => void;
-  listHref: string;
+  /** Leave out on a page opened from a direct link, so the participant sees only that form. */
+  listHref?: string;
   cardClass: string;
 }> = ({ title, online, sending, onAnother, listHref, cardClass }) => (
   <section className={`${cardClass} p-8 text-center sm:p-12`} role="status">
@@ -114,7 +115,7 @@ export const SavedOnDevicePanel: React.FC<{
         </button>
       )}
       <button type="button" onClick={onAnother} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-slate-50">Fill out another response</button>
-      <a href={listHref} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-slate-50">All evaluations</a>
+      {listHref && <a href={listHref} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-[var(--brand-accent)] hover:bg-slate-50">All evaluations</a>}
     </div>
   </section>
 );
