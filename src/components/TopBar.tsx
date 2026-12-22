@@ -10,6 +10,7 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { DatabaseStatusIndicator } from './DatabaseStatusIndicator';
+import { SURVEYS_ENABLED } from '../features';
 
 export const TopBar: React.FC = () => {
   const { 
@@ -33,7 +34,7 @@ export const TopBar: React.FC = () => {
         return 'Participant Portal';
       case 'activities': return 'Evaluation Activities & Forms';
       case 'form_builder': return 'Evaluation Activities & Forms';
-      case 'surveys': return 'Evaluation Activities, Forms & Surveys';
+      case 'surveys': return SURVEYS_ENABLED ? 'Evaluation Activities, Forms & Surveys' : 'Evaluation Activities & Forms';
       case 'scanner': return 'OMR Scanner: Paper Questionnaires';
       case 'reports': return 'Evaluation Results, AI Synthesis & Analytics';
       case 'submissions': return 'Participant Evaluation Submissions Feed';

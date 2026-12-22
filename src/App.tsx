@@ -14,6 +14,7 @@ import { LoaderCircle } from 'lucide-react';
 import { UniversityLogo } from './components/UniversityLogo';
 import { startAutoLabeling } from './utils/autoLabel';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { SURVEYS_ENABLED } from './features';
 
 // Admin screens load on demand so participants opening a public form download far less code.
 const AdminDashboardView = lazy(() => import('./components/dashboards/AdminDashboardView').then(m => ({ default: m.AdminDashboardView })));
@@ -297,7 +298,9 @@ const PublicEvaluationRoute: React.FC<{ formId?: string }> = ({ formId }) => {
   const { theme } = useApp();
   // Load the survey page code in the background so survey links also open without internet later.
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadPublicSurveyView().then(() => warmOfflineCache()); }, 2500);
+    const timer = window.setTimeout(() => {
+      void (SURVEYS_ENABLED ? loadPublicSurveyView() : Promise.resolve()).then(() => warmOfflineCache());
+    }, 2500);
     return () => window.clearTimeout(timer);
   }, []);
   return <PublicEvaluationView formId={formId} theme={theme} />;
@@ -317,13 +320,17 @@ export default function App() {
   // Sends any responses that were saved on this device while the connection was down.
   useEffect(() => offlineQueue.startAutoSync(), []);
   const publicEvaluationMatch = window.location.pathname.match(/^\/evaluate(?:\/([^/]+))?\/?$/);
-  const publicSurveyMatch = window.location.pathname.match(/^\/survey\/([^/]+)\/?$/);
+  // While surveys are hidden, an old survey link opens the list of evaluations instead.
+  const publicSurveyMatch = SURVEYS_ENABLED ? window.location.pathname.match(/^\/survey\/([^/]+)\/?$/) : null;
+  const hiddenSurveyLink = !SURVEYS_ENABLED && /^\/survey\/[^/]+\/?$/.test(window.location.pathname);
   return (
     <ErrorBoundary>
     <AppProvider>
       <ApplicationConfigurationGate>
         {publicSurveyMatch
           ? <PublicSurveyRoute surveyId={decodeEvaluationId(publicSurveyMatch[1])} />
+          : hiddenSurveyLink
+          ? <PublicEvaluationRoute />
           : publicEvaluationMatch
           ? <PublicEvaluationRoute formId={publicEvaluationMatch[1] ? decodeEvaluationId(publicEvaluationMatch[1]) : undefined} />
           : <MainLayout />}

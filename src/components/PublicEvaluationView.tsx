@@ -9,6 +9,7 @@ import { isNetworkFailure } from '../utils/offlineQueue';
 import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock, ExternalLink, Inbox, ListChecks, LoaderCircle, MapPin, Search, Send } from 'lucide-react';
 import { FormQuestion, WebsiteTheme } from '../types';
 import { UniversityLogo } from './UniversityLogo';
+import { SURVEYS_ENABLED } from '../features';
 
 interface PublicActivity {
   title: string;
@@ -366,7 +367,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             if (!Array.isArray(data)) throw new Error('The evaluation service returned an invalid list.');
             setForms(data as PublicFormListing[]);
             // Open surveys are a bonus on this page, so a failure here must not hide the evaluations.
-            try {
+            if (SURVEYS_ENABLED) try {
               const surveyResponse = await publicApi('/api/public/surveys', { signal: controller.signal });
               const surveyData = surveyResponse.ok ? await surveyResponse.json() : [];
               if (Array.isArray(surveyData)) setOpenSurveys(surveyData as PublicSurveyListing[]);
@@ -600,7 +601,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
             <div className="px-1 pb-1">
               <p className="text-sm font-semibold" style={{ color: 'var(--brand-primary)' }}>Public feedback</p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Public Activity Evaluations</h1>
-              <p className="mt-2 max-w-2xl text-[0.9375rem] leading-relaxed text-slate-600">Select an active extension activity or an open survey to share your feedback. No account is needed.</p>
+              <p className="mt-2 max-w-2xl text-[0.9375rem] leading-relaxed text-slate-600">{SURVEYS_ENABLED ? 'Select an active extension activity or an open survey to share your feedback.' : 'Select an active extension activity to share your feedback.'} No account is needed.</p>
             </div>
             {(() => {
               const term = listSearch.trim().toLowerCase();
@@ -613,7 +614,7 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                   <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
                     <Inbox aria-hidden="true" className="mx-auto h-10 w-10 text-slate-400" />
                     <p className="mt-3 text-base font-semibold text-slate-900">Nothing to answer right now</p>
-                    <p className="mt-1 text-sm text-slate-600">There are no active public evaluations or surveys right now. Please check back later.</p>
+                    <p className="mt-1 text-sm text-slate-600">{SURVEYS_ENABLED ? 'There are no active public evaluations or surveys right now.' : 'There are no active public evaluations right now.'} Please check back later.</p>
                   </div>
                 );
               }
@@ -626,8 +627,8 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                         type="search"
                         value={listSearch}
                         onChange={event => setListSearch(event.target.value)}
-                        aria-label="Search evaluations and surveys"
-                        placeholder="Search by activity, venue or survey title"
+                        aria-label={SURVEYS_ENABLED ? 'Search evaluations and surveys' : 'Search evaluations'}
+                        placeholder={SURVEYS_ENABLED ? 'Search by activity, venue or survey title' : 'Search by activity or venue'}
                         className="min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-11 pr-4 text-base text-slate-900 placeholder:text-slate-500 focus:border-[var(--brand-primary)] focus:outline-2 focus:outline-[var(--brand-primary)] sm:text-sm"
                       />
                     </div>

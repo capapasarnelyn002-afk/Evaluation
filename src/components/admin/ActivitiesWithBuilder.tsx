@@ -5,15 +5,17 @@ import { EvaluationFormBuilder } from './EvaluationFormBuilder';
 import { AdminSurveyManager } from './AdminSurveyManager';
 import { bestTitleMatch } from '../../utils/titleMatch';
 import { Calendar, ClipboardList, FileEdit } from 'lucide-react';
+import { SURVEYS_ENABLED } from '../../features';
 
 type Tab = 'activities' | 'forms' | 'surveys';
 
 /** Activities, their Evaluation Forms (after) and Surveys (before) on one page; the data of the surveys and the evaluations stays separate. */
 export const ActivitiesWithBuilder: React.FC<{ startOn?: Tab }> = ({ startOn = 'activities' }) => {
   const { forms, activities, surveys } = useApp();
-  const [tab, setTab] = useState<Tab>(startOn);
+  const firstTab: Tab = !SURVEYS_ENABLED && startOn === 'surveys' ? 'activities' : startOn;
+  const [tab, setTab] = useState<Tab>(firstTab);
   const [surveyTitle, setSurveyTitle] = useState('');
-  useEffect(() => { setTab(startOn); }, [startOn]);
+  useEffect(() => { setTab(firstTab); }, [firstTab]);
 
   const withoutSurvey = activities.filter(activity => !bestTitleMatch([activity.title], surveys, entry => entry.title, 0.5));
   const base = 'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors';
@@ -23,19 +25,21 @@ export const ActivitiesWithBuilder: React.FC<{ startOn?: Tab }> = ({ startOn = '
   );
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Activities, evaluation forms and surveys" className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
+      <div role="tablist" aria-label={SURVEYS_ENABLED ? 'Activities, evaluation forms and surveys' : 'Activities and evaluation forms'} className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
         {tabButton('activities', <Calendar className="h-4 w-4" aria-hidden="true" />, `Activities (${activities.length})`)}
         {tabButton('forms', <FileEdit className="h-4 w-4" aria-hidden="true" />, `Evaluation Forms - after (${forms.length})`)}
-        {tabButton('surveys', <ClipboardList className="h-4 w-4" aria-hidden="true" />, `Surveys - before (${surveys.length})`)}
+        {SURVEYS_ENABLED && tabButton('surveys', <ClipboardList className="h-4 w-4" aria-hidden="true" />, `Surveys - before (${surveys.length})`)}
       </div>
-      {tab === 'surveys' && withoutSurvey.length > 0 && (
+      {SURVEYS_ENABLED && tab === 'surveys' && withoutSurvey.length > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {withoutSurvey.length} of {activities.length} activities have no survey with a matching title yet: {withoutSurvey.slice(0, 3).map(activity => `"${activity.title}"`).join(', ')}{withoutSurvey.length > 3 ? ', …' : ''}. Open Activities and press "Create survey" on the activity.
         </p>
       )}
-      {tab === 'activities' && <EvaluationActivityManager onCreateSurvey={title => { setSurveyTitle(title); setTab('surveys'); }} onOpenSurveys={() => setTab('surveys')} />}
+      {tab === 'activities' && (SURVEYS_ENABLED
+        ? <EvaluationActivityManager onCreateSurvey={title => { setSurveyTitle(title); setTab('surveys'); }} onOpenSurveys={() => setTab('surveys')} />
+        : <EvaluationActivityManager />)}
       {tab === 'forms' && <EvaluationFormBuilder />}
-      {tab === 'surveys' && <AdminSurveyManager createForTitle={surveyTitle} onCreateHandled={() => setSurveyTitle('')} />}
+      {SURVEYS_ENABLED && tab === 'surveys' && <AdminSurveyManager createForTitle={surveyTitle} onCreateHandled={() => setSurveyTitle('')} />}
     </div>
   );
 };

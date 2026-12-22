@@ -323,7 +323,7 @@ export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: stri
                     </div>
                   )}
                 </div>
-                {(() => {
+                {onOpenSurveys && (() => {
                   const survey = bestTitleMatch([act.title], surveys, entry => entry.title, 0.5)?.item;
                   return (
                     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">

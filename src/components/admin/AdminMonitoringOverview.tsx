@@ -9,6 +9,7 @@ import {
   Sparkles,
   ArrowRight
 } from 'lucide-react';
+import { SURVEYS_ENABLED } from '../../features';
 
 export const AdminMonitoringOverview: React.FC = () => {
   const { 
@@ -79,7 +80,7 @@ export const AdminMonitoringOverview: React.FC = () => {
             Comprehensive System Overview
           </h2>
           <p className="text-xs opacity-90 mt-1 max-w-2xl leading-relaxed">
-            Real-time telemetry across {systemSettings.institutionName}. Monitoring extension activities, dynamic form rubrics, community surveys, and accreditation benchmarks.
+            Real-time telemetry across {systemSettings.institutionName}. Monitoring extension activities, dynamic form rubrics,{SURVEYS_ENABLED ? ' community surveys,' : ''} and accreditation benchmarks.
           </p>
         </div>
 
@@ -103,7 +104,7 @@ export const AdminMonitoringOverview: React.FC = () => {
       </div>
 
       {/* Row 1: 4 Key Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${SURVEYS_ENABLED ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
         
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
@@ -148,6 +149,7 @@ export const AdminMonitoringOverview: React.FC = () => {
           </div>
         </div>
 
+        {SURVEYS_ENABLED && (
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
             <span className="font-semibold uppercase tracking-wider">Stakeholder Surveys</span>
@@ -161,6 +163,7 @@ export const AdminMonitoringOverview: React.FC = () => {
             {totalSurveyResponses} Real Responses Recorded
           </div>
         </div>
+        )}
 
       </div>
 

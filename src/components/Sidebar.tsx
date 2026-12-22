@@ -18,6 +18,7 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { UniversityLogo } from './UniversityLogo';
+import { SURVEYS_ENABLED } from '../features';
 
 interface NavItem {
   id: string;
@@ -83,7 +84,7 @@ export const Sidebar: React.FC = () => {
     {
       label: 'Manage',
       items: [
-        { id: 'activities', label: 'Activities, Forms & Surveys', icon: <Calendar className={icon} />, badge: activities.length },
+        { id: 'activities', label: SURVEYS_ENABLED ? 'Activities, Forms & Surveys' : 'Activities & Forms', icon: <Calendar className={icon} />, badge: activities.length },
         { id: 'scanner', label: 'OMR Scanner', icon: <ScanLine className={icon} /> },
       ],
     },
