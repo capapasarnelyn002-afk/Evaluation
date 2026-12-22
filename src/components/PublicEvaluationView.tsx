@@ -636,28 +636,9 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                   {term && shownForms.length === 0 && shownSurveys.length === 0 && (
                     <p role="status" className="rounded-2xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">Nothing matches &ldquo;{listSearch.trim()}&rdquo;. Try a different word.</p>
                   )}
-                  {shownForms.length > 0 && (
-                    <div className="space-y-3">
-                      {openSurveys.length > 0 && <SectionHeading title="Activity evaluations" count={shownForms.length} />}
-                      {shownForms.map(form => (
-                        <ListingCard
-                          key={form.id}
-                          href={`/evaluate/${encodeURIComponent(form.id)}`}
-                          icon={<ClipboardCheck className="h-6 w-6" />}
-                          title={form.activityTitle}
-                          subtitle={form.title && form.title !== form.activityTitle ? form.title : undefined}
-                          meta={[
-                            ...(form.activityDate ? [{ icon: <CalendarDays className="h-3.5 w-3.5" />, text: formatListDate(form.activityDate) }] : []),
-                            ...(form.venue ? [{ icon: <MapPin className="h-3.5 w-3.5" />, text: form.venue }] : []),
-                          ]}
-                          action="Evaluate"
-                        />
-                      ))}
-                    </div>
-                  )}
                   {shownSurveys.length > 0 && (
                     <div className="space-y-3">
-                      <SectionHeading title="Open surveys" count={shownSurveys.length} />
+                      <SectionHeading title="Surveys · before the activity" count={shownSurveys.length} />
                       {shownSurveys.map(item => (
                         <ListingCard
                           key={item.id}
@@ -671,6 +652,25 @@ export const PublicEvaluationView: React.FC<{ formId?: string; theme: WebsiteThe
                             ...(item.endDate ? [{ icon: <Clock className="h-3.5 w-3.5" />, text: `Open until ${formatListDate(item.endDate)}` }] : []),
                           ]}
                           action="Take survey"
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {shownForms.length > 0 && (
+                    <div className="space-y-3">
+                      {openSurveys.length > 0 && <SectionHeading title="Evaluations · after the activity" count={shownForms.length} />}
+                      {shownForms.map(form => (
+                        <ListingCard
+                          key={form.id}
+                          href={`/evaluate/${encodeURIComponent(form.id)}`}
+                          icon={<ClipboardCheck className="h-6 w-6" />}
+                          title={form.activityTitle}
+                          subtitle={form.title && form.title !== form.activityTitle ? form.title : undefined}
+                          meta={[
+                            ...(form.activityDate ? [{ icon: <CalendarDays className="h-3.5 w-3.5" />, text: formatListDate(form.activityDate) }] : []),
+                            ...(form.venue ? [{ icon: <MapPin className="h-3.5 w-3.5" />, text: form.venue }] : []),
+                          ]}
+                          action="Evaluate"
                         />
                       ))}
                     </div>

@@ -26,10 +26,15 @@ export const ActivitiesWithBuilder: React.FC<{ startOn?: Tab }> = ({ startOn = '
   return (
     <div className="space-y-4">
       <div role="tablist" aria-label={SURVEYS_ENABLED ? 'Activities, evaluation forms and surveys' : 'Activities and evaluation forms'} className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
-        {tabButton('activities', <Calendar className="h-4 w-4" aria-hidden="true" />, `Activities (${activities.length})`)}
-        {tabButton('forms', <FileEdit className="h-4 w-4" aria-hidden="true" />, 'Evaluation Forms')}
-        {SURVEYS_ENABLED && tabButton('surveys', <ClipboardList className="h-4 w-4" aria-hidden="true" />, `Surveys - before (${surveys.length})`)}
+        {tabButton('activities', <Calendar className="h-4 w-4" aria-hidden="true" />, `${SURVEYS_ENABLED ? '1. ' : ''}Activities (${activities.length})`)}
+        {SURVEYS_ENABLED && tabButton('surveys', <ClipboardList className="h-4 w-4" aria-hidden="true" />, `2. Surveys (${surveys.length})`)}
+        {tabButton('forms', <FileEdit className="h-4 w-4" aria-hidden="true" />, SURVEYS_ENABLED ? '3. Evaluation Forms' : 'Evaluation Forms')}
       </div>
+      {SURVEYS_ENABLED && (
+        <p className="px-1 text-xs text-slate-600">
+          Order: <span className="font-semibold">1. Create the activity</span> → <span className="font-semibold">2. Survey</span> before the activity (needs and expectations) → <span className="font-semibold">3. Evaluation form</span> after the activity (ratings and comments).
+        </p>
+      )}
       {SURVEYS_ENABLED && tab === 'surveys' && withoutSurvey.length > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           {withoutSurvey.length} of {activities.length} activities have no survey with a matching title yet: {withoutSurvey.slice(0, 3).map(activity => `"${activity.title}"`).join(', ')}{withoutSurvey.length > 3 ? ', …' : ''}. Open Activities and press "Create survey" on the activity.
