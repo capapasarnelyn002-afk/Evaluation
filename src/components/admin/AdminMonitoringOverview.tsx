@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { 
   Users, 
@@ -7,7 +7,8 @@ import {
   ShieldCheck, 
   Download, 
   Sparkles,
-  ArrowRight
+  ArrowRight,
+  X
 } from 'lucide-react';
 import { SURVEYS_ENABLED } from '../../features';
 
@@ -23,12 +24,22 @@ export const AdminMonitoringOverview: React.FC = () => {
     setCurrentView,
     exportDataAsCSV,
     offlineQueue,
+    setShowSyncModal,
     theme
   } = useApp();
 
-  const totalUsers = systemMetrics ? systemMetrics.totalUsers : users.length;
-  const adminUsers = systemMetrics ? systemMetrics.adminUsers : users.filter(u => u.role === 'admin').length;
-  const participantUsers = systemMetrics ? systemMetrics.participantUsers : users.filter(u => u.role === 'participant').length;
+  // The live account list updates right after an account is created or deleted; the metrics only on reload.
+  const totalUsers = users.length > 0 || !systemMetrics ? users.length : systemMetrics.totalUsers;
+  const adminUsers = users.length > 0 || !systemMetrics ? users.filter(u => u.role === 'admin').length : systemMetrics.adminUsers;
+  const participantUsers = users.length > 0 || !systemMetrics ? users.filter(u => u.role === 'participant').length : systemMetrics.participantUsers;
+  const [healthPanel, setHealthPanel] = useState<'audit' | 'users' | null>(null);
+  useEffect(() => {
+    if (!healthPanel) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setHealthPanel(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [healthPanel]);
+  const healthCard = 'w-full text-left flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100 cursor-pointer hover:bg-blue-50 hover:border-blue-200 focus-visible:outline-2 focus-visible:outline-blue-700 transition-colors';
 
   const totalEvals = evaluations.length;
   const ratedEvaluations = evaluations.filter(evaluation => evaluation.meanRating > 0);
@@ -233,7 +244,7 @@ export const AdminMonitoringOverview: React.FC = () => {
             </h3>
             
             <div className="space-y-3.5 text-xs mt-4">
-              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <button type="button" onClick={() => setHealthPanel('audit')} title="Show audit log details" aria-haspopup="dialog" className={healthCard}>
                 <div className="flex items-center gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-blue-700" />
                   <div>
@@ -242,20 +253,20 @@ export const AdminMonitoringOverview: React.FC = () => {
                   </div>
                 </div>
                 <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{auditLogs.length} events</span>
-              </div>
+              </button>
 
-              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <button type="button" onClick={() => setHealthPanel('users')} title="Show registered users" aria-haspopup="dialog" className={healthCard}>
                 <div className="flex items-center gap-2.5">
                   <Users className="w-4 h-4 text-purple-700" />
                   <div>
                     <span className="font-bold text-slate-900 block">Registered System Users</span>
-                    <span className="text-xs text-slate-500">{adminUsers} Admin · {participantUsers} Evaluators</span>
+                    <span className="text-xs text-slate-500">{adminUsers} Admin · {participantUsers} {participantUsers === 1 ? 'Participant' : 'Participants'}</span>
                   </div>
                 </div>
-                <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{totalUsers} accounts</span>
-              </div>
+                <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{totalUsers} {totalUsers === 1 ? 'account' : 'accounts'}</span>
+              </button>
 
-              <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <button type="button" onClick={() => setShowSyncModal(true)} title="Show the offline queue" aria-haspopup="dialog" className={healthCard}>
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-4 h-4 text-amber-700" />
                   <div>
@@ -264,7 +275,7 @@ export const AdminMonitoringOverview: React.FC = () => {
                   </div>
                 </div>
                 <span className="font-mono font-bold text-slate-900 text-xs tabular-nums">{offlineQueue.length} pending</span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -310,6 +321,66 @@ export const AdminMonitoringOverview: React.FC = () => {
         </div>
       </div>
 
+
+      {healthPanel && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" onMouseDown={event => { if (event.target === event.currentTarget) setHealthPanel(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="health-panel-title" className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-slate-200">
+            <header className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100">
+              <div>
+                <h3 id="health-panel-title" className="font-bold text-sm text-slate-900">
+                  {healthPanel === 'audit' ? 'RA 10173 Audit Logging' : 'Registered System Users'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {healthPanel === 'audit'
+                    ? `${auditLogs.length} recorded events. Every administrator action is logged, as required by the Data Privacy Act of 2012 (RA 10173).`
+                    : `${totalUsers} ${totalUsers === 1 ? 'account' : 'accounts'}: ${adminUsers} admin, ${participantUsers} ${participantUsers === 1 ? 'participant' : 'participants'}.`}
+                </p>
+              </div>
+              <button type="button" autoFocus aria-label="Close" onClick={() => setHealthPanel(null)} className="p-1 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100"><X className="w-5 h-5" /></button>
+            </header>
+            <div className="overflow-y-auto px-5 py-3 text-xs">
+              {healthPanel === 'audit' ? (
+                auditLogs.length === 0 ? <p className="py-6 text-center text-slate-500">No events have been recorded yet.</p> : (
+                  <ul className="divide-y divide-slate-100">
+                    {auditLogs.slice(0, 15).map(log => (
+                      <li key={log.id} className="py-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-1">
+                        <div>
+                          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700">{log.action}</span>
+                          <p className="mt-1 text-slate-800">{log.reason}</p>
+                          <p className="text-slate-500">by {log.adminName}</p>
+                        </div>
+                        <time className="shrink-0 text-slate-500 tabular-nums" dateTime={log.timestamp}>{new Date(log.timestamp).toLocaleString()}</time>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : (
+                users.length === 0 ? <p className="py-6 text-center text-slate-500">No accounts yet.</p> : (
+                  <table className="w-full text-left">
+                    <thead className="text-slate-500 uppercase text-[11px]"><tr><th className="py-2 pr-2">Name</th><th className="py-2 pr-2">Email</th><th className="py-2 pr-2">Role</th><th className="py-2">Status</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {users.map(user => (
+                        <tr key={user.id}>
+                          <td className="py-2 pr-2 font-semibold text-slate-900">{user.name}</td>
+                          <td className="py-2 pr-2 text-slate-600 break-all">{user.email}</td>
+                          <td className="py-2 pr-2">{user.role === 'admin' ? 'Administrator' : 'Participant'}</td>
+                          <td className="py-2"><span className={`rounded px-1.5 py-0.5 font-bold uppercase text-[11px] ${user.status === 'active' ? 'bg-blue-50 text-blue-800' : 'bg-slate-100 text-slate-500'}`}>{user.status}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )
+              )}
+            </div>
+            <footer className="flex justify-end gap-2 px-5 py-3 border-t border-slate-100">
+              <button type="button" onClick={() => setHealthPanel(null)} className="px-3.5 py-2 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">Close</button>
+              <button type="button" onClick={() => { const target = healthPanel === 'audit' ? 'audit' : 'users'; setHealthPanel(null); setCurrentView(target); }} className="px-4 py-2 rounded-lg bg-blue-900 text-white text-xs font-bold hover:bg-blue-950 inline-flex items-center gap-1.5">
+                {healthPanel === 'audit' ? 'Open all Activity Logs' : 'Open User Management'} <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
     </div>
   );
 };
