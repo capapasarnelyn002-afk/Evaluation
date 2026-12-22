@@ -5,7 +5,7 @@ import { useApp } from '../../context/AppContext';
 import { EvaluationShareLink } from './EvaluationShareLink';
 import { bestTitleMatch } from '../../utils/titleMatch';
 import { SendEvaluationDialog } from './SendEvaluationDialog';
-import { Activity, ActivityType, ActivityStatus, EvaluationSubmission } from '../../types';
+import { Activity, ActivityType, ActivityStatus, EvaluationForm, EvaluationSubmission } from '../../types';
 import { RemoveItemDialog } from './RemoveItemDialog';
 import { EvaluationXlsxImportModal } from './EvaluationXlsxImportModal';
 import { EvaluationPrintDocument, EvaluationPrintMode, startEvaluationPrint } from '../EvaluationPrintDocument';
@@ -23,7 +23,8 @@ import {
   X,
   Eye,
   FileUp,
-  Printer
+  Printer,
+  Trash2
 } from 'lucide-react';
 
 export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: string) => void; onOpenSurveys?: () => void }> = ({ onCreateSurvey, onOpenSurveys }) => {
@@ -36,6 +37,7 @@ export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: stri
     createActivity, 
     updateActivity, 
     deleteActivity, 
+    deleteForm,
     duplicateActivity, 
     theme,
     setSelectedActivityId,
@@ -46,6 +48,8 @@ export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: stri
   } = useApp();
 
   const [removeActivity, setRemoveActivity] = useState<Activity | null>(null);
+  const [removeDraftForm, setRemoveDraftForm] = useState<EvaluationForm | null>(null);
+  const [deletingEmptyDrafts, setDeletingEmptyDrafts] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -168,6 +172,20 @@ export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: stri
     } finally {
       setIsSavingActivity(false);
     }
+  };
+
+  // Draft evaluation forms are listed under the Draft filter so they can be found and removed.
+  const draftForms = forms.filter(form => form.status === 'draft');
+  const formResponses = (form: EvaluationForm) => evaluations.filter(entry => entry.formId === form.id).length;
+  const emptyDrafts = draftForms.filter(form => form.sections.length === 0 && formResponses(form) === 0);
+
+  const handleDeleteEmptyDrafts = async () => {
+    if (emptyDrafts.length === 0) return;
+    if (!window.confirm(`Delete ${emptyDrafts.length} empty draft form${emptyDrafts.length === 1 ? '' : 's'} permanently? They have no questions and no responses. This cannot be undone.`)) return;
+    setDeletingEmptyDrafts(true);
+    // deleteForm shows its own message for each form.
+    for (const form of emptyDrafts) await deleteForm(form.id, { permanent: true });
+    setDeletingEmptyDrafts(false);
   };
 
   const filteredActivities = activities.filter(act => {
@@ -419,6 +437,54 @@ export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: stri
           );
         })}
       </div>
+
+      {filterStatus === 'draft' && filteredActivities.length === 0 && (
+        <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">No draft activities.</p>
+      )}
+
+      {filterStatus === 'draft' && (
+        <section aria-labelledby="draft-forms-heading" className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 id="draft-forms-heading" className="text-sm font-bold text-slate-900">Draft evaluation forms ({draftForms.length})</h3>
+              <p className="text-xs text-slate-500">Drafts are not shown to participants. Delete the ones you do not need.</p>
+            </div>
+            {emptyDrafts.length > 0 && (
+              <button type="button" onClick={() => void handleDeleteEmptyDrafts()} disabled={deletingEmptyDrafts}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50">
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {deletingEmptyDrafts ? 'Deleting...' : `Delete all empty drafts (${emptyDrafts.length})`}
+              </button>
+            )}
+          </div>
+          {draftForms.length === 0 ? (
+            <p className="text-sm text-slate-600">There are no draft evaluation forms.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {draftForms.map(form => {
+                const responses = formResponses(form);
+                const questions = form.sections.reduce((total, section) => total + (section.questions?.length || 0), 0);
+                return (
+                  <li key={form.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">{form.title || 'Untitled form'}</p>
+                      <p className="text-xs text-slate-500">
+                        {form.sections.length === 0 ? 'Empty: no sections yet' : `${form.sections.length} section${form.sections.length === 1 ? '' : 's'} · ${questions} question${questions === 1 ? '' : 's'}`}
+                        {' · '}{responses} response{responses === 1 ? '' : 's'}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setRemoveDraftForm(form)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                      aria-label={`Archive or delete draft ${form.title || 'Untitled form'}`}>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Remove
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* Modal: Create or Edit Activity */}
       {showModal && (
@@ -725,6 +791,16 @@ export const EvaluationActivityManager: React.FC<{ onCreateSurvey?: (title: stri
           onClose={() => setRemoveActivity(null)}
           onArchive={() => deleteActivity(removeActivity.id)}
           onDelete={() => deleteActivity(removeActivity.id, { permanent: true })}
+        />
+      )}
+      {removeDraftForm && (
+        <RemoveItemDialog
+          kind="form"
+          title={removeDraftForm.title || 'Untitled form'}
+          responses={formResponses(removeDraftForm)}
+          onClose={() => setRemoveDraftForm(null)}
+          onArchive={() => deleteForm(removeDraftForm.id)}
+          onDelete={() => deleteForm(removeDraftForm.id, { permanent: true })}
         />
       )}
       {sendTarget && <SendEvaluationDialog title={sendTarget.title} formId={sendTarget.formId} onClose={() => setSendTarget(null)} />}
