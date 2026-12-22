@@ -1280,10 +1280,13 @@ export const EvaluationFormBuilder: React.FC = () => {
       />}
       {showImportModal && <EvaluationXlsxImportModal
         saveMode="form"
+        targetForm={!isCreatingNewForm && currentForm ? currentForm : undefined}
+        targetResponses={!isCreatingNewForm && currentForm ? evaluations.filter(e => e.formId === currentForm.id).length : 0}
         onClose={() => setShowImportModal(false)}
         onFormSaved={form => {
           setActiveFormId(form.id);
           setEditingForm(JSON.parse(JSON.stringify(form)));
+          setHasUnsavedChanges(false);
         }}
       />}
 

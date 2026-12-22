@@ -244,6 +244,34 @@ export const AdminSurveyManager: React.FC<{ createForTitle?: string; onCreateHan
     return previewSurvey ? toPublicSurvey(previewSurvey) : null;
   }, [previewDraft, previewSurvey, editingSurvey, formTitle, formDescription, formInstructions, formIsAnonymous, formAudience, formStartDate, formEndDate, questions]);
 
+  const [importingWord, setImportingWord] = useState(false);
+  /** Fills the survey from a Word questionnaire (for example one typed on the SLSU letterhead). */
+  const importSurveyFromWord = async (file?: File) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.docx')) { addToast({ type: 'error', title: 'Word file only', description: 'Choose a Word (.docx) file.' }); return; }
+    if (file.size > 5 * 1024 * 1024) { addToast({ type: 'error', title: 'File too large', description: 'The Word file exceeds the 5 MB import limit.' }); return; }
+    setImportingWord(true);
+    try {
+      const [{ parseDocxBlocks, buildDocxEvaluationDraft }, { sectionsToSurveyQuestions }] = await Promise.all([
+        import('../../utils/evaluationDocx'),
+        import('../../utils/surveyImport'),
+      ]);
+      const blocks = await parseDocxBlocks(await file.arrayBuffer());
+      const draft = buildDocxEvaluationDraft(blocks, file.name.replace(/\.docx$/i, '').replace(/[_-]+/g, ' ').trim());
+      const imported = sectionsToSurveyQuestions(draft.sections);
+      if (!imported.length) throw new Error('No questions were found in this document.');
+      if (questions.length && !window.confirm(`Replace the ${questions.length} current question${questions.length === 1 ? '' : 's'} with the ${imported.length} questions from "${file.name}"?`)) return;
+      setQuestions(imported);
+      if (!formTitle.trim() && draft.title) setFormTitle(draft.title);
+      if (draft.instructions && draft.instructions !== 'Please answer each question.') setFormInstructions(draft.instructions);
+      addToast({ type: 'success', title: 'Questions imported', description: `${imported.length} questions imported from Word. Check them before saving.` });
+    } catch (cause) {
+      addToast({ type: 'error', title: 'Import failed', description: cause instanceof Error ? `Could not read the Word file: ${cause.message}` : 'Could not read the Word file.' });
+    } finally {
+      setImportingWord(false);
+    }
+  };
+
   const addQuestion = (type: 'rating_scale' | 'single_choice' | 'multiple_choice' | 'text') => {
     const newQ: SurveyQuestion = {
       id: `q-${Date.now()}`,
@@ -618,7 +646,11 @@ export const AdminSurveyManager: React.FC<{ createForTitle?: string; onCreateHan
                   <h4 className="font-bold text-slate-800 text-xs uppercase tracking-wide">
                     Survey Questions ({questions.length})
                   </h4>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    <label className={`px-2 py-1 rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-900 ${importingWord ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+                      {importingWord ? 'Importing…' : 'Import Word'}
+                      <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only" disabled={importingWord} onChange={event => { void importSurveyFromWord(event.target.files?.[0]); event.target.value = ''; }} />
+                    </label>
                     <button
                       type="button"
                       onClick={() => addQuestion('rating_scale')}

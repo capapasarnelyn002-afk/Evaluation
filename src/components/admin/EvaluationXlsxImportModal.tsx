@@ -9,6 +9,10 @@ interface EvaluationXlsxImportModalProps {
   onClose: () => void;
   saveMode?: 'activity' | 'form';
   onFormSaved?: (form: EvaluationForm) => void;
+  /** The form open in the builder: the imported questions can go straight into it instead of a new draft. */
+  targetForm?: EvaluationForm;
+  /** How many responses the target form already has, to warn before its questions are replaced. */
+  targetResponses?: number;
 }
 
 const roleLabels: Record<ImportColumnRole, string> = {
@@ -26,8 +30,11 @@ const roleLabels: Record<ImportColumnRole, string> = {
 const typeOptions: QuestionType[] = ['rating_scale', 'star_rating', 'single_choice', 'multiple_choice', 'dropdown', 'short_text', 'long_text', 'number', 'date', 'email', 'yes_no', 'likert_scale', 'rubric_table', 'instructions'];
 const ALL_WORKSHEETS = '__all_worksheets__';
 
-export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps> = ({ onClose, saveMode = 'activity', onFormSaved }) => {
-  const { role, importEvaluation, importForm, theme } = useApp();
+export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps> = ({ onClose, saveMode = 'activity', onFormSaved, targetForm, targetResponses = 0 }) => {
+  const { role, importEvaluation, importForm, updateForm, theme } = useApp();
+  // With a form open in the builder, the questions go into that form by default, so it can be answered right away.
+  const [intoTarget, setIntoTarget] = useState(saveMode === 'form' && !!targetForm);
+  const replacing = saveMode === 'form' && !!targetForm && intoTarget;
   const [rowsBySheet, setRowsBySheet] = useState<Record<string, unknown[][]>>({});
   const [formulaCount, setFormulaCount] = useState(0);
   const [fileName, setFileName] = useState('');
@@ -70,7 +77,7 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
     ]),
   ]);
   if (saveMode === 'activity' && !title.trim()) reviewErrors.push('Enter an activity title before saving.');
-  if (!formTitle.trim()) reviewErrors.push('Enter a form title before saving.');
+  if (!replacing && !formTitle.trim()) reviewErrors.push('Enter a form title before saving.');
 
   const handleUpload = async (file?: File) => {
     setError('');
@@ -284,7 +291,15 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
     setIsSaving(true);
     setError('');
     try {
-      if (saveMode === 'form') {
+      if (replacing && targetForm) {
+        if (targetResponses > 0 && !window.confirm(`"${targetForm.title}" already has ${targetResponses} response${targetResponses === 1 ? '' : 's'}. Replace its questions anyway? Old answers may no longer match the new questions.`)) return;
+        const updated = await updateForm(targetForm.id, {
+          ...targetForm,
+          sections,
+          instructions: instructions.trim() || targetForm.instructions,
+        });
+        onFormSaved?.(updated);
+      } else if (saveMode === 'form') {
         const created = await importForm({
           requestId: requestIdRef.current,
           title: formTitle.trim(),
@@ -344,7 +359,7 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
         <header className="flex items-start justify-between gap-4 px-5 py-4 border-b border-slate-200">
           <div>
             <h2 id="xlsx-import-title" className="text-base font-bold text-slate-900">Import evaluation form (Excel or Word)</h2>
-            <p className="mt-1 text-xs text-slate-500">Review the detected questions and save the generated form as a draft.</p>
+            <p className="mt-1 text-xs text-slate-500">{replacing && targetForm ? <>Review the detected questions. They will become the questions of <span className="font-semibold text-slate-700">“{targetForm.title}”</span>.</> : 'Review the detected questions and save the generated form as a draft.'}</p>
           </div>
           <button type="button" aria-label="Close import" onClick={onClose} disabled={isSaving} className="p-1 text-slate-500 hover:text-slate-900"><X className="w-5 h-5" /></button>
         </header>
@@ -416,13 +431,22 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
               {draft.warnings.map((warning, index) => <p key={index} className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">{warning}</p>)}
               {error && <p role="alert" className="rounded border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900">{error}</p>}
 
+              {saveMode === 'form' && targetForm && (
+                <fieldset className="rounded border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
+                  <legend className="px-1 font-semibold text-blue-950">Where should the questions go?</legend>
+                  <label className="mt-1 flex items-start gap-2"><input type="radio" name="import-target" checked={intoTarget} onChange={() => setIntoTarget(true)} className="mt-0.5" />
+                    <span><span className="font-semibold">Into “{targetForm.title}”</span>: replace its questions so participants answer these right away through its link.{targetResponses > 0 && <span className="block text-amber-800">This form already has {targetResponses} response{targetResponses === 1 ? '' : 's'}.</span>}</span></label>
+                  <label className="mt-1 flex items-start gap-2"><input type="radio" name="import-target" checked={!intoTarget} onChange={() => setIntoTarget(false)} className="mt-0.5" />
+                    <span>As a new draft form (not linked to an activity yet).</span></label>
+                </fieldset>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {saveMode === 'activity' && <label className="text-xs font-semibold text-slate-700">Activity title
                   <input value={title} onChange={event => setTitle(event.target.value)} className="mt-1 block w-full rounded border border-slate-300 p-2 font-normal" />
                 </label>}
-                <label className="text-xs font-semibold text-slate-700">Form title
+                {!replacing && <label className="text-xs font-semibold text-slate-700">Form title
                   <input value={formTitle} onChange={event => setFormTitle(event.target.value)} className="mt-1 block w-full rounded border border-slate-300 p-2 font-normal" />
-                </label>
+                </label>}
                 <label className="text-xs font-semibold text-slate-700">{saveMode === 'activity' ? 'Activity description' : 'Form description'}
                   <input value={description} onChange={event => setDescription(event.target.value)} className="mt-1 block w-full rounded border border-slate-300 p-2 font-normal" />
                 </label>
@@ -523,7 +547,7 @@ export const EvaluationXlsxImportModal: React.FC<EvaluationXlsxImportModalProps>
               <button type="button" onClick={onClose} disabled={isSaving} className="rounded border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Cancel</button>
               <button type="button" onClick={() => void handleSave()} disabled={isSaving || role !== 'admin' || draft.errors.length > 0 || reviewErrors.length > 0 || !questions || ((mapping.includes('skip') || hasUnmappedSheets || hasExcludedWorksheets) && !skipConfirmed)} className="inline-flex items-center gap-2 rounded px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: theme.primaryColor }}>
                 {isSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                {saveMode === 'form' ? 'Save as draft form' : 'Save as draft activity'}
+                {replacing ? 'Put questions into this form' : saveMode === 'form' ? 'Save as draft form' : 'Save as draft activity'}
               </button>
             </div>
           </footer>

@@ -202,6 +202,8 @@ export const buildDocxEvaluationDraft = (blocks: DocxBlock[], fileTitle: string)
     const text = block.text;
     if (block === titleBlock || block === instructionBlock) return;
     if (/^office of\b/i.test(text) || /^(republic of the philippines|southern leyte state university)/i.test(text)) return;
+    // Answer lines (only underscores) and closing lines carry no question.
+    if (!/[A-Za-z0-9]/.test(text) || /^thank you\b/i.test(text)) return;
     if (/^\d+[.)]\s*\S/.test(text)) {
       const label = text.replace(/^\d+[.)]\s*/, '').replace(/\s*:\s*$/, '');
       add(sawRatingTable ? openSection : 'Comments and Suggestions', { label, type: 'long_text' });
@@ -238,7 +240,6 @@ export const buildDocxEvaluationDraft = (blocks: DocxBlock[], fileTitle: string)
     const generic = buildLayoutEvaluationDraft(rows, title || fileTitle, 'the Word document');
     return generic;
   }
-  if (sawRatingTable) warnings.push('Rating questions were imported as 1–5 scales. Required settings were not in the document, so every question is optional; mark the ones that must be answered.');
   return {
     title: title || fileTitle,
     description: 'Imported evaluation form from a Word document.',
